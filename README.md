@@ -68,6 +68,19 @@ docker compose up -d --build
 
 The database lives in the `sharehold-data` volume; migrations apply on every start.
 
+## One backend, web *and* mobile
+
+The project follows Clean Architecture (`domain → application → infrastructure → interface → ui`). The web UI is only one client. Every capability lives once in `src/application/use-cases/` and is exposed twice: as thin Next.js server actions for the web, and as a JSON REST API under `/api/v1` for native apps and scripts. Native clients authenticate with a bearer token (`Authorization: Bearer …`, obtained from Better Auth sign-in) and get exactly the same numbers the web dashboards show — the summaries are shared read-models.
+
+- [docs/architecture.md](docs/architecture.md) — the layers and the rules that keep them separate
+- [docs/api.md](docs/api.md) — the endpoint contract for mobile developers, with a minimal TypeScript client
+
+```bash
+TOKEN=$(curl -s -D - -o /dev/null -H 'Content-Type: application/json'   -d '{"email":"alex@demo.local","password":"sharehold-demo"}' http://localhost:3000/api/auth/sign-in/email   | awk -F': ' 'tolower($1)=="set-auth-token"{print $2}' | tr -d '
+')
+curl -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/v1/summary
+```
+
 ## Scripts
 
 | Command | What it does |
@@ -76,7 +89,7 @@ The database lives in the `sharehold-data` volume; migrations apply on every sta
 | `npm run check` | lint + typecheck + unit tests |
 | `npm test` | Vitest: money parsing, dates, aggregation, server actions against an in-memory DB |
 | `npx playwright test` | Browser E2E in the system Edge against a seeded DB (`npm run db:seed` first) |
-| `npm run db:generate` | Generate a migration after editing `src/db/schema.ts` |
+| `npm run db:generate` | Generate a migration after editing `src/infrastructure/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations by hand (they also run on boot) |
 | `npm run db:studio` | Drizzle Studio |
 | `npm run db:seed` | Demo data |
@@ -90,22 +103,22 @@ The database lives in the `sharehold-data` volume; migrations apply on every sta
 
 ## Project layout
 
+Clean Architecture — dependencies point inward, enforced by ESLint (see [docs/architecture.md](docs/architecture.md)).
+
 ```
-src/app/page.tsx    landing page (visitors) → redirects members to /home
-src/app/(auth)      login, signup
-src/app/onboarding  create or join a household
-src/app/(app)       /home dashboard, expenses, items, people, profile, settings (household) — all behind requireMember()
-src/app/(app)/me    personal ledger: dashboard, expenses, categories & budgets — scoped by userId, private
-src/lib/budget.ts   budget pacing maths (unit-tested)
-src/components/landing  marketing page, built from the app's own components
-src/actions         server actions (every one re-checks the session and scopes by household)
-src/lib/stats.ts    pure aggregation functions (unit-tested)
-src/lib/money.ts    minor-unit parsing/formatting
-src/db              Drizzle schema, client, migrations runner
-drizzle/            generated SQL migrations
-scripts/            seed + migrate CLIs
-e2e/                Playwright flows
+src/domain            entities + pure rules: money, dates, stats, budget, constants (unit-tested, no I/O)
+src/application       use cases (all logic + authorization), ports (repository interfaces), zod validation, ApiError, dto
+src/infrastructure    Drizzle repositories, DB schema/client/migrations, Better Auth, container.ts (composition root)
+src/interface         transports: http/ (REST controllers + handlers), web/ (server actions, session), app.ts facade
+src/ui/web            Next.js screens, components (shadcn/Base UI), auth client, global styles
+src/ui/mobile         reserved for the native app: typed /api/v1 client + README (no server imports allowed)
+src/app               Next.js routing only — every page/layout/route is a one-line re-export
+drizzle/              generated SQL migrations
+scripts/              seed + migrate CLIs
+e2e/                  Playwright flows (desktop + phone)
 ```
+
+Routes: `/` landing · `/login`, `/signup` · `/onboarding` create/join · `/home`, `/expenses`, `/items`, `/people`, `/profile`, `/settings` household (behind `requireMember()`) · `/me/**` personal ledger (private, by `userId`) · `/api/v1/**` REST · `/api/auth/**` Better Auth.
 
 ## Review & roadmap
 

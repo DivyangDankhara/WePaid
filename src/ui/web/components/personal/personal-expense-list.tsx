@@ -1,0 +1,156 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Trash2Icon } from "lucide-react";
+import { toast } from "sonner";
+import { cn } from "cn";
+import { deletePersonalExpense } from "@/interface/web/actions/personal";
+import { ItemEmoji } from "@/ui/web/components/app/item-emoji";
+import { Money } from "@/ui/web/components/app/money";
+import { PersonalExpenseForm, type FormCategory } from "@/ui/web/components/personal/personal-expense-form";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/ui/web/components/ui/alert-dialog";
+import { Button } from "@/ui/web/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/ui/web/components/ui/sheet";
+import { formatDateFull, relativeDay } from "@/domain/dates";
+
+export type ListPersonalExpense = {
+  id: string;
+  categoryId: string;
+  amountMinor: number;
+  date: string;
+  label: string | null;
+  note: string | null;
+  category: { id: string; name: string; emoji: string };
+};
+
+type Props = {
+  expenses: ListPersonalExpense[];
+  categories: FormCategory[];
+  labelSuggestions: Record<string, string[]>;
+  currency: string;
+  className?: string;
+};
+
+export function PersonalExpenseList({ expenses, categories, labelSuggestions, currency, className }: Props) {
+  const [editing, setEditing] = useState<ListPersonalExpense | null>(null);
+  const [deleting, startDelete] = useTransition();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const groups: { date: string; rows: ListPersonalExpense[]; total: number }[] = [];
+  for (const e of expenses) {
+    const g = groups[groups.length - 1];
+    if (g && g.date === e.date) {
+      g.rows.push(e);
+      g.total += e.amountMinor;
+    } else groups.push({ date: e.date, rows: [e], total: e.amountMinor });
+  }
+
+  const formCategories =
+    editing && !categories.some((c) => c.id === editing.categoryId)
+      ? [...categories, { id: editing.categoryId, name: editing.category.name, emoji: editing.category.emoji, isArchived: true }]
+      : categories;
+
+  return (
+    <>
+      <div className={cn("flex flex-col gap-5", className)}>
+        {groups.map((g) => (
+          <section key={g.date}>
+            <header className="flex items-baseline justify-between px-1 pb-1.5 text-xs text-muted-foreground">
+              <span className="font-medium">{relativeDay(g.date)}</span>
+              <Money minor={g.total} currency={currency} />
+            </header>
+            <ul className="divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+              {g.rows.map((e) => (
+                <li key={e.id}>
+                  <button
+                    type="button"
+                    onClick={() => setEditing(e)}
+                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/50"
+                  >
+                    <ItemEmoji emoji={e.category.emoji} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium">
+                        {e.label ?? e.category.name}
+                        {e.note ? <span className="font-normal text-muted-foreground"> · {e.note}</span> : null}
+                      </div>
+                      {e.label ? <div className="truncate text-xs text-muted-foreground">{e.category.name}</div> : null}
+                    </div>
+                    <Money minor={e.amountMinor} currency={currency} className="text-sm font-semibold" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+
+      <Sheet open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
+        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
+          {editing ? (
+            <>
+              <SheetHeader className="pr-12">
+                <SheetTitle>Edit expense</SheetTitle>
+                <SheetDescription>
+                  {editing.category.name} · {formatDateFull(editing.date)}
+                </SheetDescription>
+              </SheetHeader>
+              <div className="px-4 pb-4">
+                <PersonalExpenseForm
+                  key={editing.id}
+                  expense={editing}
+                  categories={formCategories}
+                  labelSuggestions={labelSuggestions}
+                  currency={currency}
+                  onDone={() => setEditing(null)}
+                />
+                <div className="mt-6 border-t pt-4">
+                  <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+                    <AlertDialogTrigger render={<Button variant="destructive" className="w-full" disabled={deleting} />}>
+                      <Trash2Icon data-icon="inline-start" /> Delete expense
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Delete this expense?</AlertDialogTitle>
+                        <AlertDialogDescription>This cannot be undone.</AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Keep it</AlertDialogCancel>
+                        <AlertDialogAction
+                          variant="destructive"
+                          onClick={() =>
+                            startDelete(async () => {
+                              const res = await deletePersonalExpense(editing.id);
+                              if (!res.ok) {
+                                toast.error(res.error);
+                                return;
+                              }
+                              toast.success("Expense deleted");
+                              setConfirmOpen(false);
+                              setEditing(null);
+                            })
+                          }
+                        >
+                          Delete
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
+              </div>
+            </>
+          ) : null}
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+}

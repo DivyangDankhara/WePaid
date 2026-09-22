@@ -6,12 +6,12 @@
  */
 import "dotenv/config";
 import { eq, inArray } from "drizzle-orm";
-import { db, schema } from "../src/db";
-import { runMigrations } from "../src/db/migrate";
-import { auth } from "../src/lib/auth";
-import { DEFAULT_PERSONAL_CATEGORIES, MEMBER_COLORS } from "../src/lib/constants";
-import { generateInviteCode } from "../src/lib/ids";
-import { lastNMonthKeys, monthRange, todayISO } from "../src/lib/dates";
+import { db, schema } from "../src/infrastructure/db/client";
+import { runMigrations } from "../src/infrastructure/db/migrate";
+import { auth } from "../src/infrastructure/auth/better-auth";
+import { DEFAULT_PERSONAL_CATEGORIES, MEMBER_COLORS } from "../src/domain/constants";
+import { generateInviteCode } from "../src/domain/ids";
+import { lastNMonthKeys, monthRange, todayISO } from "../src/domain/dates";
 
 const PASSWORD = "sharehold-demo";
 const USERS = [

@@ -1,0 +1,53 @@
+import type { Metadata } from "next";
+import { PageHeader } from "@/ui/web/components/app/page-header";
+import { SectionCard } from "@/ui/web/components/app/section-card";
+import { PersonalBudgetForm } from "@/ui/web/components/personal/budget-form";
+import { CategoryManager } from "@/ui/web/components/personal/category-manager";
+
+import { formatMonthLong } from "@/domain/dates";
+import { formatMoney } from "@/domain/money";
+import { app } from "@/interface/app";
+import { requirePersonal } from "@/interface/web/session";
+
+export const metadata: Metadata = { title: "Categories & budgets" };
+
+export default async function CategoriesPage() {
+  const ctx = await requirePersonal();
+  const { profile } = ctx;
+  // Same read-model as GET /api/v1/me/summary.
+  const s = await app.summaries.personal(ctx);
+  const thisMonth = s.month;
+  const overall = s.overall;
+  const spend = s.categories;
+  const budgeted = spend.filter((c) => !c.isArchived && c.monthlyBudgetMinor).reduce((sum, c) => sum + (c.monthlyBudgetMinor ?? 0), 0);
+
+  return (
+    <div className="flex flex-col gap-5 py-4">
+      <PageHeader title="Categories & budgets" description="How your personal spending is grouped, and what you allow yourself per month." />
+      <div className="grid gap-4 lg:grid-cols-[1fr_1.6fr]">
+        <SectionCard
+          title="Monthly budget"
+          description={
+            overall.budget
+              ? `${formatMonthLong(thisMonth)}: ${formatMoney(overall.spent, profile.currency)} of ${formatMoney(overall.budget, profile.currency)}`
+              : "Optional overall limit"
+          }
+        >
+          <PersonalBudgetForm monthlyBudgetMinor={profile.monthlyBudgetMinor} currency={profile.currency} />
+          {budgeted > 0 ? (
+            <p className="mt-4 text-xs text-muted-foreground">
+              Category budgets add up to {formatMoney(budgeted, profile.currency)}
+              {overall.budget && budgeted > overall.budget ? " — more than your overall budget." : "."}
+            </p>
+          ) : null}
+        </SectionCard>
+        <SectionCard title="Categories" description={`Spend this month · ${formatMonthLong(thisMonth)}`}>
+          <CategoryManager
+            currency={profile.currency}
+            categories={spend}
+          />
+        </SectionCard>
+      </div>
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { CURRENCIES, INVITE_CODE_LENGTH, ITEM_CATEGORIES } from "./constants";
-import { isValidISODate } from "./dates";
-import { toMinor } from "./money";
+import { CURRENCIES, INVITE_CODE_LENGTH, ITEM_CATEGORIES } from "@/domain/constants";
+import { isValidISODate } from "@/domain/dates";
+import { toMinor } from "@/domain/money";
 
 const isoDate = z.string().refine(isValidISODate, "Enter a valid date");
 
@@ -83,7 +83,7 @@ export type SignInInput = z.input<typeof signInInput>;
 /** Shape every server action returns so forms can handle them uniformly. */
 export type FieldErrors = Record<string, string[] | undefined>;
 export type ActionFailure = { ok: false; error: string; fieldErrors?: FieldErrors };
-export type ActionResult<T = undefined> = { ok: true; data: T } | ActionFailure;
+export type ActionResult<T = void> = { ok: true; data: T } | ActionFailure;
 
 export function fail(error: string, fieldErrors?: FieldErrors): ActionFailure {
   return { ok: false, error, fieldErrors };

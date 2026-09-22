@@ -1,6 +1,6 @@
 # Sharehold — product, market, engineering & UI review
 
-*22 September 2026. Produced by eight parallel reviews (product strategy, competitive gaps, implementation, three feature-ideation lenses, UX/IA, visual & accessibility) over the code and fresh screenshots of every screen. The individual reports are in [`docs/reviews/`](reviews/). Items marked ✅ were re-verified in the code or browser after the reviews came back.*
+*22 September 2026. Produced by eight parallel reviews (product strategy, competitive gaps, implementation, three feature-ideation lenses, UX/IA, visual & accessibility) over the code and fresh screenshots of every screen. The individual reports are in [`docs/reviews/`](reviews/). Items marked ✅ were re-verified in the code or browser after the reviews came back. File paths reflect the layout at review time; the codebase has since moved to Clean Architecture — `src/lib/*` → `src/domain/*` / `src/application/*`, `src/actions/*` → `src/application/use-cases/*` (logic) + `src/interface/web/actions/*`, `src/db` → `src/infrastructure/db`, `src/components` → `src/ui/web/components`. See [`architecture.md`](architecture.md).*
 
 ---
 

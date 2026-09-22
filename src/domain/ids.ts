@@ -1,4 +1,4 @@
-import { INVITE_CODE_LENGTH } from "./constants";
+import { INVITE_CODE_LENGTH } from "@/domain/constants";
 
 /** No 0/O/1/I so codes survive being read aloud across a room. */
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

@@ -1,8 +1,2 @@
-import type { Metadata } from "next";
-import { SignupForm } from "@/components/auth/auth-forms";
-
-export const metadata: Metadata = { title: "Create account" };
-
-export default function SignupPage() {
-  return <SignupForm />;
-}
+// Next.js route file: routing only. The screen lives in src/ui/web/screens.
+export { default, metadata } from "@/ui/web/screens/auth/signup";

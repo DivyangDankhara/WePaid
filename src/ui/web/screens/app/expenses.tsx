@@ -1,0 +1,132 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { PlusIcon, ReceiptTextIcon } from "lucide-react";
+import { EmptyState } from "@/ui/web/components/app/empty-state";
+import { ExpenseFilters } from "@/ui/web/components/app/expense-filters";
+import { ExpenseList } from "@/ui/web/components/app/expense-list";
+import { PageHeader } from "@/ui/web/components/app/page-header";
+import { Button } from "@/ui/web/components/ui/button";
+import { formatMoney } from "@/domain/money";
+import { app } from "@/interface/app";
+import { requireMember } from "@/interface/web/session";
+
+export const metadata: Metadata = { title: "Expenses" };
+
+const PAGE = 100;
+
+type Search = { item?: string; member?: string; month?: string; label?: string; q?: string; page?: string };
+
+export default async function ExpensesPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const ctx = await requireMember();
+  const { household, member } = ctx;
+  const sp = await searchParams;
+  const page = Math.max(1, Number(sp.page) || 1);
+  const filters = {
+    itemId: sp.item || undefined,
+    memberId: sp.member || undefined,
+    month: /^\d{4}-\d{2}$/.test(sp.month ?? "") ? sp.month : undefined,
+    label: sp.label || undefined,
+    q: sp.q || undefined,
+  };
+
+  const [members, allMembers, items, months, labels, expenses, matching, everything] = await Promise.all([
+    app.household.listMembers(ctx),
+    app.household.listMembersIncludingFormer(ctx),
+    app.items.list(ctx, { includeArchived: true }),
+    app.expenses.months(ctx),
+    app.expenses.labels(ctx),
+    app.expenses.list(ctx, { ...filters, limit: PAGE + 1, offset: (page - 1) * PAGE }),
+    app.expenses.aggregate(ctx, filters), // same conditions as the list, so the header never disagrees with it
+    app.expenses.aggregate(ctx),
+  ]);
+  const activeItems = items.filter((i) => !i.isArchived);
+  const labelSuggestions = labels.byItem;
+  const hasMore = expenses.length > PAGE;
+  const pageRows = expenses.slice(0, PAGE);
+  const filteredTotal = matching.total;
+  const anyFilter = Object.values(filters).some(Boolean);
+  // The filter UI only needs names — never ship other members' emails to the browser.
+  const filterMembers = allMembers.map((m) => ({ id: m.id, displayName: m.displayName }));
+
+  const pageHref = (p: number) => {
+    const next = new URLSearchParams();
+    for (const [k, v] of Object.entries(sp)) if (v && k !== "page") next.set(k, v);
+    if (p > 1) next.set("page", String(p));
+    const qs = next.toString();
+    return `/expenses${qs ? `?${qs}` : ""}`;
+  };
+
+  return (
+    <div className="flex flex-col gap-5 py-4">
+      <PageHeader
+        title="Expenses"
+        description={
+          everything.count
+            ? `${anyFilter ? "Matching" : "All time"}: ${formatMoney(filteredTotal, household.currency)}`
+            : "Everything the household has spent, in one list."
+        }
+        actions={
+          <Button render={<Link href="/expenses/new" />}>
+            <PlusIcon data-icon="inline-start" /> Add
+          </Button>
+        }
+      />
+
+      {everything.count > 0 ? (
+        <Suspense>
+          <ExpenseFilters items={items} members={filterMembers} months={months} labels={labels.all} />
+        </Suspense>
+      ) : null}
+
+      {pageRows.length === 0 ? (
+        <EmptyState
+          icon={<ReceiptTextIcon />}
+          title={anyFilter ? "Nothing matches" : "No expenses yet"}
+          description={anyFilter ? "Try loosening a filter." : "Record the first one and it will show up here."}
+          action={
+            anyFilter ? (
+              <Button variant="outline" render={<Link href="/expenses" />}>
+                Clear filters
+              </Button>
+            ) : (
+              <Button render={<Link href="/expenses/new" />}>
+                <PlusIcon data-icon="inline-start" /> Add expense
+              </Button>
+            )
+          }
+        />
+      ) : (
+        <>
+          <ExpenseList
+            expenses={pageRows}
+            items={activeItems}
+            members={members}
+            labelSuggestions={labelSuggestions}
+            currency={household.currency}
+            currentMemberId={member.id}
+          />
+          {page > 1 || hasMore ? (
+            <div className="flex items-center justify-between text-sm">
+              {page > 1 ? (
+                <Button variant="outline" size="sm" render={<Link href={pageHref(page - 1)} />}>
+                  ← Newer
+                </Button>
+              ) : (
+                <span />
+              )}
+              <span className="text-muted-foreground">Page {page}</span>
+              {hasMore ? (
+                <Button variant="outline" size="sm" render={<Link href={pageHref(page + 1)} />}>
+                  Older →
+                </Button>
+              ) : (
+                <span />
+              )}
+            </div>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}

@@ -1,4 +1,4 @@
-import { CURRENCIES } from "./constants";
+import { CURRENCIES } from "@/domain/constants";
 
 /** Currencies whose smallest unit is the whole unit (no "paise"). */
 const ZERO_DECIMAL = new Set(["JPY", "KRW"]);

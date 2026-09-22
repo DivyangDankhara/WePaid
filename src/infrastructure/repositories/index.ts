@@ -1,0 +1,14 @@
+import type { Repositories } from "@/application/ports/repositories";
+import { drizzleExpenses } from "./drizzle-expenses";
+import { drizzleHouseholds, drizzleMembers } from "./drizzle-household";
+import { drizzleItems } from "./drizzle-items";
+import { drizzlePersonal } from "./drizzle-personal";
+
+/** The SQLite/Drizzle implementation of every port. */
+export const drizzleRepositories: Repositories = {
+  households: drizzleHouseholds,
+  members: drizzleMembers,
+  items: drizzleItems,
+  expenses: drizzleExpenses,
+  personal: drizzlePersonal,
+};

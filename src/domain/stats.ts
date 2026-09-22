@@ -2,7 +2,7 @@
  * Pure aggregation over expense rows. No DB, no dates-from-the-clock —
  * callers pass ranges and "today" so this stays deterministic and testable.
  */
-import { lastNMonthKeys, monthKey, monthsBetween } from "./dates";
+import { lastNMonthKeys, monthKey, monthsBetween } from "@/domain/dates";
 
 export type ExpenseRow = {
   id: string;

@@ -1,11 +1,2 @@
-import { AppShell } from "@/components/app/app-shell";
-import { requireMember } from "@/lib/session";
-
-export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { member, household, session } = await requireMember();
-  return (
-    <AppShell householdName={household.name} member={member} email={session.user.email}>
-      {children}
-    </AppShell>
-  );
-}
+// Next.js route file: routing only. The screen lives in src/ui/web/screens.
+export { default } from "@/ui/web/screens/app/layout";

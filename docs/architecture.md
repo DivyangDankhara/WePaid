@@ -1,0 +1,179 @@
+# Architecture: Clean Architecture, one backend, many clients
+
+Sharehold follows Clean Architecture. Dependencies point **inward only**: the
+domain knows nothing about the database or the web, the application layer
+knows nothing about Next.js, and the UI reaches the backend through a single
+facade. The web app is just one client of that backend; a native mobile app
+talks to the same use cases over `/api/v1` with a bearer token.
+
+```
+src/
+  domain/          ← entities + pure business rules (no I/O, no framework)
+  application/     ← use cases, ports (interfaces), validation, errors
+  infrastructure/  ← Drizzle repositories, Better Auth, DB client, container
+  interface/       ← adapters: HTTP controllers, web server actions/session
+  ui/
+    web/           ← Next.js screens + components (server & client)
+    mobile/        ← future native app: a pure client of the HTTP API
+  app/             ← Next.js file-system routing: one-line re-exports only
+```
+
+```
+            ┌────────────────────────── ui ───────────────────────────┐
+            │  ui/web  (screens, components)     ui/mobile (API client)│
+            └───────────┬───────────────────────────────┬─────────────┘
+                        │ in-process                    │ HTTPS + Bearer
+                        ▼                               ▼
+            ┌──────────────────────── interface ──────────────────────┐
+            │  interface/web/*      server actions, session (cookies)  │
+            │  interface/http/*     REST controllers (cookie | bearer) │
+            │  interface/app.ts     the facade: `app.<usecases>.<fn>`  │
+            └───────────────────────────┬─────────────────────────────┘
+                                        ▼
+            ┌─────────────────────── application ─────────────────────┐
+            │  use-cases/*   expenses, items, household, personal,     │
+            │                summaries — ALL logic + authorization     │
+            │  ports/*       Repositories, SessionGateway (interfaces) │
+            │  validation.ts zod schemas · errors.ts ApiError · dto.ts │
+            └───────────────────────────┬─────────────────────────────┘
+                                        ▼
+            ┌───────────────────────── domain ────────────────────────┐
+            │  entities · money · dates · stats · budget · constants   │
+            └─────────────────────────────────────────────────────────┘
+                                        ▲ implements ports
+            ┌─────────────────────── infrastructure ──────────────────┐
+            │  repositories/drizzle-*  db/{schema,client,migrate}      │
+            │  auth/better-auth        auth/session-gateway            │
+            │  container.ts            ← the composition root          │
+            └─────────────────────────────────────────────────────────┘
+```
+
+## Layer by layer
+
+### `src/domain` — pure
+Plain TypeScript types (`entities.ts`) and pure functions: money (integer minor
+units, `toMinor`/`formatMoney`), dates (`YYYY-MM-DD`, month ranges), `stats.ts`
+(item/member totals, tenure-pro-rated fair share), `budget.ts` (pacing). Fully
+unit-tested. Imports nothing from other layers or from Node/Next. Safe to bundle
+into a mobile app.
+
+### `src/application` — use cases and ports
+- `ports/repositories.ts` declares what the use cases need from persistence
+  (`HouseholdRepository`, `MemberRepository`, `ItemRepository`,
+  `ExpenseRepository`, `PersonalRepository`). `ports/session-gateway.ts`
+  declares how a caller is identified from request headers.
+- `use-cases/*.ts` are factories — `createExpenseUseCases(repos)` etc. —
+  bundled by `createUseCases(repos)`. Every function takes an explicit context
+  (`UserContext`, `MemberContext`, `PersonalContext`) plus raw input, validates
+  with the zod schemas in `validation.ts`, enforces household/user scoping, and
+  returns plain data or throws `ApiError(status, code, message, fieldErrors)`.
+  This is the *entire* authorization model; transports add nothing.
+- `use-cases/summaries.ts` builds the read models (dashboard, item, people,
+  personal). Web pages render them; the API returns them verbatim — there is no
+  second aggregation path.
+- `dto.ts` is a type-only barrel of those read models and input types so UI
+  code (web or mobile) can import shapes without importing use-case modules.
+
+### `src/infrastructure` — adapters that implement the ports
+`repositories/drizzle-*.ts` implement each repository with Drizzle over
+libSQL/SQLite. `auth/better-auth.ts` configures Better Auth (email/password,
+`bearer()` for native clients, `nextCookies()` for the web); `auth/session-gateway.ts`
+adapts it to `SessionGateway`. `db/` holds the schema, client, migrations and a
+health probe. **`container.ts` is the composition root** — the only place that
+wires concrete implementations to use cases:
+
+```ts
+export const repositories = drizzleRepositories;
+export const sessionGateway = betterAuthSessionGateway;
+export const useCases = createUseCases(repositories);
+export const health = { database: checkDatabase };
+```
+
+Swapping the database means writing another `repositories/` implementation and
+changing one line here.
+
+### `src/interface` — transports
+- `app.ts` re-exports the container as `app` (use cases), `sessionGateway`,
+  `health`. Everything above this layer imports **only** `@/interface/app`.
+- `context.ts` resolves `UserContext` / `MemberContext` / `PersonalContext` from
+  headers (cookie *or* bearer).
+- `http/handlers.ts` (`withUser`, `withMember`, `withPersonalCtx`, `json`,
+  `errorResponse`, CORS) and `http/controllers/*` — the REST controllers, one
+  exported function per endpoint, each ~3 lines: resolve context → call use case
+  → JSON.
+- `web/session.ts` (`requireMember`, `requireUser`, `requirePersonal`, which
+  `redirect()` when unauthenticated), `web/actions/*` (server actions: resolve
+  context → call use case → `revalidatePath`/`redirect`), `web/action-result.ts`
+  (`ApiError` → `{ ok: false, error, fieldErrors }`).
+
+### `src/ui/web` — the Next.js front end
+`screens/**` are the page/layout components (server components that call
+`app.*` directly for reads, client components that call server actions for
+writes). `components/**` (shadcn + app components), `lib/` (`auth-client`,
+`utils`), `styles/globals.css`. Web UI may import `@/interface/*`,
+`@/application/{dto,validation}`, and `@/domain/*` — never infrastructure.
+
+### `src/ui/mobile` — reserved for the native app
+Contains a framework-free typed client for `/api/v1` (`api/client.ts`,
+`api/http.ts`, `api/types.ts`) and a README describing how to bootstrap the app.
+It may import only `@/domain/*` and `@/application/{dto,validation}`.
+
+### `src/app` — routing only
+Next.js needs files at fixed paths, so every `page.tsx`, `layout.tsx` and
+`route.ts` is a one-line re-export:
+
+```ts
+// src/app/(app)/expenses/page.tsx
+export { default, metadata } from "@/ui/web/screens/app/expenses";
+// src/app/api/v1/expenses/route.ts
+export { listExpenses as GET, createExpense as POST } from "@/interface/http/controllers/expenses";
+export { preflight as OPTIONS } from "@/interface/http/handlers";
+```
+
+Metadata files that Next requires physically in `app/` (`icon.svg`,
+`apple-icon.tsx`, `opengraph-image.tsx`, `manifest.ts`) stay there.
+
+## The dependency rule is enforced
+
+`eslint.config.mjs` applies `no-restricted-imports` per layer, so `npm run lint`
+fails if, for example, a use case imports Drizzle, a screen imports a
+repository, or a controller bypasses the container. Test files are exempt.
+
+| layer | may import |
+|---|---|
+| `domain` | nothing outside `domain` |
+| `application` | `domain` |
+| `infrastructure` | `application`, `domain` |
+| `interface` | `application`, `domain`, `@/infrastructure/container` only |
+| `ui/web` | `interface`, `application` (dto/validation), `domain` |
+| `ui/mobile` | `domain`, `application` (dto/validation) |
+| `app` | `ui/web/screens`, `interface` |
+
+## Tests that guard the seams
+
+- `src/domain/*.test.ts` — pure rules (money, dates, stats, budget).
+- `src/interface/web/actions/actions.test.ts` — the web transport over an
+  in-memory DB (authorization, edge cases).
+- `src/interface/http/api.test.ts` — the HTTP transport: real Better Auth
+  sign-in, bearer token, route handlers invoked as plain functions. This is the
+  contract a mobile app relies on.
+- `e2e/*` — the web UI in a real browser (Playwright, desktop + phone).
+
+## Where to add things
+
+| I want to… | Touch |
+|---|---|
+| Add a field to expenses | `infrastructure/db/schema.ts` (+ `npm run db:generate`), `domain/entities.ts`, `application/validation.ts`, `application/use-cases/expenses.ts`, the Drizzle repo if the query changes; both transports pick it up |
+| Add a new endpoint | use case (logic) → `interface/http/controllers/*` (3 lines) → `src/app/api/v1/.../route.ts` (re-export) → optionally a server action |
+| Add a new dashboard number | `domain/stats.ts` (pure, tested) → `application/use-cases/summaries.ts` → screen + API get it |
+| Change who can do what | the use case — never in a screen, action or controller |
+| Swap SQLite for Postgres | new `infrastructure/repositories/*` implementing the ports, one line in `container.ts` |
+| Start the mobile app | `src/ui/mobile/` — see its README; use `createApi()` |
+
+## Deployment shape for mobile
+
+The backend is the same Next.js process; mobile apps point at its public URL.
+Requirements: HTTPS, `BETTER_AUTH_URL` set to that URL, and — only for
+*browser-based* shells like Capacitor/Expo-web — their origin added to
+`TRUSTED_ORIGINS` for CORS. Pure native HTTP clients send no Origin and need no
+CORS entry. The endpoint contract is in `docs/api.md`.

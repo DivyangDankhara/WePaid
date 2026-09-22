@@ -1,6 +1,6 @@
 import "dotenv/config";
-import { databaseUrl } from "../src/db";
-import { runMigrations } from "../src/db/migrate";
+import { databaseUrl } from "../src/infrastructure/db/client";
+import { runMigrations } from "../src/infrastructure/db/migrate";
 
 runMigrations()
   .then(() => {

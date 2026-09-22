@@ -1,0 +1,189 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowRightIcon, PlusIcon, SlidersHorizontalIcon, WalletIcon } from "lucide-react";
+import { EmptyState } from "@/ui/web/components/app/empty-state";
+import { ItemEmoji } from "@/ui/web/components/app/item-emoji";
+import { Money } from "@/ui/web/components/app/money";
+import { MonthlyChart } from "@/ui/web/components/app/monthly-chart";
+import { SectionCard } from "@/ui/web/components/app/section-card";
+import { StatTile } from "@/ui/web/components/app/stat-tile";
+import { BudgetMeter, paceLabel } from "@/ui/web/components/personal/budget-meter";
+import { PersonalExpenseList } from "@/ui/web/components/personal/personal-expense-list";
+import { Badge } from "@/ui/web/components/ui/badge";
+import { Button } from "@/ui/web/components/ui/button";
+import { formatMonth, formatMonthLong } from "@/domain/dates";
+import { formatMoney } from "@/domain/money";
+import { app } from "@/interface/app";
+import { requirePersonal } from "@/interface/web/session";
+
+export const metadata: Metadata = { title: "Me" };
+
+export default async function PersonalDashboardPage() {
+  const ctx = await requirePersonal();
+  const { household, profile } = ctx;
+  const currency = profile.currency;
+
+  // Same read-model as GET /api/v1/me/summary, plus the lists this page renders.
+  const [s, categories, recent, labelSuggestions] = await Promise.all([
+    app.summaries.personal(ctx),
+    app.personal.listCategories(ctx),
+    app.personal.listExpenses(ctx, { limit: 8 }),
+    app.personal.labels(ctx),
+  ]);
+  const { month: thisMonth, lastMonth, monthTotal, lastMonthTotal, overall, paidForHousehold } = s;
+  const byCategory = s.categories.filter((c) => c.spent > 0 || c.status);
+  const maxCat = Math.max(0, ...byCategory.map((c) => c.spent));
+  const sameCurrency = household.currency === currency;
+  const hasAny = s.allTimeCount > 0;
+
+  const budgetHint = overall.budget
+    ? overall.pace === "over"
+      ? `${formatMoney(-overall.remaining, currency)} over · ${overall.daysLeft} day${overall.daysLeft === 1 ? "" : "s"} left`
+      : `${formatMoney(overall.remaining, currency)} left · ${overall.daysLeft > 0 ? `${formatMoney(overall.perDayLeft, currency)} a day for ${overall.daysLeft} day${overall.daysLeft === 1 ? "" : "s"}` : "last day"}`
+    : null;
+
+  return (
+    <div className="flex flex-col gap-6 py-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="text-sm text-muted-foreground">Your spending · {formatMonthLong(thisMonth)}</div>
+          <h1 className="mt-0.5 text-4xl font-semibold tracking-tight sm:text-5xl">{formatMoney(monthTotal, currency)}</h1>
+          {overall.budget ? (
+            <div className="mt-3 max-w-md">
+              <BudgetMeter status={overall} />
+              <div className="mt-1.5 flex flex-col items-start gap-1.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                <span className="text-muted-foreground">{budgetHint}</span>
+                <Badge variant={overall.pace === "over" ? "destructive" : "outline"} className="shrink-0">
+                  {paceLabel(overall)} · {Math.round(overall.ratio * 100)}% of {formatMoney(overall.budget, currency)}
+                </Badge>
+              </div>
+            </div>
+          ) : (
+            <p className="mt-1 text-sm text-muted-foreground">
+              No monthly budget yet.{" "}
+              <Link href="/me/categories" className="underline underline-offset-4 hover:text-foreground">
+                Set one
+              </Link>{" "}
+              to see what you can still spend.
+            </p>
+          )}
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" render={<Link href="/me/categories" />}>
+            <SlidersHorizontalIcon data-icon="inline-start" /> Budgets
+          </Button>
+          <Button render={<Link href="/me/expenses/new" />} size="lg" className="hidden lg:inline-flex">
+            <PlusIcon data-icon="inline-start" /> Add expense
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <StatTile label="Last month" value={formatMoney(lastMonthTotal, currency)} hint={formatMonth(lastMonth)} />
+        <StatTile
+          label="Paid for the household"
+          value={formatMoney(paidForHousehold, household.currency)}
+          hint={`${formatMonth(thisMonth)} · shared things`}
+        />
+        <StatTile
+          label="Total out of pocket"
+          value={sameCurrency ? formatMoney(monthTotal + paidForHousehold, currency) : "—"}
+          hint={sameCurrency ? "personal + household this month" : "ledgers use different currencies"}
+          className="col-span-2 sm:col-span-1"
+        />
+      </div>
+
+      {!hasAny ? (
+        <EmptyState
+          icon={<WalletIcon />}
+          title="Nothing personal yet"
+          description="Coffee, the metro, a subscription — record it here and it stays yours. Set budgets per category if you like."
+          action={
+            <Button render={<Link href="/me/expenses/new" />}>
+              <PlusIcon data-icon="inline-start" /> Add your first expense
+            </Button>
+          }
+        />
+      ) : (
+        <>
+          <SectionCard
+            title="By category"
+            description={`${formatMonthLong(thisMonth)} · budgets where set`}
+            action={
+              <Button variant="ghost" size="sm" render={<Link href="/me/categories" />}>
+                Manage <ArrowRightIcon data-icon="inline-end" />
+              </Button>
+            }
+          >
+            {byCategory.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">Nothing spent this month yet.</p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {byCategory.map(({ id, name, emoji, spent, count, status }) => {
+                  const category = { id, name, emoji };
+                  return (
+                  <li key={category.id}>
+                    <Link href={`/me/expenses?category=${category.id}&month=${thisMonth}`} className="-mx-2 flex items-center gap-2.5 rounded-lg px-2 py-1 hover:bg-muted/60">
+                      <ItemEmoji emoji={category.emoji} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="truncate text-sm font-medium">{category.name}</span>
+                          <span className="tnum shrink-0 text-sm">
+                            <Money minor={spent} currency={currency} className="font-semibold" />
+                            {status ? (
+                              <span className="text-muted-foreground">
+                                {" "}
+                                / <Money minor={status.budget} currency={currency} />
+                              </span>
+                            ) : null}
+                          </span>
+                        </div>
+                        {status ? (
+                          <>
+                            <BudgetMeter status={status} size="sm" className="mt-1.5" />
+                            <div className="mt-1 flex justify-between text-xs text-muted-foreground">
+                              <span>{paceLabel(status)}</span>
+                              <span>
+                                {status.remaining >= 0
+                                  ? `${formatMoney(status.remaining, currency)} left`
+                                  : `${formatMoney(-status.remaining, currency)} over`}
+                              </span>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                              <div className="h-full rounded-full bg-brand" style={{ width: `${maxCat ? Math.max(2, (spent / maxCat) * 100) : 0}%` }} />
+                            </div>
+                            <div className="mt-1 text-xs text-muted-foreground">
+                              {count} expense{count === 1 ? "" : "s"} · no budget
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </Link>
+                  </li>
+                  );
+                })}
+              </ul>
+            )}
+          </SectionCard>
+
+          <SectionCard title="Last 12 months" description="Your personal spend per month">
+            <MonthlyChart data={s.series} currency={currency} currentMonth={thisMonth} />
+          </SectionCard>
+
+          <section>
+            <div className="mb-2 flex items-baseline justify-between px-1">
+              <h2 className="text-base font-medium">Recent</h2>
+              <Link href="/me/expenses" className="text-sm text-muted-foreground hover:text-foreground">
+                All personal expenses →
+              </Link>
+            </div>
+            <PersonalExpenseList expenses={recent} categories={categories} labelSuggestions={labelSuggestions} currency={currency} />
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

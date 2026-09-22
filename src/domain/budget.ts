@@ -1,7 +1,7 @@
 /**
  * Budget pacing maths. Pure; callers pass "today" so it stays testable.
  */
-import { monthRange } from "./dates";
+import { monthRange } from "@/domain/dates";
 
 /** under = fine · watch = trending to finish over budget · over = already over */
 export type Pace = "under" | "watch" | "over";

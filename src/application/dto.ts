@@ -1,0 +1,30 @@
+/**
+ * Read-model and input types that clients (web screens, mobile app) may
+ * import. Type-only — importing this file pulls in no server code.
+ */
+export type {
+  DashboardSummary,
+  ItemSummary,
+  ItemsOverview,
+  MemberSummary,
+  PeopleRange,
+  PeopleSummary,
+  PeopleTotals,
+  PersonalSummary,
+} from "@/application/use-cases/summaries";
+export type { PersonalContext } from "@/application/use-cases/personal";
+export type { ExpenseFilters, ExpenseWithRefs, PersonalExpenseFilters, PersonalExpenseWithCategory } from "@/application/ports/repositories";
+export type { MemberContext, UserContext } from "@/application/context";
+export type {
+  ActionResult,
+  CategoryInput,
+  ExpenseInput,
+  FieldErrors,
+  HouseholdInput,
+  ItemInput,
+  PersonalBudgetInput,
+  PersonalExpenseInput,
+  ProfileInput,
+  SignInInput,
+  SignUpInput,
+} from "@/application/validation";
