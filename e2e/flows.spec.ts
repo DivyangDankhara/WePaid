@@ -1,0 +1,138 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Authenticated as alex via the setup project's stored cookies (see auth.setup.ts).
+
+/** Reads a StatTile value as integer paise. */
+async function readStat(page: Page, label: string) {
+  const text = await page.locator(`[data-slot="stat-tile"][data-label="${label}"] [data-slot="stat-value"]`).innerText();
+  const [whole, frac = ""] = text.replace(/[^\d.]/g, "").split(".");
+  return Number(whole) * 100 + Number(frac.padEnd(2, "0").slice(0, 2));
+}
+
+test.describe.configure({ mode: "serial" });
+
+test.describe("signed out", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  test("unauthenticated users are sent to login", async ({ page }) => {
+    await page.goto("/items");
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByText("Welcome back")).toBeVisible();
+  });
+});
+
+test("dashboard renders household data", async ({ page }) => {
+  await page.goto("/home");
+  await expect(page.getByText("Where it went this month")).toBeVisible();
+  await expect(page.getByText("Who paid this month")).toBeVisible();
+  await expect(page.getByText("Last 12 months")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Car/ }).first()).toBeVisible();
+});
+
+test("add, edit and delete an expense; totals move by exactly that amount", async ({ page }) => {
+
+  // Baseline from the Car page.
+  await page.goto("/items");
+  await page.getByRole("link", { name: /^Car / }).first().click();
+  await expect(page.getByRole("heading", { name: "Car" })).toBeVisible();
+  const carUrl = page.url();
+  const before = await readStat(page, "All time");
+
+  // Add ₹1,500 fuel via the item's own button (pre-selects Car).
+  await page.getByRole("main").getByRole("link", { name: "Add expense" }).click();
+  await expect(page).toHaveURL(/\/expenses\/new\?item=/);
+  await expect(page.getByRole("radio", { name: /Car/ })).toHaveAttribute("aria-checked", "true");
+  await page.getByPlaceholder("0").fill("1500");
+  await page.getByRole("button", { name: "Fuel", exact: true }).click();
+  await page.getByRole("button", { name: "Add expense", exact: true }).click();
+  await expect(page.getByText("₹1,500 added to Car")).toBeVisible();
+  await page.waitForURL(carUrl);
+
+  const afterAdd = await readStat(page, "All time");
+  expect(afterAdd - before).toBe(150000);
+
+  // Edit it down to ₹1,000 from the item's expense list (newest, today).
+  await page.getByRole("button", { name: /Fuel.*₹1,500/ }).first().click();
+  await expect(page.getByRole("heading", { name: "Edit expense" })).toBeVisible();
+  const amount = page.getByRole("dialog").getByPlaceholder("0");
+  await amount.fill("1000");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Updated ₹1,000")).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect.poll(() => readStat(page, "All time")).toBe(before + 100000);
+
+  // Delete it.
+  await page.getByRole("button", { name: /Fuel.*₹1,000/ }).first().click();
+  await page.getByRole("button", { name: "Delete expense" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText("Expense deleted")).toBeVisible();
+  await expect.poll(() => readStat(page, "All time")).toBe(before);
+});
+
+test("validation blocks an empty amount and a missing item", async ({ page }) => {
+  await page.goto("/expenses/new");
+  await page.getByRole("button", { name: "Add expense", exact: true }).click();
+  await expect(page.getByText("Enter an amount above zero")).toBeVisible();
+  await expect(page.getByText("Pick an item")).toBeVisible();
+  await expect(page).toHaveURL(/\/expenses\/new$/);
+});
+
+test("people page shows fair share and the item × member matrix", async ({ page }) => {
+  await page.goto("/people");
+  await expect(page.getByText("Who paid for what")).toBeVisible();
+  await expect(page.getByRole("cell", { name: /Car/ }).first()).toBeVisible();
+  await page.getByRole("link", { name: "This month" }).click();
+  await expect(page).toHaveURL(/range=month/);
+});
+
+test("a new user joins via invite code; a wrong code is rejected", async ({ browser, page }) => {
+  await page.goto("/settings");
+  const code = (await page.locator("code").first().innerText()).trim();
+  expect(code).toMatch(/^[A-Z2-9]{8}$/);
+
+  // Explicitly signed-out context — newContext() would otherwise inherit alex's stored cookies.
+  const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const p2 = await ctx.newPage();
+  const stamp = Date.now();
+  const email = `joiner-${stamp}@demo.local`;
+  const name = `Joiner ${stamp}`;
+  await p2.goto("/signup");
+  await p2.getByLabel("Your name").fill(name);
+  await p2.getByLabel("Email").fill(email);
+  await p2.getByLabel("Password").fill("sharehold-demo");
+  await p2.getByRole("button", { name: "Create account" }).click();
+  await p2.waitForURL("**/onboarding");
+
+  await p2.getByRole("tab", { name: "Join with a code" }).click();
+  await p2.getByLabel("Invite code").fill("ZZZZ2222");
+  await p2.getByRole("button", { name: "Join household" }).click();
+  await expect(p2.getByText("No household has that invite code")).toBeVisible();
+
+  await p2.getByLabel("Invite code").fill(code);
+  await p2.getByRole("button", { name: "Join household" }).click();
+  await p2.waitForURL("**/home");
+  await expect(p2.getByText("12B Rosewood").first()).toBeVisible();
+
+  // The owner now sees the new member.
+  await page.reload();
+  await expect(page.getByText(name)).toBeVisible();
+
+  // The joiner changes their password, then leaves from their profile.
+  await p2.goto("/profile");
+  await p2.getByLabel("Current password").fill("sharehold-demo");
+  await p2.getByLabel("New password", { exact: true }).fill("sharehold-demo-2");
+  await p2.getByLabel("Repeat new password").fill("sharehold-demo-2");
+  await p2.getByRole("button", { name: "Change password" }).click();
+  await expect(p2.getByText(/Password changed/)).toBeVisible();
+
+  await p2.getByRole("button", { name: /^Leave 12B Rosewood/ }).click();
+  await p2.getByRole("alertdialog").getByRole("button", { name: "Leave household" }).click();
+  await p2.waitForURL("**/onboarding");
+  await expect(p2.getByText("Join with a code")).toBeVisible();
+
+  // …and the owner no longer sees them as active.
+  await page.goto("/settings");
+  await expect(page.getByText(name)).toBeHidden(); // collapsed under "Former members"
+  await page.getByText("Former members").click();
+  await expect(page.getByText(name)).toBeVisible();
+  await ctx.close();
+});

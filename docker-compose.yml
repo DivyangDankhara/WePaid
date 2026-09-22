@@ -1,0 +1,18 @@
+services:
+  sharehold:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      # Change these. BETTER_AUTH_URL must be exactly how people reach the app.
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-}
+      TZ: ${TZ:-Asia/Kolkata}
+      DATABASE_URL: file:/data/sharehold.db
+    volumes:
+      - sharehold-data:/data
+    restart: unless-stopped
+
+volumes:
+  sharehold-data:

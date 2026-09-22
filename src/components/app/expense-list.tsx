@@ -1,0 +1,122 @@
+"use client";
+
+import { useState } from "react";
+import { cn } from "cn";
+import { ItemEmoji } from "@/components/app/item-emoji";
+import { MemberAvatar } from "@/components/app/member-avatar";
+import { Money } from "@/components/app/money";
+import { ExpenseSheet } from "@/components/app/expense-sheet";
+import type { FormItem, FormMember } from "@/components/app/expense-form";
+import { relativeDay } from "@/lib/dates";
+
+export type ListExpense = {
+  id: string;
+  itemId: string;
+  paidByMemberId: string;
+  amountMinor: number;
+  date: string;
+  label: string | null;
+  note: string | null;
+  item: { id: string; name: string; emoji: string };
+  paidBy: { id: string; displayName: string; color: string };
+};
+
+type Props = {
+  expenses: ListExpense[];
+  items: FormItem[];
+  members: FormMember[];
+  labelSuggestions: Record<string, string[]>;
+  currency: string;
+  currentMemberId: string;
+  /** Hide the item column when the list is already scoped to one item. */
+  hideItem?: boolean;
+  className?: string;
+};
+
+export function ExpenseList({
+  expenses,
+  items,
+  members,
+  labelSuggestions,
+  currency,
+  currentMemberId,
+  hideItem,
+  className,
+}: Props) {
+  const [editing, setEditing] = useState<ListExpense | null>(null);
+
+  // Group by date, preserving the incoming (date desc) order.
+  const groups: { date: string; rows: ListExpense[]; total: number }[] = [];
+  for (const e of expenses) {
+    const g = groups[groups.length - 1];
+    if (g && g.date === e.date) {
+      g.rows.push(e);
+      g.total += e.amountMinor;
+    } else {
+      groups.push({ date: e.date, rows: [e], total: e.amountMinor });
+    }
+  }
+
+  return (
+    <>
+      <div className={cn("flex flex-col gap-5", className)}>
+        {groups.map((g) => (
+          <section key={g.date}>
+            <header className="flex items-baseline justify-between px-1 pb-1.5 text-xs text-muted-foreground">
+              <span className="font-medium">{relativeDay(g.date)}</span>
+              <Money minor={g.total} currency={currency} />
+            </header>
+            <ul className="divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+              {g.rows.map((e) => (
+                <li key={e.id}>
+                  <button
+                    type="button"
+                    onClick={() => setEditing(e)}
+                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/50"
+                  >
+                    {hideItem ? (
+                      <MemberAvatar name={e.paidBy.displayName} color={e.paidBy.color} />
+                    ) : (
+                      <ItemEmoji emoji={e.item.emoji} size="sm" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium">
+                        {e.label ?? (hideItem ? "Expense" : e.item.name)}
+                        {e.note ? <span className="font-normal text-muted-foreground"> · {e.note}</span> : null}
+                      </div>
+                      <div className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                        {!hideItem ? (
+                          <>
+                            {e.label ? <span>{e.item.name}</span> : null}
+                            {e.label ? <span aria-hidden>·</span> : null}
+                          </>
+                        ) : null}
+                        <span className="inline-flex items-center gap-1">
+                          {!hideItem ? (
+                            <MemberAvatar name={e.paidBy.displayName} color={e.paidBy.color} size="xs" />
+                          ) : null}
+                          {e.paidBy.id === currentMemberId ? "You" : e.paidBy.displayName}
+                        </span>
+                      </div>
+                    </div>
+                    <Money minor={e.amountMinor} currency={currency} className="text-sm font-semibold" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+
+      <ExpenseSheet
+        expense={editing}
+        onOpenChange={(open) => !open && setEditing(null)}
+        items={items}
+        members={members}
+        labelSuggestions={labelSuggestions}
+        currency={currency}
+        currentMemberId={currentMemberId}
+      />
+    </>
+  );
+}

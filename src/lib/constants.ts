@@ -1,0 +1,95 @@
+export const ITEM_CATEGORIES = ["vehicle", "appliance", "space", "other"] as const;
+export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
+
+export const ITEM_CATEGORY_META: Record<
+  ItemCategory,
+  { label: string; description: string; defaultEmoji: string; labels: string[] }
+> = {
+  vehicle: {
+    label: "Vehicle",
+    description: "Car, bike, scooter",
+    defaultEmoji: "🚗",
+    labels: ["Fuel", "Service", "Repair", "Insurance", "Parking", "Toll", "Accessories", "Cleaning"],
+  },
+  appliance: {
+    label: "Appliance",
+    description: "Washing machine, geyser, fridge",
+    defaultEmoji: "🔌",
+    labels: ["Repair", "Service", "Parts", "Consumables", "Warranty"],
+  },
+  space: {
+    label: "Space",
+    description: "Kitchen, bathroom, garden",
+    defaultEmoji: "🏠",
+    labels: ["Groceries", "Gas", "Utensils", "Cleaning", "Repair", "Decor"],
+  },
+  other: {
+    label: "Other",
+    description: "Anything else the household shares",
+    defaultEmoji: "📦",
+    labels: ["Purchase", "Repair", "Maintenance", "Subscription"],
+  },
+};
+
+/** Curated emoji picker for items — anything else can be typed in. */
+export const ITEM_EMOJIS = [
+  "🚗", "🏍️", "🛵", "🚲", "🚙",
+  "🍳", "🚿", "🫧", "🧊", "📺", "❄️", "🔌", "💡", "🔥",
+  "🏠", "🛋️", "🛏️", "🌿", "🧹", "🚽",
+  "💻", "📱", "🎮", "🐕", "🐈", "📦",
+] as const;
+
+export const MEMBER_ROLES = ["owner", "member"] as const;
+export type MemberRole = (typeof MEMBER_ROLES)[number];
+
+/**
+ * Member identity colours. This is a validated categorical palette (adjacent-pair
+ * CVD-safe, light surface) — keep the order, do not "improve" individual hues.
+ */
+export const MEMBER_COLORS = [
+  "#2a78d6", // blue
+  "#eb6834", // orange
+  "#1baf7a", // aqua
+  "#eda100", // yellow
+  "#e87ba4", // magenta
+  "#008300", // green
+  "#4a3aa7", // violet
+  "#e34948", // red
+] as const;
+
+export const CURRENCIES = [
+  { code: "INR", label: "Indian Rupee (₹)", locale: "en-IN" },
+  { code: "USD", label: "US Dollar ($)", locale: "en-US" },
+  { code: "EUR", label: "Euro (€)", locale: "de-DE" },
+  { code: "GBP", label: "British Pound (£)", locale: "en-GB" },
+  { code: "AED", label: "UAE Dirham", locale: "en-AE" },
+  { code: "AUD", label: "Australian Dollar", locale: "en-AU" },
+  { code: "CAD", label: "Canadian Dollar", locale: "en-CA" },
+  { code: "SGD", label: "Singapore Dollar", locale: "en-SG" },
+  { code: "JPY", label: "Japanese Yen (¥)", locale: "ja-JP" },
+] as const;
+export type CurrencyCode = (typeof CURRENCIES)[number]["code"];
+
+export const INVITE_CODE_LENGTH = 8;
+
+// --- Personal spending -----------------------------------------------------------
+
+/** Starter categories created for each person on first visit to their personal ledger. */
+export const DEFAULT_PERSONAL_CATEGORIES: { name: string; emoji: string }[] = [
+  { name: "Food & dining", emoji: "🍽️" },
+  { name: "Groceries", emoji: "🛒" },
+  { name: "Transport", emoji: "🚕" },
+  { name: "Shopping", emoji: "🛍️" },
+  { name: "Bills & utilities", emoji: "🧾" },
+  { name: "Health", emoji: "💊" },
+  { name: "Entertainment", emoji: "🎬" },
+  { name: "Subscriptions", emoji: "📱" },
+  { name: "Travel", emoji: "✈️" },
+  { name: "Gifts", emoji: "🎁" },
+  { name: "Other", emoji: "📦" },
+];
+
+export const CATEGORY_EMOJIS = [
+  "🍽️", "☕", "🛒", "🚕", "⛽", "🛍️", "👕", "🧾", "💡", "📱", "💊", "🏋️",
+  "🎬", "🎮", "📚", "✈️", "🏨", "🎁", "🐕", "💇", "🏠", "💳", "🎓", "📦",
+] as const;

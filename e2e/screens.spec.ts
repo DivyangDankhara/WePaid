@@ -1,0 +1,43 @@
+import { test } from "@playwright/test";
+const out = process.env.SHOT_DIR ?? "";
+test.use({ storageState: "e2e/.auth/alex.json" });
+test("screens", async ({ page, browser }) => {
+  test.skip(!process.env.SHOT_DIR, "set SHOT_DIR to capture screenshots");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const visitor = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 1280, height: 900 } });
+  const v = await visitor.newPage();
+  await v.goto("/"); await v.waitForLoadState("networkidle");
+  await v.screenshot({ path: out + "/landing.png", fullPage: true });
+  await v.emulateMedia({ colorScheme: "dark" }); await v.reload(); await v.waitForLoadState("networkidle");
+  await v.screenshot({ path: out + "/landing-dark.png" });
+  await v.setViewportSize({ width: 390, height: 844 }); await v.emulateMedia({ colorScheme: "light" }); await v.reload(); await v.waitForLoadState("networkidle");
+  await v.screenshot({ path: out + "/landing-mobile.png", fullPage: true });
+  await visitor.close();
+  await page.goto("/items"); await page.getByRole("link", { name: /^Car / }).click(); await page.waitForLoadState("networkidle");
+  await page.screenshot({ path: out + "/item.png", fullPage: true });
+  await page.goto("/people"); await page.waitForLoadState("networkidle");
+  await page.screenshot({ path: out + "/people.png", fullPage: true });
+  await page.goto("/expenses"); await page.waitForLoadState("networkidle");
+  await page.screenshot({ path: out + "/expenses.png" });
+  await page.goto("/me"); await page.waitForLoadState("networkidle");
+  await page.screenshot({ path: out + "/me.png", fullPage: true });
+  await page.goto("/me/categories"); await page.waitForLoadState("networkidle");
+  await page.screenshot({ path: out + "/me-categories.png", fullPage: true });
+  await page.goto("/settings"); await page.waitForLoadState("networkidle");
+  await page.screenshot({ path: out + "/settings.png", fullPage: true });
+  // dark mode
+  await page.emulateMedia({ colorScheme: "dark" }); await page.goto("/home"); await page.waitForLoadState("networkidle");
+  await page.screenshot({ path: out + "/dash-dark.png", fullPage: true });
+  // mobile
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, storageState: "e2e/.auth/alex.json" });
+  const m = await ctx.newPage();
+  await m.goto("/expenses/new"); await m.waitForLoadState("networkidle");
+  await m.screenshot({ path: out + "/mobile-new.png" });
+  await m.goto("/home"); await m.waitForLoadState("networkidle");
+  await m.screenshot({ path: out + "/mobile-dash.png" });
+  await m.goto("/me"); await m.waitForLoadState("networkidle");
+  await m.screenshot({ path: out + "/mobile-me.png" });
+  await m.goto("/people"); await m.waitForLoadState("networkidle");
+  await m.screenshot({ path: out + "/mobile-people.png", fullPage: true });
+  await ctx.close();
+});
