@@ -31,6 +31,8 @@ Amounts are stored as integer minor units (paise). Dates are `YYYY-MM-DD` string
 
 ## Run it locally
 
+Requires Node.js 24 (current LTS) — `package.json` declares `engines.node >=24` and the Dockerfile uses `node:24-alpine`.
+
 ```bash
 npm install
 cp .env.example .env        # then set BETTER_AUTH_SECRET to a long random string
