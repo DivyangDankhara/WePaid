@@ -28,5 +28,4 @@ const client = globalForDb.__shareholdClient ?? createDbClient();
 if (process.env.NODE_ENV !== "production") globalForDb.__shareholdClient = client;
 
 export const db = drizzle(client, { schema });
-export type Db = typeof db;
 export { schema };

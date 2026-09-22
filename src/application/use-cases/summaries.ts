@@ -428,5 +428,3 @@ export function createSummaryUseCases(repos: Repositories) {
     };
   }
 }
-
-export type SummaryUseCases = ReturnType<typeof createSummaryUseCases>;

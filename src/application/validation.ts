@@ -85,18 +85,6 @@ export type FieldErrors = Record<string, string[] | undefined>;
 export type ActionFailure = { ok: false; error: string; fieldErrors?: FieldErrors };
 export type ActionResult<T = void> = { ok: true; data: T } | ActionFailure;
 
-export function fail(error: string, fieldErrors?: FieldErrors): ActionFailure {
-  return { ok: false, error, fieldErrors };
-}
-
-/** Turn a zod failure into an ActionFailure with per-field messages. */
-export function zodFail(err: z.ZodError): ActionFailure {
-  const flat = z.flattenError(err);
-  const fieldErrors = flat.fieldErrors as FieldErrors;
-  const first = Object.values(fieldErrors).flat().find((m): m is string => typeof m === "string") ?? flat.formErrors[0];
-  return fail(first ?? "Check the form", fieldErrors);
-}
-
 // --- Personal spending -----------------------------------------------------------
 
 export const personalExpenseInput = z.object({

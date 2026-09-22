@@ -128,5 +128,3 @@ export function createPersonalUseCases(repos: Repositories) {
     },
   };
 }
-
-export type PersonalUseCases = ReturnType<typeof createPersonalUseCases>;

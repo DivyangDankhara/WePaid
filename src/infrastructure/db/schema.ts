@@ -161,12 +161,6 @@ export const expenses = sqliteTable(
   ],
 );
 
-export type Household = typeof households.$inferSelect;
-export type Member = typeof members.$inferSelect;
-export type Item = typeof items.$inferSelect;
-export type Expense = typeof expenses.$inferSelect;
-export type NewExpense = typeof expenses.$inferInsert;
-export type NewItem = typeof items.$inferInsert;
 
 // ---------------------------------------------------------------------------
 // Relations (for db.query.* with: {...})
@@ -268,6 +262,3 @@ export const personalExpensesRelations = relations(personalExpenses, ({ one }) =
   category: one(personalCategories, { fields: [personalExpenses.categoryId], references: [personalCategories.id] }),
 }));
 
-export type PersonalProfile = typeof personalProfiles.$inferSelect;
-export type PersonalCategory = typeof personalCategories.$inferSelect;
-export type PersonalExpense = typeof personalExpenses.$inferSelect;

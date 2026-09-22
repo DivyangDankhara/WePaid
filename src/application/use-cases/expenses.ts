@@ -93,5 +93,3 @@ export function createExpenseUseCases(repos: Repositories) {
     },
   };
 }
-
-export type ExpenseUseCases = ReturnType<typeof createExpenseUseCases>;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetStatus, categorySpend, dailySeries } from "./budget";
+import { budgetStatus, categorySpend } from "./budget";
 
 describe("budgetStatus", () => {
   it("mid-month, under budget: remaining, per-day allowance and projection", () => {
@@ -64,14 +64,5 @@ describe("categorySpend", () => {
   it("categories with nothing spent still appear with zero", () => {
     const out = categorySpend([], cats, "2026-09", "2026-09-21");
     expect(out.every((c) => c.spent === 0 && c.count === 0)).toBe(true);
-  });
-});
-
-describe("dailySeries", () => {
-  it("zero-fills every day of the month", () => {
-    const s = dailySeries([{ amountMinor: 100, date: "2026-02-03" }, { amountMinor: 50, date: "2026-02-03" }], "2026-02");
-    expect(s).toHaveLength(28);
-    expect(s[2]).toEqual({ date: "2026-02-03", total: 150 });
-    expect(s[0].total).toBe(0);
   });
 });

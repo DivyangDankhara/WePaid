@@ -118,5 +118,3 @@ export function createHouseholdUseCases(repos: Repositories) {
     },
   };
 }
-
-export type HouseholdUseCases = ReturnType<typeof createHouseholdUseCases>;

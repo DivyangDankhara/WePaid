@@ -19,10 +19,6 @@ export function currentMonthKey(now = new Date()): string {
   return monthKey(toISODate(now));
 }
 
-export function startOfMonthISO(now = new Date()): string {
-  return `${currentMonthKey(now)}-01`;
-}
-
 export function startOfYearISO(now = new Date()): string {
   return `${now.getFullYear()}-01-01`;
 }

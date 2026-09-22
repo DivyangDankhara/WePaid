@@ -68,7 +68,6 @@ export const CURRENCIES = [
   { code: "SGD", label: "Singapore Dollar", locale: "en-SG" },
   { code: "JPY", label: "Japanese Yen (¥)", locale: "ja-JP" },
 ] as const;
-export type CurrencyCode = (typeof CURRENCIES)[number]["code"];
 
 export const INVITE_CODE_LENGTH = 8;
 

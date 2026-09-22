@@ -56,5 +56,3 @@ export function createItemUseCases(repos: Repositories) {
     countExpenses: (ctx: MemberContext, id: string) => repos.items.countExpenses(id, ctx.householdId),
   };
 }
-
-export type ItemUseCases = ReturnType<typeof createItemUseCases>;

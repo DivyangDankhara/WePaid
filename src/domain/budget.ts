@@ -91,14 +91,3 @@ export function categorySpend<T extends { id: string; monthlyBudgetMinor: number
     });
 }
 
-/** Per-day totals for a month, zero-filled, oldest first. */
-export function dailySeries(rows: { amountMinor: number; date: string }[], monthKey: string) {
-  const { from, to } = monthRange(monthKey);
-  const days = Number(to.slice(-2));
-  const out = Array.from({ length: days }, (_, i) => ({ date: `${monthKey}-${String(i + 1).padStart(2, "0")}`, total: 0 }));
-  for (const r of rows) {
-    if (r.date < from || r.date > to) continue;
-    out[Number(r.date.slice(-2)) - 1].total += r.amountMinor;
-  }
-  return out;
-}
