@@ -5,7 +5,7 @@ import { dirname, resolve } from "node:path";
 import * as schema from "./schema";
 
 export function databaseUrl() {
-  return process.env.DATABASE_URL ?? "file:./data/sharehold.db";
+  return process.env.DATABASE_URL ?? "file:./data/wepaid.db";
 }
 
 /** libsql creates the .db file but not its folder; do that for file: URLs. */
@@ -23,9 +23,9 @@ function createDbClient(): Client {
 }
 
 // Reuse one client across hot reloads in dev (module scope is re-evaluated).
-const globalForDb = globalThis as unknown as { __shareholdClient?: Client };
-const client = globalForDb.__shareholdClient ?? createDbClient();
-if (process.env.NODE_ENV !== "production") globalForDb.__shareholdClient = client;
+const globalForDb = globalThis as unknown as { __wepaidClient?: Client };
+const client = globalForDb.__wepaidClient ?? createDbClient();
+if (process.env.NODE_ENV !== "production") globalForDb.__wepaidClient = client;
 
 export const db = drizzle(client, { schema });
 export { schema };

@@ -1,4 +1,4 @@
-# Sharehold — product, market, engineering & UI review
+# WePaid — product, market, engineering & UI review
 
 *22 September 2026. Produced by eight parallel reviews (product strategy, competitive gaps, implementation, three feature-ideation lenses, UX/IA, visual & accessibility) over the code and fresh screenshots of every screen. The individual reports are in [`docs/reviews/`](reviews/). Items marked ✅ were re-verified in the code or browser after the reviews came back. File paths reflect the layout at review time; the codebase has since moved to Clean Architecture — `src/lib/*` → `src/domain/*` / `src/application/*`, `src/actions/*` → `src/application/use-cases/*` (logic) + `src/interface/web/actions/*`, `src/db` → `src/infrastructure/db`, `src/components` → `src/ui/web/components`. See [`architecture.md`](architecture.md).*
 
@@ -58,9 +58,9 @@ Also flagged (nice-to-have): no `/api/health`, no backup script (`VACUUM INTO`),
 
 ## 4. What we're missing vs the market
 
-Condensed feature matrix (Sharehold vs the field):
+Condensed feature matrix (WePaid vs the field):
 
-| Capability | Sharehold | Splitwise-class | YNAB-class | Indian trackers | Home-asset apps |
+| Capability | WePaid | Splitwise-class | YNAB-class | Indian trackers | Home-asset apps |
 |---|---|---|---|---|---|
 | Expense → shared asset, cost of ownership | ✓ | ✗ | ✗ | ✗ | partial |
 | Tenure-pro-rated fair share | ✓ unique | ✗ | ✗ | ✗ | ✗ |

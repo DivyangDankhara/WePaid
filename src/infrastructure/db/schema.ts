@@ -74,7 +74,7 @@ export const verification = sqliteTable(
 );
 
 // ---------------------------------------------------------------------------
-// Sharehold domain
+// WePaid domain
 // ---------------------------------------------------------------------------
 
 export const households = sqliteTable("households", {

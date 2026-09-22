@@ -1,10 +1,10 @@
-# Sharehold
+# WePaid
 
 Household spending, tracked by the **things you share** — not just by who owes whom.
 
-*Sharehold*: a household is a set of shared holdings — the car, the kitchen, the geyser — and everyone in it pays into them.
+*WePaid*: the answer to the question every household asks — “who paid for the car this year?”
 
-In a shared home, money goes on the car, the bike, the geyser, the kitchen, by whoever happens to be around. Sharehold tags every expense to a household **item** and records **who paid**, so two questions always have an answer:
+In a shared home, money goes on the car, the bike, the geyser, the kitchen, by whoever happens to be around. WePaid tags every expense to a household **item** and records **who paid**, so two questions always have an answer:
 
 - **What has the car actually cost us** this month, this year, since we bought it?
 - **Who has put more into the household**, overall and per item, against an equal share?
@@ -43,9 +43,9 @@ Open http://localhost:3000 — the landing page for visitors; signed-in members 
 
 ```bash
 npm run db:seed             # demo household with 3 users, a year of expenses, and personal ledgers for Alex & Sam
-# alex@demo.local / sharehold-demo  (owner)
-# sam@demo.local  / sharehold-demo
-# priya@demo.local / sharehold-demo
+# alex@demo.local / wepaid-demo  (owner)
+# sam@demo.local  / wepaid-demo
+# priya@demo.local / wepaid-demo
 ```
 
 `npm run db:seed -- --fresh` wipes and recreates the demo.
@@ -68,7 +68,7 @@ cp .env.example .env        # set BETTER_AUTH_SECRET and BETTER_AUTH_URL
 docker compose up -d --build
 ```
 
-The database lives in the `sharehold-data` volume; migrations apply on every start.
+The database lives in the `wepaid-data` volume; migrations apply on every start.
 
 ## One backend, web *and* mobile
 
@@ -78,7 +78,7 @@ The project follows Clean Architecture (`domain → application → infrastructu
 - [docs/api.md](docs/api.md) — the endpoint contract for mobile developers, with a minimal TypeScript client
 
 ```bash
-TOKEN=$(curl -s -D - -o /dev/null -H 'Content-Type: application/json'   -d '{"email":"alex@demo.local","password":"sharehold-demo"}' http://localhost:3000/api/auth/sign-in/email   | awk -F': ' 'tolower($1)=="set-auth-token"{print $2}' | tr -d '
+TOKEN=$(curl -s -D - -o /dev/null -H 'Content-Type: application/json'   -d '{"email":"alex@demo.local","password":"wepaid-demo"}' http://localhost:3000/api/auth/sign-in/email   | awk -F': ' 'tolower($1)=="set-auth-token"{print $2}' | tr -d '
 ')
 curl -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/v1/summary
 ```

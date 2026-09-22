@@ -3,152 +3,138 @@ import {
   ArrowRightIcon,
   BoxesIcon,
   CheckIcon,
+  CoinsIcon,
   DatabaseIcon,
   KeyRoundIcon,
+  LockIcon,
   MinusIcon,
-  ReceiptTextIcon,
   ScaleIcon,
   SmartphoneIcon,
   TrendingUpIcon,
   UsersIcon,
-  WalletIcon,
 } from "lucide-react";
 import { Logo } from "@/ui/web/components/app/logo";
 import { Button } from "@/ui/web/components/ui/button";
-import { AddExpensePreview, DashboardPreview, ItemStatsPreview } from "./preview";
+import { AddExpensePreview, ItemStatsPreview, LedgerPreview, PeoplePreview, PersonalPreview, SpendByItemPreview } from "./preview";
 
-const PAINS = [
+/*
+ * The page is built from the questions a household actually asks. WePaid is
+ * the answer to each one, so every section pairs a question with a piece of
+ * the real UI rendered from the app's own components.
+ */
+
+const QUESTIONS = [
   {
-    quote: "One month I fill the car, next month someone else does.",
-    point: "Nobody can say what the car has actually cost this year.",
+    q: "What has the car cost us?",
+    a: "Every shared thing gets its own page: this month, this year, all time — and cost of ownership since the day you bought it.",
+    preview: ItemStatsPreview,
   },
   {
-    quote: "The geyser got repaired twice. Or was it three times?",
-    point: "Spend on the things you share leaks through everyone's UPI history.",
+    q: "Who has been paying?",
+    a: "Paid against an equal share, per person and per item. Shares are pro-rated for anyone who joined part-way through.",
+    preview: PeoplePreview,
   },
   {
-    quote: "I feel like I have been paying for more lately.",
-    point: "Nobody knows who has put more into the household overall.",
+    q: "Where did this month go?",
+    a: "Not “Groceries” and “Misc” — the kitchen, the bike, the geyser. The things you keep, ranked by what they took.",
+    preview: SpendByItemPreview,
   },
 ];
 
-const FEATURES = [
-  {
-    icon: BoxesIcon,
-    title: "Things come first",
-    body: "Car, bike, kitchen, geyser, washing machine — every expense is tagged to one of them. Pseudo-items like “Kitchen” cover groceries and gas too.",
-  },
-  {
-    icon: TrendingUpIcon,
-    title: "Cost of ownership",
-    body: "Add what you paid for it and when. Sharehold turns running costs into a per-month figure since purchase, plus a 12-month trend.",
-  },
-  {
-    icon: ScaleIcon,
-    title: "Who has paid in, fairly",
-    body: "Everyone shares everything equally. See who is ahead or behind — with shares pro-rated for people who joined part-way through.",
-  },
-  {
-    icon: UsersIcon,
-    title: "Invite-only households",
-    body: "Each person has their own login. Create a household, share the 8-character code, done. Owners manage members.",
-  },
-  {
-    icon: SmartphoneIcon,
-    title: "Made for the petrol pump",
-    body: "Installs to your home screen. Amount, tap the car, tap Fuel, done — the item you used last is already under your thumb.",
-  },
-  {
-    icon: WalletIcon,
-    title: "Your own spending, too",
-    body: "A private personal ledger beside the shared one: categories, monthly budgets with left-to-spend pacing, and one total that adds what you paid into the household.",
-  },
-  {
-    icon: DatabaseIcon,
-    title: "Your data, one file",
-    body: "A single SQLite file on a machine you control — run it at home, in Docker, or on a free cloud tier. Open source, no subscription.",
-  },
+const DETAILS = [
+  { icon: BoxesIcon, title: "Things come first", body: "Every expense is tagged to a shared thing and the person who paid. “Kitchen” covers groceries and gas too." },
+  { icon: ScaleIcon, title: "No splitting, no settling", body: "A household runs forever. WePaid shows who is ahead; whoever is behind buys the next tank." },
+  { icon: TrendingUpIcon, title: "Cost of ownership", body: "Add what you paid for it and when: running costs become a per-month figure plus a 12-month trend." },
+  { icon: SmartphoneIcon, title: "Made for the petrol pump", body: "Installs to your home screen. Amount, tap the car, tap Fuel — the thing you used last is already first." },
+  { icon: UsersIcon, title: "Invite-only households", body: "Everyone has their own login. Create a household, share the 8-character code, done." },
+  { icon: DatabaseIcon, title: "Your data, one file", body: "A single SQLite file on a machine you control — at home, in Docker, or on a free cloud tier. Open source." },
 ];
 
-const COMPARE: { row: string; split: React.ReactNode; share: React.ReactNode }[] = [
-  { row: "What an expense is attached to", split: "A group of people", share: "A shared thing — and the person who paid" },
-  { row: "The question it answers", split: "Who owes whom?", share: "What did the car cost, and who has been paying?" },
-  { row: "Settling up", split: "Required, every time", share: <><MinusIcon className="inline size-3.5" /> None — whoever is behind pays for the next thing</> },
-  { row: "Per-item history", split: <MinusIcon className="inline size-3.5" />, share: <><CheckIcon className="inline size-3.5 text-positive" /> Month, year, all-time, cost of ownership</> },
-  { row: "Per-person totals", split: <><CheckIcon className="inline size-3.5 text-positive" /> Balances</>, share: <><CheckIcon className="inline size-3.5 text-positive" /> Paid vs share, per item</> },
+const COMPARE: { row: string; split: React.ReactNode; wepaid: React.ReactNode }[] = [
+  { row: "An expense belongs to", split: "A group of people", wepaid: "A shared thing — and whoever paid" },
+  { row: "The question it answers", split: "Who owes whom?", wepaid: "What did the car cost, and who paid?" },
+  { row: "Settling up", split: "Required, every time", wepaid: <><MinusIcon className="inline size-3.5" /> Never — whoever is behind pays next</> },
+  { row: "Per-thing history", split: <MinusIcon className="inline size-3.5" />, wepaid: <><CheckIcon className="inline size-3.5 text-positive" /> Month, year, all time, cost of ownership</> },
+  { row: "Per-person totals", split: <><CheckIcon className="inline size-3.5 text-positive" /> Balances</>, wepaid: <><CheckIcon className="inline size-3.5 text-positive" /> Paid vs share, per thing</> },
+  { row: "Your own spending", split: <MinusIcon className="inline size-3.5" />, wepaid: <><CheckIcon className="inline size-3.5 text-positive" /> A private ledger with budgets</> },
 ];
 
 const FAQ = [
   {
     q: "So nobody ever settles up?",
-    a: "Right. A household is not a trip with friends — it runs forever. Sharehold shows who is ahead and who is behind, and the household evens out naturally when whoever is behind picks up the next few bills. If you ever want to square it, the numbers are right there.",
+    a: "Right. A household is not a trip with friends — it runs forever. WePaid shows who is ahead and who is behind, and the house evens out naturally when whoever is behind picks up the next few bills. If you ever want to square it, the numbers are right there.",
   },
   {
     q: "What if only two of us use the bike?",
-    a: "In v1 every item is shared by the whole household, on purpose — it keeps entry to three taps. Per-expense splits are on the roadmap; the data model already supports them.",
+    a: "In v1 every thing is shared by the whole household, on purpose — it keeps entry to three taps. Per-expense splits are on the roadmap; the data model already supports them.",
   },
   {
-    q: "Can I track my own spending too?",
-    a: "Yes. Every member has a private personal ledger — coffee, commute, subscriptions — with categories and optional monthly budgets. Nobody else in the household can see it, and it never counts toward household totals. Your personal dashboard also shows what you paid into the household, so you get one real out-of-pocket number.",
+    q: "Can the rest of the house see my personal spending?",
+    a: "No. Your personal ledger is private to your login and never counts toward household totals. It does show what you paid into the household, so you get one honest out-of-pocket number.",
   },
   {
     q: "Where does the data live?",
-    a: "In one SQLite file. Run Sharehold on any always-on machine at home, in Docker, or deploy to Vercel with a free Turso database — the same code, one environment variable.",
+    a: "In one SQLite file. Run WePaid on any always-on machine at home, in Docker, or deploy to Vercel with a free Turso database — the same code, one environment variable.",
   },
   {
     q: "Does it work in my currency?",
     a: "Defaults to INR with lakh grouping (₹1,50,000). Switch to USD, EUR, GBP, AED, AUD, CAD, SGD or JPY in settings.",
+  },
+  {
+    q: "Is there a mobile app?",
+    a: "The web app installs to your phone today. The backend already speaks a documented REST API with bearer tokens, so native Android and iOS apps talk to the same household.",
   },
 ];
 
 export function Landing() {
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      {/* Nav */}
-      <header className="sticky top-0 z-40 border-b border-transparent bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60" style={{ paddingTop: "var(--safe-top)" }}>
+      <header
+        className="sticky top-0 z-40 border-b border-transparent bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60"
+        style={{ paddingTop: "var(--safe-top)" }}
+      >
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:px-8">
-          <Link href="/" aria-label="Sharehold home">
+          <Link href="/" aria-label="WePaid home">
             <Logo />
           </Link>
           <nav className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
+            <a href="#answers" className="hover:text-foreground">What it answers</a>
             <a href="#how" className="hover:text-foreground">How it works</a>
-            <a href="#features" className="hover:text-foreground">Features</a>
-            <a href="#compare" className="hover:text-foreground">vs. Splitwise</a>
+            <a href="#compare" className="hover:text-foreground">vs. splitting</a>
             <a href="#faq" className="hover:text-foreground">FAQ</a>
           </nav>
           <div className="flex items-center gap-2">
             <Button variant="ghost" render={<Link href="/login" />}>
               Sign in
             </Button>
-            <Button render={<Link href="/signup" />}>
-              Get started
-            </Button>
+            <Button render={<Link href="/signup" />}>Get started</Button>
           </div>
         </div>
       </header>
 
       <main className="flex-1">
-        {/* Hero */}
+        {/* Hero — the question, and the sentence the product is named after */}
         <section className="relative overflow-hidden">
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[38rem]"
+            className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[40rem]"
             style={{
               background:
-                "radial-gradient(60rem 28rem at 70% -10%, var(--brand-soft), transparent 70%), radial-gradient(40rem 20rem at 10% 10%, color-mix(in oklch, var(--brand-soft) 60%, transparent), transparent 70%)",
+                "radial-gradient(56rem 26rem at 78% -8%, var(--brand-soft), transparent 70%), radial-gradient(36rem 18rem at 8% 12%, color-mix(in oklch, var(--brand-soft) 55%, transparent), transparent 70%)",
             }}
           />
-          <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 pt-14 pb-20 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:gap-10 lg:pt-24 lg:pb-28">
+          <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 pt-14 pb-20 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:pt-24 lg:pb-28">
             <div className="max-w-xl">
               <span className="inline-flex items-center gap-2 rounded-full border bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground">
-                <span className="size-1.5 rounded-full bg-brand" /> Household spending, by the things you share
+                <span className="size-1.5 rounded-full bg-brand" /> The household ledger where things come first
               </span>
               <h1 className="mt-5 text-4xl font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">
-                Know what the car really costs. And who has been paying for it.
+                Who <span className="text-brand underline decoration-brand/40 decoration-4 underline-offset-[6px]">paid</span> for the car
+                this year?
               </h1>
               <p className="mt-5 text-lg text-pretty text-muted-foreground">
-                Sharehold is a household ledger where the things you share come first. The car, the bike, the kitchen, the geyser:
-                tag every rupee to a thing and a person, and the whole household finally adds up.
+                WePaid tags every household expense to a shared thing and the person who paid — the car, the kitchen, the geyser. No
+                splitting, no settling up. Just answers the whole house can see.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Button size="lg" render={<Link href="/signup" />}>
@@ -158,37 +144,61 @@ export function Landing() {
                   Sign in
                 </Button>
               </div>
-              <p className="mt-4 text-sm text-muted-foreground">Free and open source · your data stays in one file you control.</p>
+              <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
+                {["Free and open source", "One file you control", "Installs on your phone"].map((t) => (
+                  <li key={t} className="inline-flex items-center gap-1.5">
+                    <CheckIcon className="size-3.5 text-positive" /> {t}
+                  </li>
+                ))}
+              </ul>
             </div>
-            <div className="relative">
-              <DashboardPreview className="lg:rotate-[-1deg] lg:transition-transform lg:hover:rotate-0" />
-            </div>
+            <LedgerPreview className="lg:rotate-[-1deg] lg:transition-transform lg:hover:rotate-0" />
           </div>
         </section>
 
-        {/* Pains */}
-        <section className="border-y bg-muted/30">
-          <div className="mx-auto grid w-full max-w-6xl gap-6 px-5 py-14 sm:px-8 md:grid-cols-3">
-            {PAINS.map((p) => (
-              <figure key={p.quote} className="flex flex-col gap-3">
-                <blockquote className="text-lg font-medium tracking-tight text-balance">“{p.quote}”</blockquote>
-                <figcaption className="text-sm text-muted-foreground">{p.point}</figcaption>
-              </figure>
-            ))}
+        {/* The three questions */}
+        <section id="answers" className="border-y bg-muted/30">
+          <div className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
+            <div className="max-w-2xl">
+              <p className="text-sm font-medium text-brand">What it answers</p>
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+                Three questions every household asks. Nobody could answer them — until now.
+              </h2>
+              <p className="mt-3 text-muted-foreground">
+                Spend on the things you share leaks through everyone’s UPI history. WePaid puts it back in one place, organised the way you
+                actually think about it.
+              </p>
+            </div>
+            <ol className="mt-12 grid gap-6 lg:grid-cols-3">
+              {QUESTIONS.map(({ q, a, preview: Preview }, i) => (
+                <li key={q} className="flex flex-col gap-4">
+                  <div>
+                    <span className="text-xs font-medium text-muted-foreground">0{i + 1}</span>
+                    <h3 className="mt-1 text-xl font-semibold tracking-tight text-balance">{q}</h3>
+                    <p className="mt-2 text-sm text-muted-foreground">{a}</p>
+                  </div>
+                  <Preview className="mt-auto" />
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
         {/* How it works */}
         <section id="how" className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
           <div className="max-w-2xl">
-            <h2 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Three taps at the pump. Real answers at the end of the month.</h2>
-            <p className="mt-3 text-muted-foreground">Setting up takes two minutes; recording spend takes less than a UPI payment.</p>
+            <p className="text-sm font-medium text-brand">How it works</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Three taps at the pump. Real answers at the end of the month.</h2>
+            <p className="mt-3 text-muted-foreground">Setting up takes two minutes; recording spend takes less than the UPI payment did.</p>
           </div>
           <ol className="mt-12 grid gap-10 lg:grid-cols-3 lg:gap-8">
             <li className="flex flex-col gap-4">
               <StepBadge n={1} />
               <h3 className="text-lg font-semibold tracking-tight">Add the things you share</h3>
-              <p className="text-sm text-muted-foreground">Vehicles, appliances, spaces like the kitchen — anything the household spends on together. Give each an emoji and, if you like, what it cost to buy.</p>
+              <p className="text-sm text-muted-foreground">
+                Vehicles, appliances, spaces like the kitchen — anything the house spends on together. Give each an emoji and, if you like,
+                what it cost to buy.
+              </p>
               <div className="mt-auto grid grid-cols-4 gap-2 rounded-2xl border bg-background p-3 shadow-lg ring-1 ring-foreground/5" aria-hidden>
                 {["🚗 Car", "🏍️ Bike", "🍳 Kitchen", "🚿 Geyser", "🫧 Washer", "❄️ Fridge", "📺 TV", "🌿 Garden"].map((c) => (
                   <span key={c} className="flex flex-col items-center gap-1 rounded-lg bg-card p-2 text-[10px] font-medium ring-1 ring-foreground/10">
@@ -200,91 +210,144 @@ export function Landing() {
             </li>
             <li className="flex flex-col gap-4">
               <StepBadge n={2} />
-              <h3 className="text-lg font-semibold tracking-tight">Log spend against a thing</h3>
-              <p className="text-sm text-muted-foreground">Amount, tap the item, tap a label, done. Who paid defaults to you; the item you used last is already first in line.</p>
+              <h3 className="text-lg font-semibold tracking-tight">Log it against a thing</h3>
+              <p className="text-sm text-muted-foreground">
+                Amount, tap the item, tap a label, done. Who paid defaults to you; the thing you used last is already first in line.
+              </p>
               <AddExpensePreview className="mt-auto" />
             </li>
             <li className="flex flex-col gap-4">
               <StepBadge n={3} />
-              <h3 className="text-lg font-semibold tracking-tight">See what things cost — and who paid</h3>
-              <p className="text-sm text-muted-foreground">Every item gets its own page: this month, this year, all time, cost of ownership. Every person gets paid-vs-share and a per-item breakdown.</p>
-              <ItemStatsPreview className="mt-auto" />
+              <h3 className="text-lg font-semibold tracking-tight">Read the answers together</h3>
+              <p className="text-sm text-muted-foreground">
+                Everyone in the household sees the same ledger: what each thing cost, who paid for it, and who is ahead. No reconciling, no
+                awkward reminders.
+              </p>
+              <ul className="mt-auto flex flex-col gap-2 rounded-2xl border bg-background p-4 text-sm shadow-lg ring-1 ring-foreground/5" aria-hidden>
+                {[
+                  ["🚗", "Car this year", "₹94,292"],
+                  ["🍳", "Kitchen this month", "₹8,534"],
+                  ["👥", "Sam is ahead by", "₹2,310"],
+                  ["📈", "Geyser since purchase", "₹1,140 / month"],
+                ].map(([e, l, v]) => (
+                  <li key={l} className="flex items-center gap-2.5">
+                    <span className="w-5 text-center">{e}</span>
+                    <span className="flex-1 text-muted-foreground">{l}</span>
+                    <span className="tnum font-semibold">{v}</span>
+                  </li>
+                ))}
+              </ul>
             </li>
           </ol>
         </section>
 
-        {/* Features */}
-        <section id="features" className="border-y bg-muted/30">
-          <div className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
-            <div className="max-w-2xl">
-              <h2 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Built around the questions a household actually asks.</h2>
+        {/* Personal ledger */}
+        <section className="border-y bg-muted/30">
+          <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:py-28">
+            <div className="max-w-xl">
+              <p className="text-sm font-medium text-brand">And your own money</p>
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Your own spending, privately. Beside the shared one.</h2>
+              <p className="mt-3 text-muted-foreground">
+                Coffee, commute, subscriptions — every member gets a personal ledger nobody else in the house can see. Categories, monthly budgets,
+                and left-to-spend pacing that tells you whether you are on track before the month is over.
+              </p>
+              <ul className="mt-6 flex flex-col gap-3 text-sm">
+                {[
+                  [LockIcon, "Private to your login; never counted in household totals"],
+                  [CoinsIcon, "One honest out-of-pocket number: personal + what you paid into the house"],
+                  [TrendingUpIcon, "Per-category budgets with on-track / trending-over / over states"],
+                ].map(([Icon, t]) => {
+                  const I = Icon as typeof LockIcon;
+                  return (
+                    <li key={t as string} className="flex items-start gap-2.5">
+                      <span className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-brand-soft text-brand">
+                        <I className="size-3.5" />
+                      </span>
+                      {t as string}
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
-            <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {FEATURES.map(({ icon: Icon, title, body }) => (
-                <li key={title} className="flex flex-col gap-3 rounded-2xl bg-background p-5 ring-1 ring-foreground/10">
-                  <span className="inline-flex size-9 items-center justify-center rounded-lg bg-brand-soft text-brand">
-                    <Icon className="size-4.5" />
-                  </span>
-                  <h3 className="font-semibold tracking-tight">{title}</h3>
-                  <p className="text-sm text-muted-foreground">{body}</p>
-                </li>
-              ))}
-            </ul>
+            <PersonalPreview />
           </div>
         </section>
 
-        {/* Compare */}
-        <section id="compare" className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
+        {/* Details */}
+        <section className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
           <div className="max-w-2xl">
-            <h2 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Not another Splitwise.</h2>
-            <p className="mt-3 text-muted-foreground">
-              Splitting apps model people who owe people. That is right for a trip. A household is different: the money goes into
-              things you keep, forever, and what you want to know is what those things cost.
-            </p>
+            <p className="text-sm font-medium text-brand">The details</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Small on purpose. Built for one household at a time.</h2>
           </div>
-          <div className="mt-10 overflow-x-auto rounded-2xl ring-1 ring-foreground/10">
-            <table className="w-full min-w-[40rem] text-sm">
-              <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-3 font-medium" />
-                  <th className="px-4 py-3 font-medium">Splitting apps</th>
-                  <th className="px-4 py-3 font-medium text-foreground">
-                    <span className="inline-flex items-center gap-2">
-                      <Logo withText={false} /> Sharehold
-                    </span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {COMPARE.map((r) => (
-                  <tr key={r.row}>
-                    <th scope="row" className="px-4 py-3 text-left font-medium">{r.row}</th>
-                    <td className="px-4 py-3 text-muted-foreground">{r.split}</td>
-                    <td className="px-4 py-3">{r.share}</td>
+          <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {DETAILS.map(({ icon: Icon, title, body }) => (
+              <li key={title} className="flex flex-col gap-3 rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
+                <span className="inline-flex size-9 items-center justify-center rounded-lg bg-brand-soft text-brand">
+                  <Icon className="size-4.5" />
+                </span>
+                <h3 className="font-semibold tracking-tight">{title}</h3>
+                <p className="text-sm text-muted-foreground">{body}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* Compare */}
+        <section id="compare" className="border-y bg-muted/30">
+          <div className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
+            <div className="max-w-2xl">
+              <p className="text-sm font-medium text-brand">Why not just split?</p>
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Splitting apps model debts. A home has things.</h2>
+              <p className="mt-3 text-muted-foreground">
+                Splitwise-style apps are right for a trip: people owe people, then everyone settles. A household is different — the money goes
+                into things you keep, forever, and what you want to know is what those things cost and who kept them running.
+              </p>
+            </div>
+            <div className="mt-10 overflow-x-auto rounded-2xl bg-background ring-1 ring-foreground/10">
+              <table className="w-full min-w-[40rem] text-sm">
+                <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-3 font-medium" />
+                    <th className="px-4 py-3 font-medium">Splitting apps</th>
+                    <th className="px-4 py-3 font-medium text-foreground">
+                      <span className="inline-flex items-center gap-2">
+                        <Logo withText={false} /> WePaid
+                      </span>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y">
+                  {COMPARE.map((r) => (
+                    <tr key={r.row}>
+                      <th scope="row" className="px-4 py-3 text-left font-medium">{r.row}</th>
+                      <td className="px-4 py-3 text-muted-foreground">{r.split}</td>
+                      <td className="px-4 py-3">{r.wepaid}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
 
         {/* FAQ */}
-        <section id="faq" className="border-t bg-muted/30">
-          <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_2fr] lg:py-28">
-            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Questions</h2>
-            <dl className="divide-y">
-              {FAQ.map((f) => (
-                <div key={f.q} className="py-5 first:pt-0 last:pb-0">
-                  <dt className="font-medium tracking-tight">{f.q}</dt>
-                  <dd className="mt-2 text-sm text-muted-foreground">{f.a}</dd>
-                </div>
-              ))}
-            </dl>
+        <section id="faq" className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_2fr] lg:py-28">
+          <div>
+            <p className="text-sm font-medium text-brand">FAQ</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Questions</h2>
           </div>
+          <dl className="divide-y">
+            {FAQ.map((f) => (
+              <div key={f.q} className="py-5 first:pt-0 last:pb-0">
+                <dt className="font-medium tracking-tight">{f.q}</dt>
+                <dd className="mt-2 text-sm text-muted-foreground">{f.a}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
 
         {/* CTA */}
-        <section className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
+        <section className="mx-auto w-full max-w-6xl px-5 pb-20 sm:px-8 lg:pb-28">
           <div className="relative overflow-hidden rounded-3xl bg-foreground px-6 py-14 text-center text-background sm:px-12">
             <div
               aria-hidden
@@ -294,7 +357,7 @@ export function Landing() {
             <div className="relative">
               <h2 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Start with the car.</h2>
               <p className="mx-auto mt-3 max-w-md text-background/70">
-                Add it, log the next tank of petrol, and share the invite code with whoever paid for the last one.
+                Add it, log the next tank of petrol, and send the invite code to whoever paid for the last one.
               </p>
               <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                 <Button size="lg" variant="secondary" render={<Link href="/signup" />}>
@@ -312,9 +375,7 @@ export function Landing() {
       <footer className="border-t">
         <div className="mx-auto flex w-full max-w-6xl flex-col items-start justify-between gap-4 px-5 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:px-8">
           <Logo />
-          <p className="inline-flex items-center gap-1.5">
-            <ReceiptTextIcon className="size-3.5" /> Every shared thing, every rupee, everyone.
-          </p>
+          <p>Every shared thing. Every rupee. Everyone who paid.</p>
           <nav className="flex gap-5">
             <Link href="/login" className="hover:text-foreground">Sign in</Link>
             <Link href="/signup" className="hover:text-foreground">Create account</Link>
@@ -326,7 +387,5 @@ export function Landing() {
 }
 
 function StepBadge({ n }: { n: number }) {
-  return (
-    <span className="inline-flex size-8 items-center justify-center rounded-full bg-brand text-sm font-semibold text-white">{n}</span>
-  );
+  return <span className="inline-flex size-8 items-center justify-center rounded-full bg-brand text-sm font-semibold text-white">{n}</span>;
 }

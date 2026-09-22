@@ -1,10 +1,10 @@
-# Sharehold HTTP API (v1)
+# WePaid HTTP API (v1)
 
 *For native Android/iOS apps, scripts, and any client that isn't the built-in web UI. Base path: `/api/v1`. Auth routes are under `/api/auth` (Better Auth).*
 
 ## Conventions
 
-- **Base URL**: wherever the server runs, e.g. `https://sharehold.example.com`.
+- **Base URL**: wherever the server runs, e.g. `https://wepaid.example.com`.
 - **Auth**: send `Authorization: Bearer <token>` on every `/api/v1` request. Get the token from the `set-auth-token` response header of sign-in (below). Web browsers may use the session cookie instead.
 - **Bodies**: JSON. Send `Content-Type: application/json`.
 - **Success**: `2xx` with `{ "data": … }` (or `204` with no body for deletes/leave).
@@ -41,9 +41,9 @@ Store the token securely (Keychain / EncryptedSharedPreferences). Sessions last 
 
 ```bash
 TOKEN=$(curl -s -D - -o /dev/null -H 'Content-Type: application/json' \
-  -d '{"email":"alex@demo.local","password":"sharehold-demo"}' \
-  https://sharehold.example.com/api/auth/sign-in/email | awk -F': ' 'tolower($1)=="set-auth-token"{print $2}' | tr -d '\r')
-curl -H "Authorization: Bearer $TOKEN" https://sharehold.example.com/api/v1/me
+  -d '{"email":"alex@demo.local","password":"wepaid-demo"}' \
+  https://wepaid.example.com/api/auth/sign-in/email | awk -F': ' 'tolower($1)=="set-auth-token"{print $2}' | tr -d '\r')
+curl -H "Authorization: Bearer $TOKEN" https://wepaid.example.com/api/v1/me
 ```
 
 ## First call: who am I
@@ -156,7 +156,7 @@ Breaking changes get a new prefix (`/api/v2`); `v1` stays until clients have mov
 ## Minimal TypeScript client
 
 ```ts
-const BASE = "https://sharehold.example.com";
+const BASE = "https://wepaid.example.com";
 let token: string | null = null;
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {

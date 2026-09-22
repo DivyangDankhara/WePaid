@@ -6,7 +6,7 @@ export default defineConfig({
   schema: "./src/infrastructure/db/schema.ts",
   out: "./drizzle",
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? "file:./data/sharehold.db",
+    url: process.env.DATABASE_URL ?? "file:./data/wepaid.db",
     authToken: process.env.DATABASE_AUTH_TOKEN,
   },
   strict: true,

@@ -2,7 +2,7 @@
 
 Code facts: expenses have no currency/attachment/recurrence columns; items only name/category/emoji/purchase/notes/archived; PWA = manifest only; one household per user; any member can edit/delete anyone's entry, no audit trail; budgets only on personal ledger.
 
-## Feature matrix (Sharehold vs Splitwise-class / YNAB-class / Indian trackers / Home-asset apps)
+## Feature matrix (WePaid vs Splitwise-class / YNAB-class / Indian trackers / Home-asset apps)
 - Shared ledger who paid ✓ · Per-expense splits/settle-up ✗ by design · Asset-tagged expenses + cost of ownership ✓ (only HomeZada comes close) · Tenure-pro-rated fair share ✓ unique
 - Recurring ✗ (all competitors ✓) · Receipts ✗ · CSV/Excel export ✗ · Notifications/reminders/activity feed ✗ · Multi-currency per expense ✗ · Bank/UPI import ✗ · Offline ✗ (manifest only) · Category budgets ✓ personal only · Rollover/goals/income ✗ · Net worth ✗ · Maintenance/warranties ✗ · Comments ✗ · Multiple households ✗ · Self-hosted ✓ (only Actual Budget)
 

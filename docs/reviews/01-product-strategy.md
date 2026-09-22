@@ -1,7 +1,7 @@
-# Sharehold — Product Strategy Review
+# WePaid — Product Strategy Review
 
 ## 1. The idea, restated
-Sharehold is a household ledger organised around *assets*, not *debts*. Every rupee is tagged to a shared thing (Car, Kitchen, Geyser) and a payer; nothing is ever split or settled. Two views fall out: per-item ("what has the Baleno cost us this year, and per month since we bought it") and per-person ("who has put in more than an equal share, pro-rated by days present"). A private personal ledger with budget pacing sits alongside, and "total out of pocket" = personal + what you paid into the household. Self-hosted SQLite, phone-first PWA, INR-native.
+WePaid is a household ledger organised around *assets*, not *debts*. Every rupee is tagged to a shared thing (Car, Kitchen, Geyser) and a payer; nothing is ever split or settled. Two views fall out: per-item ("what has the Baleno cost us this year, and per month since we bought it") and per-person ("who has put in more than an equal share, pro-rated by days present"). A private personal ledger with budget pacing sits alongside, and "total out of pocket" = personal + what you paid into the household. Self-hosted SQLite, phone-first PWA, INR-native.
 
 ## 2. Who it is for (ranked)
 1. Indian multi-earner family under one roof with 1–2 vehicles and shared appliances. Best fit.

@@ -43,6 +43,6 @@ e2e/.auth/
 test-results/
 playwright-report/
 
-# sharehold
+# wepaid
 /data/
 !.env.example

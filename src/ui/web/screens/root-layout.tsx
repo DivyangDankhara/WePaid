@@ -8,10 +8,10 @@ const geistSans = Geist({ variable: "--font-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Sharehold", template: "%s · Sharehold" },
-  description: "Household spending, tracked by the things you share.",
-  applicationName: "Sharehold",
-  appleWebApp: { capable: true, title: "Sharehold", statusBarStyle: "default" },
+  title: { default: "WePaid", template: "%s · WePaid" },
+  description: "Who paid for the car this year? Household spending, tracked by the things you share.",
+  applicationName: "WePaid",
+  appleWebApp: { capable: true, title: "WePaid", statusBarStyle: "default" },
   manifest: "/manifest.webmanifest",
 };
 

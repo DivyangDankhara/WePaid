@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Sharehold",
-    short_name: "Sharehold",
+    name: "WePaid",
+    short_name: "WePaid",
     description: "Household spending, tracked by the things you share.",
     start_url: "/home",
     display: "standalone",

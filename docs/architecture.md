@@ -1,6 +1,6 @@
 # Architecture: Clean Architecture, one backend, many clients
 
-Sharehold follows Clean Architecture. Dependencies point **inward only**: the
+WePaid follows Clean Architecture. Dependencies point **inward only**: the
 domain knows nothing about the database or the web, the application layer
 knows nothing about Next.js, and the UI reaches the backend through a single
 facade. The web app is just one client of that backend; a native mobile app

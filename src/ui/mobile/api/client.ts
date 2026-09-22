@@ -1,5 +1,5 @@
 /**
- * Typed client for the Sharehold HTTP API (docs/api.md). One method per
+ * Typed client for the WePaid HTTP API (docs/api.md). One method per
  * endpoint; inputs are the same shapes the server validates with
  * `@/application/validation`, so a form can run the zod schema locally first.
  *

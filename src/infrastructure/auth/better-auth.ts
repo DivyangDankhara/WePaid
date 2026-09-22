@@ -10,7 +10,7 @@ const trustedOrigins = (process.env.TRUSTED_ORIGINS ?? "")
   .filter(Boolean);
 
 export const auth = betterAuth({
-  appName: "Sharehold",
+  appName: "WePaid",
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
   trustedOrigins,

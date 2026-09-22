@@ -23,13 +23,13 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
-ENV DATABASE_URL=file:/data/sharehold.db
-RUN addgroup -S sharehold && adduser -S sharehold -G sharehold && mkdir -p /data && chown sharehold:sharehold /data
-COPY --from=build --chown=sharehold:sharehold /app/.next/standalone ./
-COPY --from=build --chown=sharehold:sharehold /app/.next/static ./.next/static
-COPY --from=build --chown=sharehold:sharehold /app/public ./public
-COPY --from=build --chown=sharehold:sharehold /app/drizzle ./drizzle
-USER sharehold
+ENV DATABASE_URL=file:/data/wepaid.db
+RUN addgroup -S wepaid && adduser -S wepaid -G wepaid && mkdir -p /data && chown wepaid:wepaid /data
+COPY --from=build --chown=wepaid:wepaid /app/.next/standalone ./
+COPY --from=build --chown=wepaid:wepaid /app/.next/static ./.next/static
+COPY --from=build --chown=wepaid:wepaid /app/public ./public
+COPY --from=build --chown=wepaid:wepaid /app/drizzle ./drizzle
+USER wepaid
 VOLUME ["/data"]
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"

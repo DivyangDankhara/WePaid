@@ -16,10 +16,9 @@ export default function AppleIcon() {
           background: "#e5602c",
         }}
       >
-        <svg width="132" height="132" viewBox="0 0 32 32" fill="none">
-          <path d="M5 15.5 16 6.5l11 9" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-          <rect x="8" y="15" width="6.5" height="11" rx="1.5" fill="#fff" />
-          <rect x="17.5" y="15" width="6.5" height="11" rx="1.5" fill="#fff" />
+        <svg width="132" height="132" viewBox="0 0 32 32" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5 15.5 16 6.5l11 9" />
+          <path d="m10.5 20.5 4.5 4.5 8-8" />
         </svg>
       </div>
     ),

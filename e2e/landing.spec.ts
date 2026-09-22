@@ -6,9 +6,10 @@ test.describe("landing page", () => {
 
     test("renders the marketing page with working CTAs", async ({ page }) => {
       await page.goto("/");
-      await expect(page.getByRole("heading", { level: 1 })).toContainText("Know what the car really costs");
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("paid for the car");
       await expect(page.getByRole("link", { name: /Start your household/ })).toHaveAttribute("href", "/signup");
       await expect(page.getByRole("link", { name: "Sign in" }).first()).toHaveAttribute("href", "/login");
+      await expect(page.locator("#answers")).toBeVisible();
       await expect(page.locator("#how")).toBeVisible();
       await expect(page.locator("#compare")).toBeVisible();
       await page.getByRole("link", { name: "Get started" }).click();

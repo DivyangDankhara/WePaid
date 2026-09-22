@@ -8,7 +8,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-# Sharehold conventions
+# WePaid conventions
 
 - **Clean Architecture, enforced by ESLint** (`eslint.config.mjs`): `src/domain` → `src/application` → `src/infrastructure` → `src/interface` → `src/ui/{web,mobile}`; `src/app` is Next.js routing only (one-line re-exports from `@/ui/web/screens/*` and `@/interface/http/controllers/*`). Never import outward; `npm run lint` fails if you do. Full map in docs/architecture.md.
 - Money is integer minor units (`amountMinor`, paise). Parse with `toMinor`, print with `formatMoney` (`src/domain/money.ts`). Never floats.

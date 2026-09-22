@@ -1,5 +1,5 @@
 services:
-  sharehold:
+  wepaid:
     build: .
     ports:
       - "3000:3000"
@@ -9,10 +9,10 @@ services:
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
       TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-}
       TZ: ${TZ:-Asia/Kolkata}
-      DATABASE_URL: file:/data/sharehold.db
+      DATABASE_URL: file:/data/wepaid.db
     volumes:
-      - sharehold-data:/data
+      - wepaid-data:/data
     restart: unless-stopped
 
 volumes:
-  sharehold-data:
+  wepaid-data:

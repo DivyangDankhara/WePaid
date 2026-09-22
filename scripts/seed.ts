@@ -13,7 +13,7 @@ import { DEFAULT_PERSONAL_CATEGORIES, MEMBER_COLORS } from "../src/domain/consta
 import { generateInviteCode } from "../src/domain/ids";
 import { lastNMonthKeys, monthRange, todayISO } from "../src/domain/dates";
 
-const PASSWORD = "sharehold-demo";
+const PASSWORD = "wepaid-demo";
 const USERS = [
   { name: "Alex Sharma", email: "alex@demo.local" },
   { name: "Sam Sharma", email: "sam@demo.local" },

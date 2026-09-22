@@ -4,12 +4,12 @@ import { Landing } from "@/ui/web/components/landing/landing";
 import { getMembership } from "@/interface/web/session";
 
 export const metadata: Metadata = {
-  title: "Sharehold — household spending, by the things you share",
+  title: "WePaid — who paid for the car this year?",
   description:
-    "Know what the car really costs, and who has been paying for it. Sharehold tags every household expense to a shared thing and a person: per-item costs, per-person totals, no settling up.",
+    "WePaid is the household ledger where things come first: every expense is tagged to a shared thing and the person who paid. What the car cost, who paid for it, who is ahead — no splitting, no settling up.",
   openGraph: {
-    title: "Sharehold",
-    description: "Household spending, tracked by the things you share — the car, the kitchen, the geyser.",
+    title: "WePaid",
+    description: "Who paid for the car this year? Household spending, tracked by the things you share — the car, the kitchen, the geyser.",
     type: "website",
   },
 };

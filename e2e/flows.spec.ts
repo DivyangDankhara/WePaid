@@ -98,7 +98,7 @@ test("a new user joins via invite code; a wrong code is rejected", async ({ brow
   await p2.goto("/signup");
   await p2.getByLabel("Your name").fill(name);
   await p2.getByLabel("Email").fill(email);
-  await p2.getByLabel("Password").fill("sharehold-demo");
+  await p2.getByLabel("Password").fill("wepaid-demo");
   await p2.getByRole("button", { name: "Create account" }).click();
   await p2.waitForURL("**/onboarding");
 
@@ -118,9 +118,9 @@ test("a new user joins via invite code; a wrong code is rejected", async ({ brow
 
   // The joiner changes their password, then leaves from their profile.
   await p2.goto("/profile");
-  await p2.getByLabel("Current password").fill("sharehold-demo");
-  await p2.getByLabel("New password", { exact: true }).fill("sharehold-demo-2");
-  await p2.getByLabel("Repeat new password").fill("sharehold-demo-2");
+  await p2.getByLabel("Current password").fill("wepaid-demo");
+  await p2.getByLabel("New password", { exact: true }).fill("wepaid-demo-2");
+  await p2.getByLabel("Repeat new password").fill("wepaid-demo-2");
   await p2.getByRole("button", { name: "Change password" }).click();
   await expect(p2.getByText(/Password changed/)).toBeVisible();
 

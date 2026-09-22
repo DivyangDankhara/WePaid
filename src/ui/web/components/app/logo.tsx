@@ -1,12 +1,11 @@
 import { cn } from "cn";
 
-/** Two halves under one roof — the Sharehold mark. Inherits `currentColor`. */
-export function ShareholdMark({ className }: { className?: string }) {
+/** A roof over a tick — the house, paid for. Inherits `currentColor`. */
+export function WePaidMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 32 32" aria-hidden className={className} fill="none">
-      <path d="M5 15.5 16 6.5l11 9" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-      <rect x="8" y="15" width="6.5" height="11" rx="1.5" fill="currentColor" />
-      <rect x="17.5" y="15" width="6.5" height="11" rx="1.5" fill="currentColor" />
+    <svg viewBox="0 0 32 32" aria-hidden className={className} fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 15.5 16 6.5l11 9" />
+      <path d="m10.5 20.5 4.5 4.5 8-8" />
     </svg>
   );
 }
@@ -28,9 +27,9 @@ export function Logo({
           size === "lg" ? "size-9 rounded-xl" : "size-7",
         )}
       >
-        <ShareholdMark className={size === "lg" ? "size-6" : "size-[18px]"} />
+        <WePaidMark className={size === "lg" ? "size-6" : "size-[18px]"} />
       </span>
-      {withText ? <span className={size === "lg" ? "text-xl" : undefined}>Sharehold</span> : null}
+      {withText ? <span className={size === "lg" ? "text-xl" : undefined}>WePaid</span> : null}
     </span>
   );
 }

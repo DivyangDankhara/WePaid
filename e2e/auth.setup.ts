@@ -6,7 +6,7 @@ export const ALEX_STATE = "e2e/.auth/alex.json";
 setup("sign in as alex", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill("alex@demo.local");
-  await page.getByLabel("Password").fill("sharehold-demo");
+  await page.getByLabel("Password").fill("wepaid-demo");
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/home");
   await expect(page.getByText("Where it went this month")).toBeVisible();

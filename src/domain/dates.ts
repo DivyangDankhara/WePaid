@@ -1,4 +1,4 @@
-/** ISO calendar-date helpers. All "dates" in Sharehold are YYYY-MM-DD strings. */
+/** ISO calendar-date helpers. All "dates" in WePaid are YYYY-MM-DD strings. */
 
 const pad = (n: number) => String(n).padStart(2, "0");
 

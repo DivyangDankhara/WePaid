@@ -32,7 +32,7 @@ export class ApiClientError extends Error {
 }
 
 export type HttpConfig = {
-  /** e.g. "https://sharehold.example.com" — no trailing slash. */
+  /** e.g. "https://wepaid.example.com" — no trailing slash. */
   baseUrl: string;
   tokens: TokenStore;
   fetch?: typeof fetch;
