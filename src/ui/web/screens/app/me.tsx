@@ -32,7 +32,6 @@ export default async function PersonalDashboardPage() {
   ]);
   const { month: thisMonth, lastMonth, monthTotal, lastMonthTotal, overall, paidForHousehold } = s;
   const byCategory = s.categories.filter((c) => c.spent > 0 || c.status);
-  const maxCat = Math.max(0, ...byCategory.map((c) => c.spent));
   const sameCurrency = household.currency === currency;
   const hasAny = s.allTimeCount > 0;
 
@@ -47,7 +46,10 @@ export default async function PersonalDashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="text-sm text-muted-foreground">Your spending · {formatMonthLong(thisMonth)}</div>
-          <h1 className="mt-0.5 text-4xl font-semibold tracking-tight sm:text-5xl">{formatMoney(monthTotal, currency)}</h1>
+          <h1 className="mt-0.5 text-4xl font-semibold tracking-tight sm:text-5xl">
+            <span className="sr-only">Your spending in {formatMonthLong(thisMonth)}: </span>
+            {formatMoney(monthTotal, currency)}
+          </h1>
           {overall.budget ? (
             <div className="mt-3 max-w-md">
               <BudgetMeter status={overall} />
@@ -151,14 +153,11 @@ export default async function PersonalDashboardPage() {
                             </div>
                           </>
                         ) : (
-                          <>
-                            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                              <div className="h-full rounded-full bg-brand" style={{ width: `${maxCat ? Math.max(2, (spent / maxCat) * 100) : 0}%` }} />
-                            </div>
-                            <div className="mt-1 text-xs text-muted-foreground">
-                              {count} expense{count === 1 ? "" : "s"} · no budget
-                            </div>
-                          </>
+                          // No bar without a budget: every bar here reads as "share of a budget", so a
+                          // spend-relative bar in the same stack would look like one (as on /me/categories).
+                          <div className="mt-1 text-xs text-muted-foreground">
+                            {count} expense{count === 1 ? "" : "s"} · no budget
+                          </div>
                         )}
                       </div>
                     </Link>

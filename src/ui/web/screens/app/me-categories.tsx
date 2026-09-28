@@ -15,7 +15,7 @@ export default async function CategoriesPage() {
   const ctx = await requirePersonal();
   const { profile } = ctx;
   // Same read-model as GET /api/v1/me/summary.
-  const s = await app.summaries.personal(ctx);
+  const [s, allowedCurrencies] = await Promise.all([app.summaries.personal(ctx), app.personal.allowedCurrencies(ctx)]);
   const thisMonth = s.month;
   const overall = s.overall;
   const spend = s.categories;
@@ -33,7 +33,13 @@ export default async function CategoriesPage() {
               : "Optional overall limit"
           }
         >
-          <PersonalBudgetForm monthlyBudgetMinor={profile.monthlyBudgetMinor} currency={profile.currency} />
+          <PersonalBudgetForm
+            // Remount after a currency change so the form re-reads what was saved.
+            key={profile.currency}
+            monthlyBudgetMinor={profile.monthlyBudgetMinor}
+            currency={profile.currency}
+            allowedCurrencies={allowedCurrencies}
+          />
           {budgeted > 0 ? (
             <p className="mt-4 text-xs text-muted-foreground">
               Category budgets add up to {formatMoney(budgeted, profile.currency)}

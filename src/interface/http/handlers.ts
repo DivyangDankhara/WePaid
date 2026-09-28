@@ -4,7 +4,7 @@ import type { z } from "zod";
 import type { MemberContext, UserContext } from "@/application/context";
 import { ApiError, noHousehold, unauthorized } from "@/application/errors";
 import type { PersonalContext } from "@/application/use-cases/personal";
-import { resolveMember, resolvePersonal, resolveUser } from "@/interface/context";
+import { memberOf, personalOf, resolveUser } from "@/interface/context";
 
 /**
  * JSON API conventions (see docs/api.md). Controllers live in ./controllers;
@@ -84,38 +84,67 @@ function wrap<C>(resolve: (req: Request) => Promise<C>, handler: Handler<C>) {
   };
 }
 
+/** The caller, or 401. Each request resolves its session exactly once. */
+async function requireUser(req: Request): Promise<UserContext> {
+  const user = await resolveUser(req.headers);
+  if (!user) throw unauthorized();
+  return user;
+}
+
 /** Any signed-in user (onboarding, personal ledger). */
-export const withUser = (handler: Handler<UserContext>) =>
-  wrap(async (req) => {
-    const user = await resolveUser(req.headers);
-    if (!user) throw unauthorized();
-    return user;
-  }, handler);
+export const withUser = (handler: Handler<UserContext>) => wrap(requireUser, handler);
 
 /** Signed-in user with an active household membership. */
 export const withMember = (handler: Handler<MemberContext>) =>
   wrap(async (req) => {
-    if (!(await resolveUser(req.headers))) throw unauthorized();
-    const member = await resolveMember(req.headers);
+    const member = await memberOf(await requireUser(req));
     if (!member) throw noHousehold();
     return member;
   }, handler);
 
 /** Signed-in user plus their personal ledger (no household required). */
-export const withPersonalCtx = (handler: Handler<PersonalContext>) =>
-  wrap(async (req) => {
-    const ctx = await resolvePersonal(req.headers);
-    if (!ctx) throw unauthorized();
-    return ctx;
-  }, handler);
+export const withPersonalCtx = (handler: Handler<PersonalContext>) => wrap(async (req) => personalOf(await requireUser(req)), handler);
+
+// --- Unknown routes and methods --------------------------------------------------------------
+
+/** Every method of the catch-all route (src/app/api/v1/[...path]): JSON, not Next's HTML 404 page. */
+export async function apiNotFound(req: Request): Promise<Response> {
+  return errorResponse(req, new ApiError(404, "not_found", `No such endpoint: ${req.method} ${new URL(req.url).pathname}`));
+}
+
+/**
+ * For a route file to export under the methods it doesn't support, e.g.
+ * `export { methodNotAllowed as PUT, methodNotAllowed as DELETE } from "@/interface/http/handlers"`.
+ * Without it Next.js answers with an empty 405.
+ */
+export async function methodNotAllowed(req: Request): Promise<Response> {
+  return errorResponse(req, new ApiError(405, "method_not_allowed", `${req.method} is not supported on ${new URL(req.url).pathname}`));
+}
 
 // --- Input ---------------------------------------------------------------------------------
 
-/** Body as JSON; an empty or invalid body becomes {} so zod reports the real problem. */
+/** `application/json` or any `application/*+json`, with or without parameters (charset…). */
+const JSON_MEDIA_TYPE = /^application\/(?:[\w.-]+\+)?json\s*(?:;|$)/i;
+
+/**
+ * Body as JSON. An empty body becomes {} so zod reports the real problem. A
+ * body must be sent as `Content-Type: application/json` (else 415): an HTML
+ * form can't set that header, so another site can't post one for a signed-in
+ * visitor.
+ */
 export async function readJson(req: Request): Promise<unknown> {
+  let text: string;
   try {
-    const text = await req.text();
-    return text ? JSON.parse(text) : {};
+    text = await req.text();
+  } catch {
+    throw new ApiError(400, "invalid_json", "Request body must be JSON");
+  }
+  if (!text.trim()) return {};
+  if (!JSON_MEDIA_TYPE.test(req.headers.get("content-type") ?? "")) {
+    throw new ApiError(415, "unsupported_media_type", "Send the body as JSON, with Content-Type: application/json");
+  }
+  try {
+    return JSON.parse(text);
   } catch {
     throw new ApiError(400, "invalid_json", "Request body must be JSON");
   }

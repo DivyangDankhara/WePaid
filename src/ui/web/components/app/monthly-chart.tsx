@@ -42,14 +42,16 @@ export function MonthlyChart({ data, currency, currentMonth, className }: Props)
     <div className={className}>
       <div className="h-56 w-full" role="img" aria-label={`Monthly spend for the last ${data.length} months`}>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap="30%">
+          {/* The tooltip follows the whole month column, not just the bar; a narrower gap keeps
+              bars easy to see on a phone while maxBarSize holds the ≤ 24px rule on wide screens. */}
+          <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap="20%">
             <CartesianGrid vertical={false} stroke="var(--border)" strokeWidth={1} />
             <XAxis
               dataKey="month"
               tickFormatter={(m: string) => formatMonth(m).split(" ")[0]}
               tickLine={false}
               axisLine={false}
-              tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+              tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
               interval={data.length > 8 ? 1 : 0}
             />
             <YAxis
@@ -59,7 +61,7 @@ export function MonthlyChart({ data, currency, currentMonth, className }: Props)
               tickLine={false}
               axisLine={false}
               width={44}
-              tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+              tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
             />
             <Tooltip
               cursor={{ fill: "var(--muted)", opacity: 0.5 }}
@@ -81,15 +83,21 @@ export function MonthlyChart({ data, currency, currentMonth, className }: Props)
               }}
             />
             <Bar dataKey="total" maxBarSize={24} radius={[4, 4, 0, 0]} isAnimationActive={false}>
-              {data.map((d) => (
-                <Cell key={d.month} fill="var(--brand)" fillOpacity={d.month === currentMonth ? 0.45 : 1} />
-              ))}
+              {/* The month in progress is drawn lighter so half a month doesn't read as a dip;
+                  its full-strength outline keeps the bar itself at ≥ 3:1 against the card. */}
+              {data.map((d) =>
+                d.month === currentMonth ? (
+                  <Cell key={d.month} fill="var(--brand)" fillOpacity={0.35} stroke="var(--brand)" strokeWidth={1.5} />
+                ) : (
+                  <Cell key={d.month} fill="var(--brand)" />
+                ),
+              )}
             </Bar>
           </BarChart>
         </ResponsiveContainer>
       </div>
       <details className="mt-2 text-xs text-muted-foreground">
-        <summary className="cursor-pointer select-none hover:text-foreground">View as table</summary>
+        <summary className="cursor-pointer select-none hover:text-foreground touch:py-3.5">View as table</summary>
         <table className="mt-2 w-full text-left">
           <thead>
             <tr className="border-b">

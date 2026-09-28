@@ -71,7 +71,8 @@ test("add, edit and delete an expense; totals move by exactly that amount", asyn
 test("validation blocks an empty amount and a missing item", async ({ page }) => {
   await page.goto("/expenses/new");
   await page.getByRole("button", { name: "Add expense", exact: true }).click();
-  await expect(page.getByText("Enter an amount above zero")).toBeVisible();
+  // A blank amount says what to do, not what is wrong with zero.
+  await expect(page.getByText("Enter an amount", { exact: true })).toBeVisible();
   await expect(page.getByText("Pick an item")).toBeVisible();
   await expect(page).toHaveURL(/\/expenses\/new$/);
 });

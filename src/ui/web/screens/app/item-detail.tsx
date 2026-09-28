@@ -89,7 +89,9 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           hint={
             ownership.since
               ? `${formatMoney(ownership.perMonth, currency)} / month${ownership.purchase ? " incl. purchase" : ""}`
-              : "Add a purchase price in Edit"
+              : item.purchasePriceMinor != null
+                ? "Add the purchase date in Edit for a monthly figure"
+                : "Add a purchase price in Edit"
           }
         />
       </div>

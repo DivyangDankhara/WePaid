@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  addDaysISO,
   isValidISODate,
+  isValidMonthKey,
   lastNMonthKeys,
+  latestEntryDateISO,
   monthRange,
   monthsBetween,
   relativeDay,
@@ -39,6 +42,24 @@ describe("dates", () => {
     expect(isValidISODate("2026-02-30")).toBe(false);
     expect(isValidISODate("2026-13-01")).toBe(false);
     expect(isValidISODate("21-09-2026")).toBe(false);
+  });
+  it("addDaysISO crosses month, year and leap-day boundaries", () => {
+    expect(addDaysISO("2026-09-23", 1)).toBe("2026-09-24");
+    expect(addDaysISO("2026-09-30", 1)).toBe("2026-10-01");
+    expect(addDaysISO("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDaysISO("2024-02-28", 1)).toBe("2024-02-29");
+    expect(addDaysISO("2026-02-28", 1)).toBe("2026-03-01");
+    expect(addDaysISO("2026-01-01", -1)).toBe("2025-12-31");
+    expect(addDaysISO("2026-03-29", 1)).toBe("2026-03-30"); // EU DST switch
+  });
+  it("latestEntryDateISO is tomorrow on the local calendar", () => {
+    expect(latestEntryDateISO(new Date(2026, 8, 23, 0, 5))).toBe("2026-09-24");
+    expect(latestEntryDateISO(new Date(2026, 11, 31, 23, 59))).toBe("2027-01-01");
+  });
+  it("validates month keys", () => {
+    expect(isValidMonthKey("2026-09")).toBe(true);
+    expect(isValidMonthKey("2026-12")).toBe(true);
+    for (const bad of ["2026-13", "2026-00", "2026-9", "abc", "2026-09-01", ""]) expect(isValidMonthKey(bad)).toBe(false);
   });
   it("relativeDay", () => {
     const now = new Date(2026, 8, 21);

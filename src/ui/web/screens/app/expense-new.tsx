@@ -34,7 +34,8 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
           title="Add an item first"
           description="Every expense belongs to a household item — a car, the kitchen, an appliance."
           action={
-            <Button render={<Link href="/items/new" />}>
+            // Straight back here with the new item picked once it is saved.
+            <Button render={<Link href="/items/new?next=expense" />}>
               <PlusIcon data-icon="inline-start" /> Add an item
             </Button>
           }

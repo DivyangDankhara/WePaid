@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { createExpense, updateExpense } from "@/interface/web/actions/expenses";
+import { FormActions } from "@/ui/web/components/app/form-actions";
+import { handleRadioGroupKeyDown, radioTabIndex } from "@/ui/web/components/app/radio-group-keys";
 import { MemberAvatar } from "@/ui/web/components/app/member-avatar";
 import { Button } from "@/ui/web/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/ui/web/components/ui/field";
@@ -27,6 +30,10 @@ export type ExistingExpense = {
   date: string;
   label: string | null;
   note: string | null;
+  /** Empty = the whole household. */
+  participantMemberIds?: string[];
+  /** Names for the participants, so someone who has since left can still be shown. */
+  participants?: { memberId: string; displayName: string; color: string }[];
 };
 
 type Props = {
@@ -54,9 +61,27 @@ export function ExpenseForm({
   onDone,
 }: Props) {
   const router = useRouter();
+  const ids = useId();
   const isEdit = !!expense;
   const [showNote, setShowNote] = useState(!!expense?.note);
   const [serverError, setServerError] = useState<string | null>(null);
+
+  /**
+   * Who it was for. Everyone by default — the usual case — and no rows are
+   * stored for that, so "the whole household" keeps meaning that as people
+   * come and go. Narrow it when only some of you were there.
+   */
+  const allIds = members.map((m) => m.id);
+  const wasEveryone = !expense?.participantMemberIds?.length;
+  const [forWhom, setForWhom] = useState<string[]>(wasEveryone ? allIds : expense!.participantMemberIds!);
+  // Compare who is in the set, not how many: a departed member on the list
+  // makes it the same length as the active roster without being "everyone".
+  const everyone = forWhom.length === allIds.length && allIds.every((id) => forWhom.includes(id));
+  // People on this expense who have since left the household. They stay on it
+  // (they really were there) and are shown so the list isn't silently wrong.
+  const departed: FormMember[] = (expense?.participants ?? [])
+    .filter((p) => !allIds.includes(p.memberId))
+    .map((p) => ({ id: p.memberId, displayName: p.displayName, color: p.color }));
 
   const form = useForm<ExpenseInput>({
     resolver: zodResolver(expenseInput),
@@ -70,10 +95,24 @@ export function ExpenseForm({
     },
   });
 
+  function toggleFor(memberId: string) {
+    setForWhom((prev) => {
+      const next = prev.includes(memberId) ? prev.filter((id) => id !== memberId) : [...prev, memberId];
+      return next.length === 0 ? prev : next; // never leave it empty
+    });
+  }
+
   // "Today" comes from the device, not the server, and only after mount (no hydration mismatch).
   useEffect(() => {
     if (!form.getValues("date")) form.setValue("date", todayISO());
   }, [form]);
+
+  // Keep the chips where they were for the life of the form: after "Save & add
+  // another" the page refreshes with items re-sorted by recency, and a chip
+  // jumping under the pointer invites a mis-tap.
+  const [chipOrder] = useState(() => items.map((i) => i.id));
+  const rank = (id: string) => (chipOrder.includes(id) ? chipOrder.indexOf(id) : chipOrder.length);
+  const chipItems = [...items].sort((a, b) => rank(a.id) - rank(b.id));
 
   const itemId = useWatch({ control: form.control, name: "itemId" });
   const amount = useWatch({ control: form.control, name: "amount" });
@@ -84,7 +123,12 @@ export function ExpenseForm({
 
   async function submit(values: ExpenseInput, stay: boolean) {
     setServerError(null);
-    const res = isEdit ? await updateExpense(expense.id, values) : await createExpense(values);
+    // Everyone → send nothing, so the expense stays "the whole household". On an
+    // edit, nothing means "keep the list", so a change *to* everyone names the
+    // active members, which the server stores as "the whole household" again.
+    const participantMemberIds = !everyone ? forWhom : isEdit && !wasEveryone ? allIds : undefined;
+    const payload: ExpenseInput = { ...values, participantMemberIds };
+    const res = isEdit ? await updateExpense(expense.id, payload) : await createExpense(payload);
     if (!res.ok) {
       setServerError(res.error);
       for (const [field, msgs] of Object.entries(res.fieldErrors ?? {})) {
@@ -101,7 +145,8 @@ export function ExpenseForm({
     if (stay) {
       form.reset({ ...values, amount: "", label: "", note: "" });
       setShowNote(false);
-      form.setFocus("amount");
+      // After the reset has rendered: straight after it the field's ref isn't registered yet.
+      requestAnimationFrame(() => form.setFocus("amount"));
       return;
     }
     router.push(redirectTo ?? `/items/${values.itemId}`);
@@ -159,9 +204,14 @@ export function ExpenseForm({
           name="itemId"
           render={({ field, fieldState }) => (
             <Field data-invalid={!!fieldState.error}>
-              <FieldLabel>What was it for?</FieldLabel>
-              <div role="radiogroup" aria-label="Item" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                {items.map((it) => {
+              <FieldLabel id={`${ids}-item`}>What was it for?</FieldLabel>
+              <div
+                role="radiogroup"
+                aria-labelledby={`${ids}-item`}
+                className="grid grid-cols-3 gap-2 @md:grid-cols-4"
+                onKeyDown={(e) => handleRadioGroupKeyDown(e, chipItems.map((it) => it.id), field.value || undefined, field.onChange)}
+              >
+                {chipItems.map((it, index) => {
                   const selected = field.value === it.id;
                   return (
                     <button
@@ -169,6 +219,7 @@ export function ExpenseForm({
                       type="button"
                       role="radio"
                       aria-checked={selected}
+                      tabIndex={radioTabIndex(selected, index, chipItems.some((i) => i.id === field.value))}
                       onClick={() => field.onChange(it.id)}
                       className={cn(
                         "flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-all",
@@ -179,11 +230,20 @@ export function ExpenseForm({
                       )}
                     >
                       <span className="text-2xl leading-none">{it.emoji}</span>
-                      <span className="w-full truncate">{it.name}</span>
+                      <span className="line-clamp-2 w-full break-words">{it.name}</span>
                     </button>
                   );
                 })}
               </div>
+              {!isEdit ? (
+                <Link
+                  href="/items/new?next=expense"
+                  // `w-fit!`: the Field stretches direct children (`*:w-full`).
+                  className="w-fit! text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                >
+                  Not listed? Add an item
+                </Link>
+              ) : null}
               <FieldError errors={[fieldState.error]} />
             </Field>
           )}
@@ -219,15 +279,21 @@ export function ExpenseForm({
         </Field>
 
         {/* Paid by + date */}
-        <div className="grid gap-5 sm:grid-cols-[1fr_auto]">
+        {/* Container queries, not viewport ones: in the 448px edit sheet the date must not squeeze the payers into a column. */}
+        <div className="grid gap-5 @lg:grid-cols-[1fr_auto]">
           <Controller
             control={form.control}
             name="paidByMemberId"
             render={({ field, fieldState }) => (
               <Field data-invalid={!!fieldState.error}>
-                <FieldLabel>Who paid?</FieldLabel>
-                <div role="radiogroup" aria-label="Paid by" className="flex flex-wrap gap-2">
-                  {members.map((m) => {
+                <FieldLabel id={`${ids}-payer`}>Who paid?</FieldLabel>
+                <div
+                  role="radiogroup"
+                  aria-labelledby={`${ids}-payer`}
+                  className="flex flex-wrap gap-2"
+                  onKeyDown={(e) => handleRadioGroupKeyDown(e, members.map((m) => m.id), field.value || undefined, field.onChange)}
+                >
+                  {members.map((m, index) => {
                     const selected = field.value === m.id;
                     return (
                       <button
@@ -235,6 +301,7 @@ export function ExpenseForm({
                         type="button"
                         role="radio"
                         aria-checked={selected}
+                        tabIndex={radioTabIndex(selected, index, members.some((x) => x.id === field.value))}
                         onClick={() => field.onChange(m.id)}
                         className={cn(
                           "inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition-all",
@@ -251,12 +318,55 @@ export function ExpenseForm({
               </Field>
             )}
           />
-          <Field data-invalid={!!form.formState.errors.date} className="sm:w-44">
+          <Field data-invalid={!!form.formState.errors.date} className="@lg:w-44">
             <FieldLabel htmlFor="date">When?</FieldLabel>
             <Input id="date" type="date" max={todayISO()} {...form.register("date")} />
             <FieldError errors={[form.formState.errors.date]} />
           </Field>
         </div>
+
+        {/* Who it was for — everyone unless you say otherwise */}
+        <Field>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <FieldLabel id={`${ids}-for`}>Who was it for?</FieldLabel>
+            <button
+              type="button"
+              onClick={() => setForWhom(allIds)}
+              disabled={everyone}
+              className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:pointer-events-none disabled:opacity-0 touch:-my-3 touch:min-h-11 touch:px-2"
+            >
+              Select everyone
+            </button>
+          </div>
+          <div role="group" aria-labelledby={`${ids}-for`} className="flex flex-wrap gap-2">
+            {[...members, ...departed].map((m) => {
+              const on = forWhom.includes(m.id);
+              const left = !allIds.includes(m.id);
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={on}
+                  onClick={() => toggleFor(m.id)}
+                  className={cn(
+                    "inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition-all",
+                    on ? "border-foreground bg-foreground text-background" : "border-border bg-card text-muted-foreground hover:bg-muted/60",
+                  )}
+                >
+                  <MemberAvatar name={m.displayName} color={m.color} size="sm" />
+                  {m.id === currentMemberId ? "Me" : m.displayName}
+                  {left ? <span className="font-normal opacity-70">(left)</span> : null}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {everyone
+              ? "Shared by the whole household."
+              : `Only these ${forWhom.length} split it — it still shows in the household ledger.`}
+          </p>
+        </Field>
 
         {/* Note */}
         {showNote ? (
@@ -278,8 +388,9 @@ export function ExpenseForm({
         {serverError ? <FieldError>{serverError}</FieldError> : null}
       </FieldGroup>
 
-      <div className="flex flex-col gap-2 sm:flex-row-reverse">
-        <Button type="submit" size="lg" disabled={busy} className="flex-1">
+      {/* Editing only happens in the sheet. */}
+      <FormActions inSheet={isEdit}>
+        <Button type="submit" size="lg" disabled={busy} className="h-11 flex-1 lg:h-9">
           {busy ? <Spinner /> : null}
           {isEdit ? "Save changes" : "Add expense"}
         </Button>
@@ -290,11 +401,12 @@ export function ExpenseForm({
             variant="outline"
             disabled={busy}
             onClick={form.handleSubmit((v) => submit(v, true))}
+            className="h-11 lg:h-9"
           >
             Save & add another
           </Button>
         ) : null}
-      </div>
+      </FormActions>
     </form>
   );
 }

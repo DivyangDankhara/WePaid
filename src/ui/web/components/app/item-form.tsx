@@ -7,6 +7,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { createItem, updateItem } from "@/interface/web/actions/items";
+import { isActionRedirect } from "@/ui/web/components/app/action-redirect";
+import { EmojiInput } from "@/ui/web/components/app/emoji-input";
+import { FormActions } from "@/ui/web/components/app/form-actions";
+import { handleRadioGroupKeyDown, radioTabIndex } from "@/ui/web/components/app/radio-group-keys";
 import { Button } from "@/ui/web/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/ui/web/components/ui/field";
 import { Input } from "@/ui/web/components/ui/input";
@@ -31,11 +35,14 @@ export function ItemForm({
   item,
   currency,
   redirectTo,
+  then,
 }: {
   item?: ExistingItem;
   currency: string;
   /** After a successful edit, navigate here (create redirects server-side). */
   redirectTo?: string;
+  /** After a create, go on to add an expense for the new item instead of opening it. */
+  then?: "expense";
 }) {
   const router = useRouter();
   const isEdit = !!item;
@@ -57,9 +64,25 @@ export function ItemForm({
   const category = useWatch({ control: form.control, name: "category" });
   const emoji = useWatch({ control: form.control, name: "emoji" });
 
+  function pickType(c: ItemCategory) {
+    form.setValue("category", c, { shouldDirty: true, shouldValidate: true });
+    // Swap the default emoji only if the user hasn't picked their own.
+    const current = form.getValues("emoji");
+    const defaults = Object.values(ITEM_CATEGORY_META).map((m) => m.defaultEmoji);
+    if (!current || defaults.includes(current)) form.setValue("emoji", ITEM_CATEGORY_META[c].defaultEmoji);
+  }
+
   const onSubmit = form.handleSubmit(async (values) => {
     setServerError(null);
-    const res = isEdit ? await updateItem(item.id, values) : await createItem(values);
+    let res;
+    try {
+      res = isEdit ? await updateItem(item.id, values) : await createItem(values, then);
+    } catch (error) {
+      // A successful create redirects (to the item, or on to add an expense).
+      if (isEdit || !isActionRedirect(error)) throw error;
+      toast.success(`${values.name} added`);
+      return;
+    }
     // createItem redirects on success, so a returned value here is always a failure for create.
     if (res && !res.ok) {
       setServerError(res.error);
@@ -86,24 +109,28 @@ export function ItemForm({
             render={({ field, fieldState }) => (
               <Field className="w-auto shrink-0" data-invalid={!!fieldState.error}>
                 <FieldLabel htmlFor="emoji">Icon</FieldLabel>
-                <Input
+                <EmojiInput
                   id="emoji"
                   value={field.value}
-                  onChange={(e) => field.onChange(e.target.value)}
-                  className="size-14 p-0 text-center text-3xl"
-                  aria-label="Emoji"
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  invalid={!!fieldState.error}
+                  describedBy="emoji-hint"
                 />
               </Field>
             )}
           />
-          <Field data-invalid={!!form.formState.errors.name} className="flex-1">
+          <Field data-invalid={!!form.formState.errors.name} className="min-w-0 flex-1">
             <FieldLabel htmlFor="name">Name</FieldLabel>
             <Input id="name" placeholder="Car, Kitchen, Washing machine…" autoFocus={!isEdit} {...form.register("name")} />
             <FieldError errors={[form.formState.errors.name]} />
           </Field>
         </div>
 
-        <div className="flex flex-wrap gap-1.5" role="listbox" aria-label="Pick an emoji">
+        <FieldDescription id="emoji-hint" className="-mt-2">
+          Pick an icon below, or tap the tile and type any emoji.
+        </FieldDescription>
+        <div className="-mt-2 flex flex-wrap gap-1.5" role="listbox" aria-label="Pick an icon">
           {ITEM_EMOJIS.map((e) => (
             <button
               key={e}
@@ -126,9 +153,14 @@ export function ItemForm({
           name="category"
           render={({ field, fieldState }) => (
             <Field data-invalid={!!fieldState.error}>
-              <FieldLabel>Type</FieldLabel>
-              <div role="radiogroup" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {ITEM_CATEGORIES.map((c) => {
+              <FieldLabel id="item-type-label">Type</FieldLabel>
+              <div
+                role="radiogroup"
+                aria-labelledby="item-type-label"
+                className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+                onKeyDown={(e) => handleRadioGroupKeyDown(e, ITEM_CATEGORIES, field.value, pickType)}
+              >
+                {ITEM_CATEGORIES.map((c, index) => {
                   const meta = ITEM_CATEGORY_META[c];
                   const selected = field.value === c;
                   return (
@@ -137,13 +169,8 @@ export function ItemForm({
                       type="button"
                       role="radio"
                       aria-checked={selected}
-                      onClick={() => {
-                        field.onChange(c);
-                        // Swap the default emoji only if the user hasn't picked their own.
-                        const current = form.getValues("emoji");
-                        const defaults = Object.values(ITEM_CATEGORY_META).map((m) => m.defaultEmoji);
-                        if (!current || defaults.includes(current)) form.setValue("emoji", meta.defaultEmoji);
-                      }}
+                      tabIndex={radioTabIndex(selected, index, true)}
+                      onClick={() => pickType(c)}
                       className={cn(
                         "flex flex-col items-start rounded-xl border p-3 text-left transition-all",
                         selected ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted/60",
@@ -200,10 +227,12 @@ export function ItemForm({
         {serverError ? <FieldError>{serverError}</FieldError> : null}
       </FieldGroup>
 
-      <Button type="submit" size="lg" disabled={busy}>
-        {busy ? <Spinner /> : null}
-        {isEdit ? "Save changes" : "Add item"}
-      </Button>
+      <FormActions>
+        <Button type="submit" size="lg" disabled={busy} className="h-11 flex-1 lg:h-9">
+          {busy ? <Spinner /> : null}
+          {isEdit ? "Save changes" : "Add item"}
+        </Button>
+      </FormActions>
     </form>
   );
 }

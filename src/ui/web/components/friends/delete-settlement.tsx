@@ -1,0 +1,34 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Undo2Icon } from "lucide-react";
+import { deleteSettlement } from "@/interface/web/actions/friends";
+import { ConfirmButton } from "@/ui/web/components/friends/confirm-button";
+
+/** Undo a recorded payment — the balance it paid down comes back. Either party can do it. */
+export function DeleteSettlementButton({ id, summary }: { id: string; summary: string }) {
+  const router = useRouter();
+  return (
+    <ConfirmButton
+      trigger={{ variant: "ghost", size: "icon-sm", "aria-label": `Undo settlement: ${summary}`, className: "shrink-0 text-muted-foreground" }}
+      title="Undo this settlement?"
+      description={`${summary}. Removing it puts that amount back on the balance, for both of you.`}
+      confirmLabel="Undo settlement"
+      cancelLabel="Keep it"
+      destructive
+      onConfirm={async () => {
+        const res = await deleteSettlement(id);
+        if (!res.ok) {
+          toast.error(res.error);
+          return false;
+        }
+        toast.success("Settlement removed");
+        router.refresh();
+        return true;
+      }}
+    >
+      <Undo2Icon />
+    </ConfirmButton>
+  );
+}

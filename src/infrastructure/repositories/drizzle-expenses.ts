@@ -1,10 +1,12 @@
 import "server-only";
 
-import { and, asc, desc, eq, like, sql } from "drizzle-orm";
+import { and, desc, eq, ne, or, sql } from "drizzle-orm";
 import type { ExpenseFilters, ExpenseRepository } from "@/application/ports/repositories";
 import { ITEM_CATEGORY_META } from "@/domain/constants";
 import { monthRange } from "@/domain/dates";
 import { db, schema } from "@/infrastructure/db/client";
+import { MIN_LABEL_USES, foldLabels } from "@/infrastructure/repositories/labels";
+import { containsText } from "@/infrastructure/repositories/like";
 
 /** One condition builder shared by list/aggregate so totals always match the list. */
 function conditions(householdId: string, f: ExpenseFilters) {
@@ -15,17 +17,17 @@ function conditions(householdId: string, f: ExpenseFilters) {
     const { from, to } = monthRange(f.month);
     conds.push(sql`${schema.expenses.date} between ${from} and ${to}`);
   }
-  if (f.label) conds.push(eq(schema.expenses.label, f.label));
-  if (f.q) {
-    const needle = `%${f.q}%`;
-    conds.push(sql`(${like(schema.expenses.label, needle)} or ${like(schema.expenses.note, needle)})`);
-  }
+  if (f.label) conds.push(sql`lower(${schema.expenses.label}) = lower(${f.label})`);
+  if (f.q) conds.push(or(containsText(schema.expenses.label, f.q), containsText(schema.expenses.note, f.q))!);
   return and(...conds);
 }
 
+/** Participant rows for an expense. An empty list stores nothing — "everyone". */
+const participantRows = (expenseId: string, memberIds: string[]) => memberIds.map((memberId) => ({ expenseId, memberId }));
+
 export const drizzleExpenses: ExpenseRepository = {
-  list(householdId, f = {}) {
-    return db.query.expenses.findMany({
+  async list(householdId, f = {}) {
+    const rows = await db.query.expenses.findMany({
       where: conditions(householdId, f),
       orderBy: [desc(schema.expenses.date), desc(schema.expenses.createdAt)],
       limit: f.limit ?? 200,
@@ -33,8 +35,13 @@ export const drizzleExpenses: ExpenseRepository = {
       with: {
         item: { columns: { id: true, name: true, emoji: true } },
         paidBy: { columns: { id: true, displayName: true, color: true } },
+        participants: { with: { member: { columns: { id: true, displayName: true, color: true } } } },
       },
     });
+    return rows.map(({ participants, ...e }) => ({
+      ...e,
+      participants: participants.map((p) => ({ memberId: p.member.id, displayName: p.member.displayName, color: p.member.color })),
+    }));
   },
   async aggregate(householdId, f = {}) {
     const [row] = await db
@@ -50,12 +57,17 @@ export const drizzleExpenses: ExpenseRepository = {
       .where(eq(schema.expenses.householdId, householdId));
     return rows.map((r) => r.month).sort().reverse();
   },
-  findById: (id, householdId) =>
-    db.query.expenses
-      .findFirst({ where: and(eq(schema.expenses.id, id), eq(schema.expenses.householdId, householdId)) })
-      .then((r) => r ?? null),
-  rows: (householdId) =>
-    db
+  async findById(id, householdId) {
+    const row = await db.query.expenses.findFirst({
+      where: and(eq(schema.expenses.id, id), eq(schema.expenses.householdId, householdId)),
+      with: { participants: { columns: { memberId: true } } },
+    });
+    if (!row) return null;
+    const { participants, ...expense } = row;
+    return { ...expense, participantMemberIds: participants.map((p) => p.memberId) };
+  },
+  async rows(householdId) {
+    const rows = await db
       .select({
         id: schema.expenses.id,
         itemId: schema.expenses.itemId,
@@ -65,13 +77,37 @@ export const drizzleExpenses: ExpenseRepository = {
         label: schema.expenses.label,
       })
       .from(schema.expenses)
-      .where(eq(schema.expenses.householdId, householdId)),
-  async create(data) {
-    const [row] = await db.insert(schema.expenses).values(data).returning();
+      .where(eq(schema.expenses.householdId, householdId));
+
+    // One extra query rather than a join: most expenses have no participant
+    // rows at all, and the aggregation needs them grouped by expense anyway.
+    const links = await db
+      .select({ expenseId: schema.expenseParticipants.expenseId, memberId: schema.expenseParticipants.memberId })
+      .from(schema.expenseParticipants)
+      .innerJoin(schema.expenses, eq(schema.expenses.id, schema.expenseParticipants.expenseId))
+      .where(eq(schema.expenses.householdId, householdId));
+
+    const byExpense = new Map<string, string[]>();
+    for (const l of links) byExpense.set(l.expenseId, [...(byExpense.get(l.expenseId) ?? []), l.memberId]);
+    return rows.map((r) => ({ ...r, participantIds: byExpense.get(r.id) ?? null }));
+  },
+  // The expense row and its participant rows are written in one batch: libSQL
+  // runs a batch as a single transaction, so a failure leaves neither behind and
+  // two concurrent edits can't end up with one's amount and the other's people.
+  async create(data, participantMemberIds) {
+    const id = crypto.randomUUID();
+    const insertRow = db.insert(schema.expenses).values({ ...data, id }).returning();
+    if (!participantMemberIds.length) return (await insertRow)[0];
+    const [[row]] = await db.batch([insertRow, db.insert(schema.expenseParticipants).values(participantRows(id, participantMemberIds))]);
     return row;
   },
-  async update(id, patch) {
-    const [row] = await db.update(schema.expenses).set(patch).where(eq(schema.expenses.id, id)).returning();
+  async update(id, patch, participantMemberIds) {
+    const updateRow = db.update(schema.expenses).set(patch).where(eq(schema.expenses.id, id)).returning();
+    if (!participantMemberIds) return (await updateRow)[0];
+    const clear = db.delete(schema.expenseParticipants).where(eq(schema.expenseParticipants.expenseId, id));
+    const [[row]] = participantMemberIds.length
+      ? await db.batch([updateRow, clear, db.insert(schema.expenseParticipants).values(participantRows(id, participantMemberIds))])
+      : await db.batch([updateRow, clear]);
     return row;
   },
   async delete(id, householdId) {
@@ -81,23 +117,26 @@ export const drizzleExpenses: ExpenseRepository = {
       .returning({ id: schema.expenses.id });
     return deleted.length > 0;
   },
-  /** Per item: labels used before (most-used first), then the category starters. One grouped query. */
   async labelSuggestionsByItem(householdId, items) {
     const used = await db
       .select({ itemId: schema.expenses.itemId, label: schema.expenses.label, n: sql<number>`count(*)` })
       .from(schema.expenses)
       .where(and(eq(schema.expenses.householdId, householdId), sql`${schema.expenses.label} is not null`))
-      .groupBy(schema.expenses.itemId, schema.expenses.label)
-      .orderBy(desc(sql`count(*)`));
-    const byItem = new Map<string, string[]>();
+      .groupBy(schema.expenses.itemId, schema.expenses.label);
+    const rawByItem = new Map<string, { label: string; n: number }[]>();
     for (const u of used) {
       if (!u.label) continue;
-      (byItem.get(u.itemId) ?? byItem.set(u.itemId, []).get(u.itemId)!).push(u.label);
+      const list = rawByItem.get(u.itemId) ?? [];
+      list.push({ label: u.label, n: Number(u.n) });
+      rawByItem.set(u.itemId, list);
     }
     const out: Record<string, string[]> = {};
     for (const item of items) {
+      const repeated = foldLabels(rawByItem.get(item.id) ?? [])
+        .filter((l) => l.n >= MIN_LABEL_USES)
+        .map((l) => l.label);
       const seen = new Set<string>();
-      out[item.id] = [...(byItem.get(item.id) ?? []), ...ITEM_CATEGORY_META[item.category].labels].filter((l) => {
+      out[item.id] = [...repeated, ...ITEM_CATEGORY_META[item.category].labels].filter((l) => {
         const k = l.toLowerCase();
         if (seen.has(k)) return false;
         seen.add(k);
@@ -108,10 +147,28 @@ export const drizzleExpenses: ExpenseRepository = {
   },
   async distinctLabels(householdId) {
     const rows = await db
-      .selectDistinct({ label: schema.expenses.label })
+      .select({ label: schema.expenses.label, n: sql<number>`count(*)` })
       .from(schema.expenses)
       .where(and(eq(schema.expenses.householdId, householdId), sql`${schema.expenses.label} is not null`))
-      .orderBy(asc(schema.expenses.label));
-    return rows.map((r) => r.label!);
+      .groupBy(schema.expenses.label);
+    return foldLabels(rows.map((r) => ({ label: r.label!, n: Number(r.n) })))
+      .map((l) => l.label)
+      .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+  },
+  async matchLabel(householdId, label, excludeExpenseId) {
+    const [row] = await db
+      .select({ label: schema.expenses.label })
+      .from(schema.expenses)
+      .where(
+        and(
+          eq(schema.expenses.householdId, householdId),
+          sql`lower(${schema.expenses.label}) = lower(${label})`,
+          excludeExpenseId ? ne(schema.expenses.id, excludeExpenseId) : undefined,
+        ),
+      )
+      .groupBy(schema.expenses.label)
+      .orderBy(desc(sql`count(*)`), schema.expenses.label)
+      .limit(1);
+    return row?.label ?? null;
   },
 };

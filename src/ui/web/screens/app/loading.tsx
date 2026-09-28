@@ -2,7 +2,8 @@ import { Skeleton } from "@/ui/web/components/ui/skeleton";
 
 export default function Loading() {
   return (
-    <div className="flex flex-col gap-6 py-4" aria-busy>
+    <div className="flex flex-col gap-6 py-4" aria-busy role="status">
+      <span className="sr-only">Loading…</span>
       <div className="flex flex-col gap-2">
         <Skeleton className="h-4 w-28" />
         <Skeleton className="h-10 w-48" />

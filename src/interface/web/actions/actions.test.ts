@@ -214,17 +214,29 @@ describe("household", () => {
     const samRow = await db.query.members.findFirst({ where: eq(schema.members.id, sam.id) });
     expect(samRow?.leftAt).toBeInstanceOf(Date);
 
-    // Alex is now alone and may leave; rejoining reactivates the same row with role intact.
+    // Alex is now alone and may leave. The last one out rotates the invite code —
+    // an empty household must not stay open to whoever had the old one — and
+    // gets the new code back instead of a redirect.
     actAs(alex, hh);
-    await expect(leaveHousehold()).rejects.toMatchObject({ url: "/onboarding" });
+    const left = await leaveHousehold();
+    expect(left).toMatchObject({ ok: true, data: { inviteCode: expect.stringMatching(/^[A-Z2-9]{8}$/) } });
+    const newCode = left.ok ? left.data.inviteCode! : "";
+    expect(newCode).not.toBe(hh.inviteCode);
+
     session.current = { member: null, household: null, householdId: "" };
     session.userId = "u-alex";
-    await expect(joinHousehold({ code: hh.inviteCode })).rejects.toMatchObject({ url: "/home" });
+    expect(await joinHousehold({ code: hh.inviteCode })).toMatchObject({ ok: false }); // the old code is dead
+    // Rejoining reactivates the same row, and with no other owner Alex is owner again.
+    await expect(joinHousehold({ code: newCode })).rejects.toMatchObject({ url: "/home" });
     const back = await db.query.members.findFirst({ where: eq(schema.members.id, alex.id) });
     expect(back).toMatchObject({ leftAt: null, role: "owner" });
 
-    // Put Sam back for the tests below.
-    await db.update(schema.members).set({ leftAt: null }).where(eq(schema.members.id, sam.id));
+    // Put Sam back for the tests below — through the real join, so he gets a new membership period.
+    session.current = { member: null, household: null, householdId: "" };
+    session.userId = "u-sam";
+    await expect(joinHousehold({ code: newCode })).rejects.toMatchObject({ url: "/home" });
+    const samBack = await db.query.members.findFirst({ where: eq(schema.members.id, sam.id) });
+    expect(samBack).toMatchObject({ leftAt: null, role: "member" });
   });
 
   it("only the owner can remove members, and removal is soft", async () => {

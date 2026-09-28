@@ -1,15 +1,18 @@
 import { z } from "zod";
 import { parseOrThrow } from "@/application/errors";
+import { isValidMonthKey } from "@/domain/dates";
 import { app } from "@/interface/app";
 import { json, noContent, parseQuery, query, readJson, withPersonalCtx } from "@/interface/http/handlers";
 
 const listQuery = z.object({
   category: z.string().optional(),
-  month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+  month: z.string().refine(isValidMonthKey, "Use a month like 2026-09").optional(),
   q: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(500).default(100),
   offset: z.coerce.number().int().min(0).default(0),
 });
+
+const monthQuery = z.object({ month: listQuery.shape.month });
 
 /** GET/PATCH /me/profile — overall monthly budget and currency. */
 export const getProfile = withPersonalCtx(async (ctx, req) => json(req, ctx.profile));
@@ -45,4 +48,4 @@ export const deleteExpense = withPersonalCtx(async (ctx, req, { id }) => {
 });
 export const labels = withPersonalCtx(async (ctx, req) => json(req, await app.personal.labels(ctx)));
 /** The personal dashboard as data. `?month=YYYY-MM` */
-export const summary = withPersonalCtx(async (ctx, req) => json(req, await app.summaries.personal(ctx, query(req).month)));
+export const summary = withPersonalCtx(async (ctx, req) => json(req, await app.summaries.personal(ctx, parseQuery(req, monthQuery).month)));

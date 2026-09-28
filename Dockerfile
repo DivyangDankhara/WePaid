@@ -19,12 +19,19 @@ RUN npm run build
 
 FROM node:24-alpine AS runner
 WORKDIR /app
+# The server's time zone decides "today" and "this month" (dashboards, date defaults). Without it
+# a UTC container shows last month as "this month" to someone in India just after midnight.
+# Change it at build time (--build-arg TZ=Europe/London) or at run time (-e TZ=…, as docker-compose does).
+ARG TZ=Asia/Kolkata
+ENV TZ=${TZ}
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 ENV DATABASE_URL=file:/data/wepaid.db
-RUN addgroup -S wepaid && adduser -S wepaid -G wepaid && mkdir -p /data && chown wepaid:wepaid /data
+# tzdata: Node's own ICU data already honours TZ; this makes the OS (logs, `date`) agree.
+RUN apk add --no-cache tzdata \
+  && addgroup -S wepaid && adduser -S wepaid -G wepaid && mkdir -p /data && chown wepaid:wepaid /data
 COPY --from=build --chown=wepaid:wepaid /app/.next/standalone ./
 COPY --from=build --chown=wepaid:wepaid /app/.next/static ./.next/static
 COPY --from=build --chown=wepaid:wepaid /app/public ./public

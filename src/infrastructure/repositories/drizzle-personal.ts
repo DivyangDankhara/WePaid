@@ -1,10 +1,12 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, or, sql } from "drizzle-orm";
 import type { PersonalExpenseFilters, PersonalRepository } from "@/application/ports/repositories";
 import { DEFAULT_PERSONAL_CATEGORIES } from "@/domain/constants";
 import { monthRange } from "@/domain/dates";
 import { db, schema } from "@/infrastructure/db/client";
+import { MIN_LABEL_USES, foldLabels } from "@/infrastructure/repositories/labels";
+import { containsText } from "@/infrastructure/repositories/like";
 
 function conditions(userId: string, f: PersonalExpenseFilters) {
   const conds = [eq(schema.personalExpenses.userId, userId)];
@@ -13,10 +15,7 @@ function conditions(userId: string, f: PersonalExpenseFilters) {
     const { from, to } = monthRange(f.month);
     conds.push(sql`${schema.personalExpenses.date} between ${from} and ${to}`);
   }
-  if (f.q) {
-    const needle = `%${f.q}%`;
-    conds.push(sql`(${schema.personalExpenses.label} like ${needle} or ${schema.personalExpenses.note} like ${needle})`);
-  }
+  if (f.q) conds.push(or(containsText(schema.personalExpenses.label, f.q), containsText(schema.personalExpenses.note, f.q))!);
   return and(...conds);
 }
 
@@ -35,15 +34,28 @@ export const drizzlePersonal: PersonalRepository = {
       .where(eq(schema.personalExpenses.userId, userId));
     return rows.map((r) => r.month).sort().reverse();
   },
-  /** Creates the profile with starter categories on first use. */
+  /**
+   * Creates the profile with starter categories on first use. Idempotent and
+   * atomic: when two first requests race (a page and /api/v1/me, two tabs),
+   * both get the one profile and a single set of starter categories.
+   */
   async ensureProfile(userId, defaultCurrency) {
-    const existing = await db.query.personalProfiles.findFirst({ where: eq(schema.personalProfiles.userId, userId) });
+    const find = () => db.query.personalProfiles.findFirst({ where: eq(schema.personalProfiles.userId, userId) });
+    const existing = await find();
     if (existing) return existing;
-    const [profile] = await db.insert(schema.personalProfiles).values({ userId, currency: defaultCurrency }).returning();
-    await db
-      .insert(schema.personalCategories)
-      .values(DEFAULT_PERSONAL_CATEGORIES.map((c, i) => ({ userId, name: c.name, emoji: c.emoji, sortOrder: i })));
-    return profile;
+    const createdAt = Date.now();
+    const starters = DEFAULT_PERSONAL_CATEGORIES.map(
+      (c, i) => sql`(${crypto.randomUUID()}, ${userId}, ${c.name}, ${c.emoji}, ${i}, ${createdAt})`,
+    );
+    // One batch = one transaction. The categories go in as a single statement
+    // that only seeds a user with none yet, so the loser of a race adds nothing.
+    await db.batch([
+      db.insert(schema.personalProfiles).values({ userId, currency: defaultCurrency }).onConflictDoNothing(),
+      db.run(sql`insert into ${schema.personalCategories} (id, user_id, name, emoji, sort_order, created_at)
+        select * from (values ${sql.join(starters, sql`, `)})
+        where not exists (select 1 from ${schema.personalCategories} where user_id = ${userId})`),
+    ]);
+    return (await find())!;
   },
   async updateProfile(userId, patch) {
     const [row] = await db.update(schema.personalProfiles).set(patch).where(eq(schema.personalProfiles.userId, userId)).returning();
@@ -132,15 +144,20 @@ export const drizzlePersonal: PersonalRepository = {
       .returning({ id: schema.personalExpenses.id });
     return deleted.length > 0;
   },
+  /** Per category: labels used at least twice, case-insensitively, most-used first. */
   async labelSuggestions(userId) {
     const used = await db
       .select({ categoryId: schema.personalExpenses.categoryId, label: schema.personalExpenses.label, n: sql<number>`count(*)` })
       .from(schema.personalExpenses)
       .where(and(eq(schema.personalExpenses.userId, userId), sql`${schema.personalExpenses.label} is not null`))
-      .groupBy(schema.personalExpenses.categoryId, schema.personalExpenses.label)
-      .orderBy(desc(sql`count(*)`));
+      .groupBy(schema.personalExpenses.categoryId, schema.personalExpenses.label);
+    const raw: Record<string, { label: string; n: number }[]> = {};
+    for (const u of used) if (u.label) (raw[u.categoryId] ??= []).push({ label: u.label, n: Number(u.n) });
     const out: Record<string, string[]> = {};
-    for (const u of used) if (u.label) (out[u.categoryId] ??= []).push(u.label);
+    for (const [categoryId, rows] of Object.entries(raw)) {
+      const repeated = foldLabels(rows).filter((l) => l.n >= MIN_LABEL_USES);
+      if (repeated.length) out[categoryId] = repeated.map((l) => l.label);
+    }
     return out;
   },
 };

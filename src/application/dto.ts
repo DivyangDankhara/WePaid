@@ -13,6 +13,23 @@ export type {
   PersonalSummary,
 } from "@/application/use-cases/summaries";
 export type { PersonalContext } from "@/application/use-cases/personal";
+export type {
+  BalancesSummary,
+  CurrencyAmount,
+  CurrencyTotals,
+  FriendLedger,
+  FriendsOverview,
+  FriendWithBalance,
+  GroupView,
+} from "@/application/use-cases/friends";
+export type {
+  GroupWithMembers,
+  Participant,
+  PendingRequest,
+  SettlementWithRefs,
+  SharedExpenseFilters,
+  SharedExpenseWithRefs,
+} from "@/application/ports/repositories";
 export type { ExpenseFilters, ExpenseWithRefs, PersonalExpenseFilters, PersonalExpenseWithCategory } from "@/application/ports/repositories";
 export type { MemberContext, UserContext } from "@/application/context";
 export type {
@@ -20,11 +37,15 @@ export type {
   CategoryInput,
   ExpenseInput,
   FieldErrors,
+  FriendRequestInput,
+  GroupInput,
   HouseholdInput,
   ItemInput,
   PersonalBudgetInput,
   PersonalExpenseInput,
   ProfileInput,
+  SettlementInput,
+  SharedExpenseInput,
   SignInInput,
   SignUpInput,
 } from "@/application/validation";

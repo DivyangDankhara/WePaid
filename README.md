@@ -17,10 +17,12 @@ Items are shared by the whole household. There are no per-expense splits and no 
 - **Expenses** — amount, item, who paid, date, free-text label with per-item suggestions (Fuel, Service, Groceries…), note. Add in three taps from your phone.
 - **Dashboard** — this month's total vs last, where it went by item, who paid vs their share, 12-month trend, recent activity.
 - **Item pages** — month/year/all-time totals, cost of ownership, 12-month chart, breakdown by label and by payer.
-- **People** — paid vs share for this month / this year / all time, with shares pro-rated by each person's time in the household, plus an item × member matrix.
+- **People** — paid vs share for this month / this year / all time, plus an item × member matrix. Every expense is split between the people it was for, so nobody owes a share of a meal they were not at or of spend from before they joined.
+- **Who it was for** — an expense defaults to the whole household, but you can narrow it to the people who were actually there (the three of you who went out for panipuri). It still counts as household spend; only the share does.
 - **Accounts** — each member signs in; households are joined with an 8-character invite code. Owner can rename the household, change currency, rotate the code, remove members or hand over ownership.
 - **Personal ledger** — each member gets a private budgeting space beside the household: categories with emoji, optional monthly budgets per category and overall, left-to-spend and per-day pacing with on-track / trending-over / over states, 12-month trend, and a "total out of pocket" that adds what you paid into the household. Nobody else can see it and it never counts toward household totals.
 - **Profile** — display name and colour per household, account name, password change, and a clear picture of your membership: role, joined date, what you have paid. Members can leave; owners hand over first (or leave when they are the last one — rejoining with the code reactivates them).
+- **Friends & shared expenses** — split a dinner with your partner, or a trip with friends who are nowhere near your household. Pick the people per expense or keep a named group; split evenly or by exact amounts; see who owes whom and settle up. Shared expenses are visible only to the people on them and never touch household totals — even when everyone on them lives in the same house.
 - Installable as a PWA, dark mode, INR by default (any currency).
 
 ## Stack
@@ -120,7 +122,7 @@ scripts/              seed + migrate CLIs
 e2e/                  Playwright flows (desktop + phone)
 ```
 
-Routes: `/` landing · `/login`, `/signup` · `/onboarding` create/join · `/home`, `/expenses`, `/items`, `/people`, `/profile`, `/settings` household (behind `requireMember()`) · `/me/**` personal ledger (private, by `userId`) · `/api/v1/**` REST · `/api/auth/**` Better Auth.
+Routes: `/` landing · `/login`, `/signup` · `/onboarding` create/join · `/home`, `/expenses`, `/items`, `/people`, `/profile`, `/settings` household (behind `requireMember()`) · `/me/**` personal ledger (private, by `userId`) · `/friends/**` shared with friends and groups · `/api/v1/**` REST · `/api/auth/**` Better Auth.
 
 ## Review & roadmap
 

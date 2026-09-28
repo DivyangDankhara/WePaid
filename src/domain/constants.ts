@@ -71,6 +71,15 @@ export const CURRENCIES = [
 
 export const INVITE_CODE_LENGTH = 8;
 
+/**
+ * Earliest dates the app accepts. Expenses, settlements and "member since" start
+ * in 2000 (anything older is a typo that would skew every all-time figure);
+ * purchase dates go back further for the family heirloom or the old house.
+ * The latest is always tomorrow — see `latestEntryDateISO`.
+ */
+export const EARLIEST_ENTRY_DATE = "2000-01-01";
+export const EARLIEST_PURCHASE_DATE = "1950-01-01";
+
 // --- Personal spending -----------------------------------------------------------
 
 /** Starter categories created for each person on first visit to their personal ledger. */
@@ -92,3 +101,15 @@ export const CATEGORY_EMOJIS = [
   "🍽️", "☕", "🛒", "🚕", "⛽", "🛍️", "👕", "🧾", "💡", "📱", "💊", "🏋️",
   "🎬", "🎮", "📚", "✈️", "🏨", "🎁", "🐕", "💇", "🏠", "💳", "🎓", "📦",
 ] as const;
+
+// --- Friends & shared expenses ---------------------------------------------------
+
+export const FRIENDSHIP_STATUSES = ["pending", "accepted"] as const;
+export type FriendshipStatus = (typeof FRIENDSHIP_STATUSES)[number];
+
+/** How a shared expense divides: evenly, or by hand-entered amounts. */
+export const SPLIT_MODES = ["equal", "exact"] as const;
+export type SplitMode = (typeof SPLIT_MODES)[number];
+
+/** Starter emoji for groups — trips, flatmates, the regular dinner crowd. */
+export const GROUP_EMOJI = ["🏖️", "🏠", "🍽️", "✈️", "🎉", "⛰️", "🎬", "🏏", "💑", "👨‍👩‍👧", "🍻", "🚙"] as const;

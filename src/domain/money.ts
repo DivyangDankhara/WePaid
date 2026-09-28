@@ -1,5 +1,12 @@
 import { CURRENCIES } from "@/domain/constants";
 
+/**
+ * The largest amount WePaid accepts, in minor units: ₹100 crore / $1bn. Far
+ * beyond any household expense, and small enough that sums over millions of
+ * rows stay inside JavaScript's safe-integer range and SQLite's 64-bit sum().
+ */
+export const MAX_AMOUNT_MINOR = 100_000_000_000;
+
 /** Currencies whose smallest unit is the whole unit (no "paise"). */
 const ZERO_DECIMAL = new Set(["JPY", "KRW"]);
 
@@ -12,22 +19,82 @@ function localeFor(currency: string) {
 }
 
 /**
- * Parse user input like "1,500", "₹ 1500.5", " 99 " into integer minor units.
- * Returns null on anything that isn't a plain non-negative decimal number.
- * String arithmetic only — no float rounding surprises.
+ * Currency marks a user may type before or after the number: "₹500", "Rs. 500",
+ * "500 INR", "12,50 €". Any supported currency's mark is accepted — the caller's
+ * currency decides precision, not the symbol. Longest first so "US$" beats "$".
+ */
+const CURRENCY_MARKS = [
+  ...CURRENCIES.map((c) => c.code),
+  "US$", "AU$", "CA$", "SG$", "A$", "C$", "S$", "Rs.", "Rs", "Dhs", "Dh", "د.إ",
+  "₹", "₨", "$", "€", "£", "¥", "￥", "円",
+].sort((a, b) => b.length - a.length);
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const MARKS = CURRENCY_MARKS.map(escapeRe).join("|");
+const LEADING_MARK = new RegExp(`^(?:${MARKS})\\s*`, "i");
+const TRAILING_MARK = new RegExp(`\\s*(?:${MARKS})$`, "i");
+
+/**
+ * The only number shapes accepted. `\d` is ASCII-only in JS, so full-width and
+ * other-script digits fall through to "format". Each yields [whole, fraction].
+ */
+const NUMBER_SHAPES: RegExp[] = [
+  /^(\d*)(?:\.(\d*))?$/, // 1500 · 1500.5 · .5 · 5.
+  /^(\d{1,3}(?:,\d{3})+)(?:\.(\d*))?$/, // 150,000.50 (western grouping)
+  /^(\d{1,2}(?:,\d{2})+,\d{3})(?:\.(\d*))?$/, // 1,50,000.50 (Indian grouping)
+  // 12,50 → 12.50. Unambiguous: a grouping comma is always followed by exactly 3 digits.
+  /^(\d+),(\d{1,2})$/,
+];
+
+export type AmountProblem = "empty" | "format" | "negative" | "precision" | "tooLarge";
+export type ParsedAmount = { ok: true; minor: number } | { ok: false; problem: AmountProblem };
+
+/**
+ * Parse user-typed money into integer minor units, or say what is wrong with it.
+ * Strict by design: a surrounding currency mark and whitespace are the only
+ * decoration removed — "1e3", "12abc34", "10/2" and "100 200" are rejected rather
+ * than silently becoming a different amount. String arithmetic only, so no float
+ * rounding surprises; anything above MAX_AMOUNT_MINOR is "tooLarge".
+ */
+export function parseMinor(input: string, currency = "INR"): ParsedAmount {
+  const decimals = minorUnitsFor(currency);
+  let s = input.trim();
+  if (!s) return { ok: false, problem: "empty" };
+
+  // A sign may sit either side of a leading mark: "-5", "₹ -1,200", "−₹3".
+  const signed = (t: string) => /^[-−]/.test(t);
+  let negative = signed(s);
+  if (negative) s = s.slice(1).trimStart();
+  const withoutMark = s.replace(LEADING_MARK, "");
+  s = withoutMark !== s ? withoutMark : s.replace(TRAILING_MARK, "");
+  if (!negative && signed(s)) {
+    negative = true;
+    s = s.slice(1).trimStart();
+  }
+
+  let match: RegExpExecArray | null = null;
+  for (const shape of NUMBER_SHAPES) if ((match = shape.exec(s))) break;
+  if (!match || !/\d/.test(s)) return { ok: false, problem: "format" };
+  if (negative) return { ok: false, problem: "negative" }; // never silently turn "-5" into 5
+
+  const whole = match[1].replace(/,/g, "").replace(/^0+/, "");
+  const frac = match[2] ?? "";
+  if (frac.length > decimals) return { ok: false, problem: "precision" };
+  // 12 whole digits already exceed the cap in every currency — and past ~15 the
+  // Number() below would stop being exact.
+  if (whole.length > 12) return { ok: false, problem: "tooLarge" };
+  const minor = Number(whole || "0") * 10 ** decimals + Number(frac.padEnd(decimals, "0") || "0");
+  if (minor > MAX_AMOUNT_MINOR) return { ok: false, problem: "tooLarge" };
+  return { ok: true, minor };
+}
+
+/**
+ * Parse user input like "1,500", "₹ 1500.5", "12,50 €" into integer minor units.
+ * Returns null on anything invalid (see `parseMinor` for the reason why).
  */
 export function toMinor(input: string, currency = "INR"): number | null {
-  const decimals = minorUnitsFor(currency);
-  if (/[-−]/.test(input)) return null; // never silently turn "-5" into 5
-  const cleaned = input.replace(/[^\d.]/g, "");
-  if (!cleaned) return null;
-  const match = /^(\d*)(?:\.(\d*))?$/.exec(cleaned);
-  if (!match) return null;
-  const whole = match[1] || "0";
-  const frac = (match[2] ?? "").padEnd(decimals, "0");
-  if (frac.length > decimals) return null; // more precision than the currency has
-  if (whole === "0" && /^0*$/.test(frac)) return 0;
-  return Number(whole) * 10 ** decimals + Number(frac || "0");
+  const r = parseMinor(input, currency);
+  return r.ok ? r.minor : null;
 }
 
 export function fromMinor(minor: number, currency = "INR"): number {
@@ -41,11 +108,14 @@ export type FormatMoneyOptions = {
   trimZeros?: boolean;
   /** Prefix with +/− (for deltas). */
   signed?: boolean;
+  /** Round to whole units (₹5,919 not ₹5,919.33) — for headlines, tiles and cards. */
+  round?: boolean;
 };
 
 export function formatMoney(minor: number, currency = "INR", opts: FormatMoneyOptions = {}) {
-  const { notation = "standard", trimZeros = true, signed = false } = opts;
+  const { notation = "standard", trimZeros = true, signed = false, round = false } = opts;
   const decimals = minorUnitsFor(currency);
+  if (round) minor = Math.round(minor / 10 ** decimals) * 10 ** decimals;
   const value = fromMinor(minor, currency);
   const isWhole = minor % 10 ** decimals === 0;
   const fractionDigits = notation === "compact" ? 1 : trimZeros && isWhole ? 0 : decimals;

@@ -29,6 +29,14 @@ import * as meCategories from "@/app/api/v1/me/categories/route";
 import * as meExpenses from "@/app/api/v1/me/expenses/route";
 import * as meSummary from "@/app/api/v1/me/summary/route";
 import * as meta from "@/app/api/v1/meta/route";
+import * as friends from "@/app/api/v1/friends/route";
+import * as friendRequest from "@/app/api/v1/friends/requests/[id]/route";
+import * as friendLedger from "@/app/api/v1/friends/[id]/route";
+import * as participants from "@/app/api/v1/friends/participants/route";
+import * as shared from "@/app/api/v1/shared/route";
+import * as sharedOne from "@/app/api/v1/shared/[id]/route";
+import * as groups from "@/app/api/v1/groups/route";
+import * as settlements from "@/app/api/v1/settlements/route";
 
 type Handler = (req: Request, args?: { params: Promise<Record<string, string>> }) => Response | Promise<Response>;
 
@@ -212,6 +220,131 @@ describe("personal ledger", () => {
     expect(s.body.data.monthTotal).toBe(12000);
     const coffee = s.body.data.categories.find((c: { name: string }) => c.name === "Coffee");
     expect(coffee.status.pace).toBe("under");
+  });
+});
+
+describe("friends & shared expenses", () => {
+  it("sends a request that only the recipient can accept", async () => {
+    const sent = await call(friends.POST, "POST", "/api/v1/friends", { token: alex, body: { email: "sam@api.test" } });
+    expect(sent.status).toBe(201);
+    expect(sent.body.data).toEqual({ status: "sent" });
+
+    const alexView = await call(friends.GET, "GET", "/api/v1/friends", { token: alex });
+    const pendingId = alexView.body.data.outgoing[0].friendshipId;
+    // The sender cannot accept their own request.
+    const selfAccept = await call(friendRequest.POST, "POST", `/api/v1/friends/requests/${pendingId}`, {
+      token: alex,
+      body: { accept: true },
+      params: { id: pendingId },
+    });
+    expect(selfAccept.status).toBe(403);
+
+    const accepted = await call(friendRequest.POST, "POST", `/api/v1/friends/requests/${pendingId}`, {
+      token: sam,
+      body: { accept: true },
+      params: { id: pendingId },
+    });
+    expect(accepted.status).toBe(204);
+
+    const after = await call(friends.GET, "GET", "/api/v1/friends", { token: alex });
+    expect(after.body.data.friends.map((f: { name: string }) => f.name)).toContain("Sam");
+  });
+
+  it("offers friends and household members as participants", async () => {
+    const r = await call(participants.GET, "GET", "/api/v1/friends/participants", { token: alex });
+    expect(r.status).toBe(200);
+    expect(r.body.data.some((p: { name: string }) => p.name === "Sam")).toBe(true);
+  });
+
+  let sharedId: string;
+
+  it("splits an expense and records the balance both ways", async () => {
+    const meRes = await call(me.GET, "GET", "/api/v1/me", { token: alex });
+    const alexId = meRes.body.data.user.id;
+    const samRes = await call(me.GET, "GET", "/api/v1/me", { token: sam });
+    const samId = samRes.body.data.user.id;
+
+    const created = await call(shared.POST, "POST", "/api/v1/shared", {
+      token: alex,
+      body: {
+        paidByUserId: alexId,
+        amount: "1000",
+        currency: "INR",
+        date: "2026-09-20",
+        label: "Dinner",
+        splitMode: "equal",
+        participants: [{ userId: alexId }, { userId: samId }],
+      },
+    });
+    expect(created.status).toBe(201);
+    sharedId = created.body.data.id;
+
+    const alexBalance = await call(friends.GET, "GET", "/api/v1/friends", { token: alex });
+    expect(alexBalance.body.data.totals).toEqual([{ currency: "INR", owed: 50000, owe: 0, net: 50000 }]);
+    const samBalance = await call(friends.GET, "GET", "/api/v1/friends", { token: sam });
+    expect(samBalance.body.data.totals).toEqual([{ currency: "INR", owed: 0, owe: 50000, net: -50000 }]);
+
+    const ledger = await call(friendLedger.GET, "GET", `/api/v1/friends/${samId}`, { token: alex, params: { id: samId } });
+    expect(ledger.body.data.balances).toEqual([{ currency: "INR", amountMinor: 50000 }]);
+    expect(ledger.body.data.expenses).toHaveLength(1);
+  });
+
+  it("hides a shared expense from someone who is not on it", async () => {
+    await auth.api.signUpEmail({ body: { name: "Mallory", email: "mallory@api.test", password: "password-123" } });
+    const mallory = await signIn("mallory@api.test", "password-123");
+    const r = await call(sharedOne.GET, "GET", `/api/v1/shared/${sharedId}`, { token: mallory, params: { id: sharedId } });
+    expect(r.status).toBe(404);
+    const list = await call(shared.GET, "GET", "/api/v1/shared", { token: mallory });
+    expect(list.body.data).toHaveLength(0);
+  });
+
+  it("rejects exact shares that do not add up", async () => {
+    const meRes = await call(me.GET, "GET", "/api/v1/me", { token: alex });
+    const alexId = meRes.body.data.user.id;
+    const samRes = await call(me.GET, "GET", "/api/v1/me", { token: sam });
+    const samId = samRes.body.data.user.id;
+    const r = await call(shared.POST, "POST", "/api/v1/shared", {
+      token: alex,
+      body: {
+        paidByUserId: alexId,
+        amount: "1000",
+        currency: "INR",
+        date: "2026-09-20",
+        splitMode: "exact",
+        participants: [
+          { userId: alexId, amount: "400" },
+          { userId: samId, amount: "400" },
+        ],
+      },
+    });
+    expect(r.status).toBe(400);
+    expect(r.body.error.code).toBe("validation_error");
+  });
+
+  it("settles a balance to zero", async () => {
+    const samRes = await call(me.GET, "GET", "/api/v1/me", { token: sam });
+    const samId = samRes.body.data.user.id;
+    const r = await call(settlements.POST, "POST", "/api/v1/settlements", {
+      token: alex,
+      body: { otherUserId: samId, direction: "theyPaidMe", amount: "500", currency: "INR", date: "2026-09-21" },
+    });
+    expect(r.status).toBe(201);
+    const after = await call(friends.GET, "GET", "/api/v1/friends", { token: alex });
+    expect(after.body.data.totals).toEqual([]);
+  });
+
+  it("creates a group and keeps outsiders out of it", async () => {
+    const samRes = await call(me.GET, "GET", "/api/v1/me", { token: sam });
+    const samId = samRes.body.data.user.id;
+    const created = await call(groups.POST, "POST", "/api/v1/groups", {
+      token: alex,
+      body: { name: "Goa", emoji: "🏖️", currency: "INR", memberIds: [samId] },
+    });
+    expect(created.status).toBe(201);
+
+    const mallory = await signIn("mallory@api.test", "password-123");
+    const theirs = await call(groups.GET, "GET", "/api/v1/groups", { token: mallory });
+    expect(theirs.body.data).toHaveLength(0);
   });
 });
 

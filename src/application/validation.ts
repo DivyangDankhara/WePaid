@@ -1,18 +1,64 @@
 import { z } from "zod";
-import { CURRENCIES, INVITE_CODE_LENGTH, ITEM_CATEGORIES } from "@/domain/constants";
-import { isValidISODate } from "@/domain/dates";
-import { toMinor } from "@/domain/money";
+import { amountProblemMessage } from "@/application/amount";
+import {
+  CURRENCIES,
+  EARLIEST_ENTRY_DATE,
+  EARLIEST_PURCHASE_DATE,
+  INVITE_CODE_LENGTH,
+  ITEM_CATEGORIES,
+  SPLIT_MODES,
+} from "@/domain/constants";
+import { isValidISODate, latestEntryDateISO } from "@/domain/dates";
+import { parseMinor } from "@/domain/money";
 
-const isoDate = z.string().refine(isValidISODate, "Enter a valid date");
+/**
+ * What is wrong with a YYYY-MM-DD date, or null. The upper bound is read at
+ * validation time (not module load), so a long-running server keeps moving it.
+ */
+function dateIssue(v: string, earliest: string): string | null {
+  if (!isValidISODate(v)) return "Enter a valid date";
+  if (v < earliest) return `Pick a date in ${earliest.slice(0, 4)} or later`;
+  if (v > latestEntryDateISO()) return "That date is in the future";
+  return null;
+}
 
-/** Free-text money as typed; converted to minor units in the action. */
+/** When money changed hands: 2000-01-01 … tomorrow. */
+const entryDate = z.string().superRefine((v, ctx) => {
+  const message = dateIssue(v, EARLIEST_ENTRY_DATE);
+  if (message) ctx.addIssue({ code: "custom", message });
+});
+
+/**
+ * What is wrong with money typed as free text, or null. Checks the format and
+ * the cap only: the currency is not known yet, so the use case parses again with
+ * `parseAmountOrThrow` in the real currency (e.g. no decimals for JPY).
+ */
+function amountIssue(v: string, { optional = false } = {}): string | null {
+  if (optional && v === "") return null;
+  const parsed = parseMinor(v);
+  if (!parsed.ok) return amountProblemMessage(parsed.problem);
+  if (parsed.minor === 0) return optional ? "Enter an amount above zero, or leave it blank" : amountProblemMessage("zero");
+  return null;
+}
+
+/** Free-text money as typed; converted to minor units in the use case. */
 const amountString = z
   .string()
   .trim()
-  .refine((v) => {
-    const m = toMinor(v);
-    return m !== null && m > 0;
-  }, "Enter an amount above zero");
+  .superRefine((v, ctx) => {
+    const message = amountIssue(v);
+    if (message) ctx.addIssue({ code: "custom", message });
+  });
+
+/** Optional money (budgets, purchase prices): blank or missing means "none". */
+const optionalAmount = z
+  .string()
+  .trim()
+  .nullish()
+  .superRefine((v, ctx) => {
+    const message = amountIssue(v ?? "", { optional: true });
+    if (message) ctx.addIssue({ code: "custom", message });
+  });
 
 /** Optional free text. Empty strings are normalised to null in the action layer. */
 const optionalText = (max: number) => z.string().trim().max(max, `Keep it under ${max} characters`).nullish();
@@ -21,26 +67,30 @@ export const expenseInput = z.object({
   itemId: z.string().min(1, "Pick an item"),
   paidByMemberId: z.string().min(1, "Who paid?"),
   amount: amountString,
-  date: isoDate,
+  date: entryDate,
   label: optionalText(40),
   note: optionalText(500),
+  /**
+   * Who the expense was for. Omit (or send every active member) for the normal
+   * case — the whole household — which stores no participant rows.
+   */
+  participantMemberIds: z.array(z.string().min(1)).optional(),
 });
 export type ExpenseInput = z.input<typeof expenseInput>;
 
 export const itemInput = z.object({
   name: z.string().trim().min(1, "Give it a name").max(60, "Keep it under 60 characters"),
   category: z.enum(ITEM_CATEGORIES),
-  emoji: z.string().trim().min(1, "Pick an emoji").max(8),
-  purchasePrice: z
-    .string()
-    .trim()
-    .nullish()
-    .refine((v) => !v || toMinor(v) !== null, "Enter a valid amount"),
+  emoji: z.string().trim().min(1, "Pick an emoji").max(8, "Pick a single emoji"),
+  purchasePrice: optionalAmount,
   purchaseDate: z
     .string()
     .trim()
     .nullish()
-    .refine((v) => !v || isValidISODate(v), "Enter a valid date"),
+    .superRefine((v, ctx) => {
+      const message = v ? dateIssue(v, EARLIEST_PURCHASE_DATE) : null;
+      if (message) ctx.addIssue({ code: "custom", message });
+    }),
   notes: optionalText(500),
 });
 export type ItemInput = z.input<typeof itemInput>;
@@ -48,7 +98,7 @@ export type ItemInput = z.input<typeof itemInput>;
 export const currencyCode = z.enum(CURRENCIES.map((c) => c.code) as [string, ...string[]]);
 
 export const householdInput = z.object({
-  name: z.string().trim().min(1, "Name your household").max(60),
+  name: z.string().trim().min(1, "Name your household").max(60, "Keep it under 60 characters"),
   currency: currencyCode,
 });
 export type HouseholdInput = z.input<typeof householdInput>;
@@ -56,23 +106,59 @@ export type HouseholdInput = z.input<typeof householdInput>;
 export const inviteCodeInput = z.object({
   code: z
     .string()
-    .trim()
-    .toUpperCase()
-    .length(INVITE_CODE_LENGTH, `Codes are ${INVITE_CODE_LENGTH} characters`),
+    // Codes get pasted from chat: " gb3r uy6y", "GB3R-UY6Y", "GB3R–UY6Y" (a phone's en dash), stray zero-width
+    // spaces. Drop spacing and dashes, then check what is left.
+    .transform((s) => s.replace(/[\s\p{Pd}−​-‍⁠﻿]/gu, "").toUpperCase())
+    .pipe(
+      z
+        .string()
+        .min(1, "Enter the invite code")
+        .regex(/^[A-Z0-9]*$/, "Codes use only letters and numbers")
+        .length(INVITE_CODE_LENGTH, `Codes are ${INVITE_CODE_LENGTH} characters`),
+    ),
 });
+export type InviteCodeInput = z.input<typeof inviteCodeInput>;
+
+/** A person's name as housemates and friends see it. */
+const personName = (whenEmpty: string) =>
+  z.string().trim().min(1, whenEmpty).max(60, "Keep it under 60 characters");
 
 export const profileInput = z.object({
-  displayName: z.string().trim().min(1, "Enter a name").max(40),
+  displayName: personName("Enter a name"),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Pick a colour"),
 });
 export type ProfileInput = z.input<typeof profileInput>;
 
+/** When a member started sharing the household's costs (owner-editable). Same window as an expense date. */
+export const memberSinceInput = z.object({ memberSince: entryDate });
+export type MemberSinceInput = z.input<typeof memberSinceInput>;
+
+/** A new password. Spaces are fine inside a passphrase, but eight of them are not a password. */
+const newPassword = z
+  .string()
+  .min(8, "At least 8 characters")
+  .refine((v) => v.replace(/\s/g, "").length >= 8, "At least 8 characters, not counting spaces")
+  .max(128, "Keep it under 128 characters"); // Better Auth's own limit
+
 export const signUpInput = z.object({
-  name: z.string().trim().min(1, "What should we call you?").max(60),
+  name: personName("What should we call you?"),
   email: z.email("Enter a valid email"),
-  password: z.string().min(8, "At least 8 characters"),
+  password: newPassword,
 });
 export type SignUpInput = z.input<typeof signUpInput>;
+
+/** Renaming your account (the name friends see). */
+export const accountNameInput = z.object({ name: personName("Enter a name") });
+export type AccountNameInput = z.input<typeof accountNameInput>;
+
+export const changePasswordInput = z
+  .object({
+    currentPassword: z.string().min(1, "Enter your current password"),
+    newPassword,
+    confirm: z.string(),
+  })
+  .refine((v) => v.newPassword === v.confirm, { path: ["confirm"], error: "Passwords do not match" });
+export type ChangePasswordInput = z.input<typeof changePasswordInput>;
 
 export const signInInput = z.object({
   email: z.email("Enter a valid email"),
@@ -90,21 +176,15 @@ export type ActionResult<T = void> = { ok: true; data: T } | ActionFailure;
 export const personalExpenseInput = z.object({
   categoryId: z.string().min(1, "Pick a category"),
   amount: amountString,
-  date: isoDate,
+  date: entryDate,
   label: optionalText(60),
   note: optionalText(500),
 });
 export type PersonalExpenseInput = z.input<typeof personalExpenseInput>;
 
-const optionalAmount = z
-  .string()
-  .trim()
-  .nullish()
-  .refine((v) => !v || (toMinor(v) !== null && toMinor(v)! >= 0), "Enter a valid amount");
-
 export const categoryInput = z.object({
   name: z.string().trim().min(1, "Give it a name").max(40, "Keep it under 40 characters"),
-  emoji: z.string().trim().min(1, "Pick an emoji").max(8),
+  emoji: z.string().trim().min(1, "Pick an emoji").max(8, "Pick a single emoji"),
   monthlyBudget: optionalAmount,
 });
 export type CategoryInput = z.input<typeof categoryInput>;
@@ -114,3 +194,54 @@ export const personalBudgetInput = z.object({
   currency: currencyCode,
 });
 export type PersonalBudgetInput = z.input<typeof personalBudgetInput>;
+
+// --- Friends & shared expenses ---------------------------------------------------
+
+export const friendRequestInput = z.object({
+  email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+});
+export type FriendRequestInput = z.input<typeof friendRequestInput>;
+
+export const groupInput = z.object({
+  name: z.string().trim().min(1, "Give the group a name").max(60, "Keep it under 60 characters"),
+  emoji: z.string().trim().min(1, "Pick an emoji").max(8, "Pick a single emoji"),
+  currency: currencyCode,
+  /** Everyone except you; you are always a member of a group you create. */
+  memberIds: z.array(z.string().min(1)).max(50, "That is a lot of people"),
+});
+export type GroupInput = z.input<typeof groupInput>;
+
+/**
+ * A participant on a shared expense. `amount` is only read when the expense
+ * splits by exact amounts; in equal mode the server computes every share so a
+ * client can never post shares that do not add up.
+ */
+export const participantInput = z.object({
+  userId: z.string().min(1),
+  amount: z.string().trim().nullish(),
+});
+
+export const sharedExpenseInput = z.object({
+  groupId: z.string().nullish(),
+  paidByUserId: z.string().min(1, "Who paid?"),
+  amount: amountString,
+  currency: currencyCode,
+  date: entryDate,
+  label: optionalText(40),
+  note: optionalText(500),
+  splitMode: z.enum(SPLIT_MODES),
+  participants: z.array(participantInput).min(2, "Pick at least one other person"),
+});
+export type SharedExpenseInput = z.input<typeof sharedExpenseInput>;
+
+export const settlementInput = z.object({
+  groupId: z.string().nullish(),
+  /** The other party. Direction says whether you are paying or being paid. */
+  otherUserId: z.string().min(1, "Who is this with?"),
+  direction: z.enum(["theyPaidMe", "iPaidThem"]),
+  amount: amountString,
+  currency: currencyCode,
+  date: entryDate,
+  note: optionalText(200),
+});
+export type SettlementInput = z.input<typeof settlementInput>;

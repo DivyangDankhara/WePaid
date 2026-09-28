@@ -21,7 +21,13 @@ export default async function ProfilePage() {
   const ctx = await requireMember();
   const { household, member, user } = ctx;
   const isOwner = member.role === "owner";
-  const [members, mine] = await Promise.all([app.household.listMembers(ctx), app.expenses.aggregate(ctx, { memberId: member.id })]);
+  const [members, mine, periods] = await Promise.all([
+    app.household.listMembers(ctx),
+    app.expenses.aggregate(ctx, { memberId: member.id }),
+    app.household.periods(ctx),
+  ]);
+  // "Member since" is the start of your first stay (the owner can correct it); fall back to the join date.
+  const since = periods.find((p) => p.memberId === member.id)?.startDate ?? toISODate(member.joinedAt);
   const others = members.filter((m) => m.id !== member.id).length;
   const paidAllTime = mine.total;
   const paidCount = mine.count;
@@ -61,8 +67,8 @@ export default async function ProfilePage() {
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">Joined</dt>
-              <dd className="mt-0.5 font-medium">{formatDateFull(toISODate(member.joinedAt))}</dd>
+              <dt className="text-xs text-muted-foreground">Member since</dt>
+              <dd className="mt-0.5 font-medium">{formatDateFull(since)}</dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Members</dt>
@@ -73,7 +79,7 @@ export default async function ProfilePage() {
             <div>
               <dt className="text-xs text-muted-foreground">You have paid</dt>
               <dd className="mt-0.5 font-medium">
-                <Money minor={paidAllTime} currency={household.currency} />{" "}
+                <Money minor={paidAllTime} currency={household.currency} round />{" "}
                 <span className="text-xs font-normal text-muted-foreground">
                   · {paidCount} expense{paidCount === 1 ? "" : "s"}
                 </span>
@@ -82,11 +88,11 @@ export default async function ProfilePage() {
           </dl>
           <p className="mt-4 text-sm text-muted-foreground">
             {isOwner
-              ? "You created this household. You can rename it, change its currency, share or rotate the invite code, and manage members."
+              ? "You own this household. You can rename it, change its currency, share or rotate the invite code, and manage members."
               : "You joined with an invite code. The owner manages the household settings and members."}
           </p>
           <div className="mt-4 border-t pt-4">
-            <LeaveHousehold householdName={household.name} inviteCode={household.inviteCode} isOwner={isOwner} othersCount={others} />
+            <LeaveHousehold householdName={household.name} isOwner={isOwner} othersCount={others} />
           </div>
         </SectionCard>
 

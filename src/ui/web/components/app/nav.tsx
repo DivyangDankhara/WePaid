@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -10,11 +11,18 @@ import {
   SettingsIcon,
   SlidersHorizontalIcon,
   UsersIcon,
+  UsersRoundIcon,
   WalletIcon,
 } from "lucide-react";
 import { cn } from "cn";
 
-type NavLink = { href: string; label: string; icon: typeof HouseIcon };
+type NavLink = {
+  href: string;
+  label: string;
+  icon: typeof HouseIcon;
+  /** Shorter text for the bottom bar (its slots are ~69px wide at 360px); `label` stays the accessible name. */
+  short?: string;
+};
 
 const household: NavLink[] = [
   { href: "/home", label: "Home", icon: HouseIcon },
@@ -26,9 +34,40 @@ const household: NavLink[] = [
 
 const personal: NavLink[] = [
   { href: "/me", label: "Me", icon: WalletIcon },
-  { href: "/me/expenses", label: "My expenses", icon: ReceiptTextIcon },
+  { href: "/me/expenses", label: "My expenses", short: "Expenses", icon: ReceiptTextIcon },
   { href: "/me/categories", label: "Categories & budgets", icon: SlidersHorizontalIcon },
 ];
+
+const friends: NavLink[] = [{ href: "/friends", label: "Friends", icon: UsersRoundIcon }];
+
+/** Numbers the shell knows about, shown as badges on their nav items. */
+export type NavCounts = {
+  /** Pending incoming friend requests (Friends). */
+  friendRequests?: number;
+};
+
+type Badge = { count: number; label: string };
+
+function badgeFor(href: string, counts: NavCounts): Badge | null {
+  const n = href === "/friends" ? (counts.friendRequests ?? 0) : 0;
+  if (n <= 0) return null;
+  return { count: n, label: `${n} friend request${n === 1 ? "" : "s"}` };
+}
+
+/** Visual count; the link carries the words for screen readers. */
+function CountBadge({ count, className }: { count: number; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-xs leading-none font-semibold text-primary-foreground tabular-nums",
+        className,
+      )}
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
 
 function isActive(pathname: string, href: string, siblings: NavLink[]) {
   if (pathname === href) return true;
@@ -37,93 +76,141 @@ function isActive(pathname: string, href: string, siblings: NavLink[]) {
   return !siblings.some((s) => s.href !== href && s.href.length > href.length && pathname.startsWith(s.href));
 }
 
+const inSection = (pathname: string, root: string) => pathname === root || pathname.startsWith(root + "/");
+
+/** Which of the three ledgers the current page belongs to. */
+export function ledgerFor(pathname: string): "household" | "personal" | "friends" {
+  if (inSection(pathname, "/me")) return "personal";
+  if (inSection(pathname, "/friends")) return "friends";
+  return "household";
+}
+
 /** The "+" should add to whichever ledger you are looking at. */
 export function addHrefFor(pathname: string) {
-  return pathname === "/me" || pathname.startsWith("/me/") ? "/me/expenses/new" : "/expenses/new";
+  const ledger = ledgerFor(pathname);
+  return ledger === "personal" ? "/me/expenses/new" : ledger === "friends" ? "/friends/new" : "/expenses/new";
 }
 
-function NavGroup({ title, links, pathname }: { title?: string; links: NavLink[]; pathname: string }) {
+const ADD_LABEL = { household: "Add expense", personal: "Add personal expense", friends: "Add shared expense" } as const;
+
+function NavGroup({
+  title,
+  label,
+  links,
+  pathname,
+  counts,
+}: {
+  /** Visible group heading. */
+  title?: string;
+  /** Name for assistive tech when the group has no visible heading. */
+  label?: string;
+  links: NavLink[];
+  pathname: string;
+  counts: NavCounts;
+}) {
+  const titleId = useId();
   return (
-    <div>
-      {title ? <div className="px-3 pb-1.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{title}</div> : null}
-      <nav className="flex flex-col gap-1">
-        {links.map(({ href, label, icon: Icon }) => {
+    <div role="group" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : label}>
+      {title ? (
+        <div id={titleId} className="px-3 pb-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          {title}
+        </div>
+      ) : null}
+      <ul className="flex flex-col gap-1">
+        {links.map(({ href, label: text, icon: Icon }) => {
           const active = isActive(pathname, href, links);
+          const badge = badgeFor(href, counts);
           return (
-            <Link
-              key={href}
-              href={href}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-              )}
-            >
-              <Icon className="size-4" />
-              {label}
-            </Link>
+            <li key={href}>
+              <Link
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors touch:min-h-11",
+                  active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                )}
+              >
+                <Icon className="size-4" />
+                {text}
+                {badge ? (
+                  <>
+                    <CountBadge count={badge.count} className="ml-auto" />
+                    <span className="sr-only">, {badge.label}</span>
+                  </>
+                ) : null}
+              </Link>
+            </li>
           );
         })}
-      </nav>
+      </ul>
     </div>
   );
 }
 
-export function SidebarNav() {
+export function SidebarNav({ friendRequests = 0 }: NavCounts = {}) {
   const pathname = usePathname();
+  const counts = { friendRequests };
   return (
-    <div className="flex flex-col gap-6">
-      <NavGroup links={household} pathname={pathname} />
-      <NavGroup title="Personal" links={personal} pathname={pathname} />
-    </div>
+    <nav aria-label="Main" className="flex flex-col gap-6">
+      <NavGroup label="Household" links={household} pathname={pathname} counts={counts} />
+      <NavGroup title="Personal" links={personal} pathname={pathname} counts={counts} />
+      <NavGroup title="Shared with friends" links={friends} pathname={pathname} counts={counts} />
+    </nav>
   );
 }
 
-function TabLink({ tab, active }: { tab: NavLink; active: boolean }) {
+function TabLink({ tab, active, badge }: { tab: NavLink; active: boolean; badge: Badge | null }) {
   const Icon = tab.icon;
   return (
     <Link
       href={tab.href}
       aria-current={active ? "page" : undefined}
+      aria-label={tab.short ? tab.label : undefined}
       className={cn(
-        "flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium",
+        "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-2 text-xs leading-4 font-medium whitespace-nowrap",
         active ? "text-foreground" : "text-muted-foreground",
       )}
     >
-      <Icon className={cn("size-5", active && "stroke-[2.25]")} />
-      {tab.label}
+      <span className="relative">
+        <Icon className={cn("size-5", active && "stroke-[2.25]")} />
+        {badge ? <CountBadge count={badge.count} className="absolute -top-2 left-3 ring-2 ring-background" /> : null}
+      </span>
+      {tab.short ?? tab.label}
+      {badge ? <span className="sr-only">, {badge.label}</span> : null}
     </Link>
   );
 }
 
-/** Mobile: Home · Expenses · [+] · Me · People. Items and Household live behind Home / the menu. */
-export function BottomTabs() {
+/**
+ * Mobile: Home · Expenses · [+] · Friends · Me — one slot per ledger. Items,
+ * People and Household settings live behind Home and the menu. The bar is
+ * 3.5rem tall plus the home-indicator inset (sticky form footers sit above it).
+ */
+export function BottomTabs({ friendRequests = 0 }: NavCounts = {}) {
   const pathname = usePathname();
-  const inPersonal = addHrefFor(pathname) === "/me/expenses/new";
-  const left: NavLink[] = [household[0], inPersonal ? personal[1] : household[1]];
-  const right: NavLink[] = [personal[0], household[3]];
+  const ledger = ledgerFor(pathname);
+  const counts = { friendRequests };
+  const left: NavLink[] = [household[0], ledger === "personal" ? personal[1] : household[1]];
+  const right: NavLink[] = [friends[0], personal[0]];
   const all = [...left, ...right];
+  const tab = (t: NavLink) => <TabLink key={t.href} tab={t} active={isActive(pathname, t.href, all)} badge={badgeFor(t.href, counts)} />;
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:hidden"
-      style={{ paddingBottom: "var(--safe-bottom)" }}
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/90 pr-(--safe-right) pb-(--safe-bottom) pl-(--safe-left) backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:hidden"
     >
       <div className="mx-auto flex h-14 max-w-lg items-stretch px-2">
-        {left.map((t) => (
-          <TabLink key={t.href} tab={t} active={isActive(pathname, t.href, all)} />
-        ))}
+        {left.map(tab)}
         <div className="flex flex-1 items-center justify-center">
           <Link
             href={addHrefFor(pathname)}
-            aria-label={inPersonal ? "Add personal expense" : "Add expense"}
+            aria-label={ADD_LABEL[ledger]}
             className="-mt-6 inline-flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background transition-transform active:scale-95"
           >
             <PlusIcon className="size-6" strokeWidth={2.5} />
           </Link>
         </div>
-        {right.map((t) => (
-          <TabLink key={t.href} tab={t} active={isActive(pathname, t.href, all)} />
-        ))}
+        {right.map(tab)}
       </div>
     </nav>
   );
@@ -132,13 +219,13 @@ export function BottomTabs() {
 /** Desktop sidebar button that follows the current ledger. */
 export function SidebarAddButton() {
   const pathname = usePathname();
-  const inPersonal = addHrefFor(pathname) === "/me/expenses/new";
+  const ledger = ledgerFor(pathname);
   return (
     <Link
       href={addHrefFor(pathname)}
-      className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/80"
+      className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/80 touch:min-h-11"
     >
-      <PlusIcon className="size-4" /> {inPersonal ? "Add personal expense" : "Add expense"}
+      <PlusIcon className="size-4" /> {ADD_LABEL[ledger]}
     </Link>
   );
 }

@@ -23,7 +23,7 @@ export function Logo({
     <span className={cn("inline-flex items-center gap-2 font-semibold tracking-tight", className)}>
       <span
         className={cn(
-          "inline-flex items-center justify-center rounded-lg bg-brand text-white",
+          "inline-flex items-center justify-center rounded-lg bg-brand text-brand-foreground",
           size === "lg" ? "size-9 rounded-xl" : "size-7",
         )}
       >

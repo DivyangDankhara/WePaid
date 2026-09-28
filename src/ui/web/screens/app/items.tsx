@@ -38,7 +38,7 @@ export default async function ItemsPage() {
             <div className="truncate font-medium group-hover:underline group-hover:underline-offset-4">{item.name}</div>
             <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
               <span>{ITEM_CATEGORY_META[item.category].label}</span>
-              {item.isArchived ? <Badge variant="secondary" className="h-4 text-[10px]">Archived</Badge> : null}
+              {item.isArchived ? <Badge variant="secondary" className="h-5 text-xs">Archived</Badge> : null}
             </div>
           </div>
         </div>

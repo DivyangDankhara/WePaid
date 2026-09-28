@@ -15,7 +15,15 @@ import {
 } from "lucide-react";
 import { Logo } from "@/ui/web/components/app/logo";
 import { Button } from "@/ui/web/components/ui/button";
-import { AddExpensePreview, ItemStatsPreview, LedgerPreview, PeoplePreview, PersonalPreview, SpendByItemPreview } from "./preview";
+import {
+  AddExpensePreview,
+  FriendsPreview,
+  ItemStatsPreview,
+  LedgerPreview,
+  PeoplePreview,
+  PersonalPreview,
+  SpendByItemPreview,
+} from "./preview";
 
 /*
  * The page is built from the questions a household actually asks. WePaid is
@@ -31,7 +39,7 @@ const QUESTIONS = [
   },
   {
     q: "Who has been paying?",
-    a: "Paid against an equal share, per person and per item. Shares are pro-rated for anyone who joined part-way through.",
+    a: "Paid against a fair share, per person and per item. An expense is split between the people it was for, and nobody is charged for months before they moved in.",
     preview: PeoplePreview,
   },
   {
@@ -43,7 +51,11 @@ const QUESTIONS = [
 
 const DETAILS = [
   { icon: BoxesIcon, title: "Things come first", body: "Every expense is tagged to a shared thing and the person who paid. “Kitchen” covers groceries and gas too." },
-  { icon: ScaleIcon, title: "No splitting, no settling", body: "A household runs forever. WePaid shows who is ahead; whoever is behind buys the next tank." },
+  {
+    icon: ScaleIcon,
+    title: "Fair shares, no settling up",
+    body: "Everything is shared by the whole house, or just the people it was for. A household runs forever: WePaid shows who is ahead, and whoever is behind buys the next tank.",
+  },
   { icon: TrendingUpIcon, title: "Cost of ownership", body: "Add what you paid for it and when: running costs become a per-month figure plus a 12-month trend." },
   { icon: SmartphoneIcon, title: "Made for the petrol pump", body: "Installs to your home screen. Amount, tap the car, tap Fuel — the thing you used last is already first." },
   { icon: UsersIcon, title: "Invite-only households", body: "Everyone has their own login. Create a household, share the 8-character code, done." },
@@ -53,20 +65,30 @@ const DETAILS = [
 const COMPARE: { row: string; split: React.ReactNode; wepaid: React.ReactNode }[] = [
   { row: "An expense belongs to", split: "A group of people", wepaid: "A shared thing — and whoever paid" },
   { row: "The question it answers", split: "Who owes whom?", wepaid: "What did the car cost, and who paid?" },
-  { row: "Settling up", split: "Required, every time", wepaid: <><MinusIcon className="inline size-3.5" /> Never — whoever is behind pays next</> },
+  { row: "Settling up at home", split: "Required, every time", wepaid: <><MinusIcon className="inline size-3.5" /> Never — whoever is behind pays next</> },
+  { row: "Only some of you used it", split: <><CheckIcon className="inline size-3.5 text-positive" /> Split it</>, wepaid: <><CheckIcon className="inline size-3.5 text-positive" /> Pick who it was for</> },
   { row: "Per-thing history", split: <MinusIcon className="inline size-3.5" />, wepaid: <><CheckIcon className="inline size-3.5 text-positive" /> Month, year, all time, cost of ownership</> },
   { row: "Per-person totals", split: <><CheckIcon className="inline size-3.5 text-positive" /> Balances</>, wepaid: <><CheckIcon className="inline size-3.5 text-positive" /> Paid vs share, per thing</> },
   { row: "Your own spending", split: <MinusIcon className="inline size-3.5" />, wepaid: <><CheckIcon className="inline size-3.5 text-positive" /> A private ledger with budgets</> },
+  {
+    row: "Trips and friends",
+    split: <><CheckIcon className="inline size-3.5 text-positive" /> Splits and settle-up</>,
+    wepaid: <><CheckIcon className="inline size-3.5 text-positive" /> Splits, groups and settle-up — kept out of the house’s numbers</>,
+  },
 ];
 
 const FAQ = [
   {
     q: "So nobody ever settles up?",
-    a: "Right. A household is not a trip with friends — it runs forever. WePaid shows who is ahead and who is behind, and the house evens out naturally when whoever is behind picks up the next few bills. If you ever want to square it, the numbers are right there.",
+    a: "Not in the household. A household is not a trip with friends — it runs forever. WePaid shows who is ahead and who is behind, and the house evens out naturally when whoever is behind picks up the next few bills. If you ever want to square it, the numbers are right there.",
   },
   {
     q: "What if only two of us use the bike?",
-    a: "In v1 every thing is shared by the whole household, on purpose — it keeps entry to three taps. Per-expense splits are on the roadmap; the data model already supports them.",
+    a: "Say who it was for. An expense is shared by everyone in the household that day unless you pick the people it was for — then only they split it. It still counts toward the household’s totals, and everyone else’s share stays right.",
+  },
+  {
+    q: "Can I split things with friends outside the house?",
+    a: "Yes — that’s the friends ledger. Add friends by email, split a dinner or a trip equally or by exact amounts, keep a group for the trip, and record it when someone pays you back. Only the people on an expense can see it, and it never touches household totals, even when everyone on it lives with you.",
   },
   {
     q: "Can the rest of the house see my personal spending?",
@@ -78,7 +100,7 @@ const FAQ = [
   },
   {
     q: "Does it work in my currency?",
-    a: "Defaults to INR with lakh grouping (₹1,50,000). Switch to USD, EUR, GBP, AED, AUD, CAD, SGD or JPY in settings.",
+    a: "Pick one when you create the household: INR with lakh grouping (₹1,50,000), USD, EUR, GBP, AED, AUD, CAD, SGD or JPY. Your personal ledger, and each expense you split with friends, can use its own.",
   },
   {
     q: "Is there a mobile app?",
@@ -98,10 +120,11 @@ export function Landing() {
             <Logo />
           </Link>
           <nav className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
-            <a href="#answers" className="hover:text-foreground">What it answers</a>
-            <a href="#how" className="hover:text-foreground">How it works</a>
-            <a href="#compare" className="hover:text-foreground">vs. splitting</a>
-            <a href="#faq" className="hover:text-foreground">FAQ</a>
+            <a href="#answers" className="hover:text-foreground touch:inline-flex touch:min-h-11 touch:items-center">What it answers</a>
+            <a href="#how" className="hover:text-foreground touch:inline-flex touch:min-h-11 touch:items-center">How it works</a>
+            <a href="#friends" className="hover:text-foreground touch:inline-flex touch:min-h-11 touch:items-center">Friends</a>
+            <a href="#compare" className="hover:text-foreground touch:inline-flex touch:min-h-11 touch:items-center">vs. splitting</a>
+            <a href="#faq" className="hover:text-foreground touch:inline-flex touch:min-h-11 touch:items-center">FAQ</a>
           </nav>
           <div className="flex items-center gap-2">
             <Button variant="ghost" render={<Link href="/login" />}>
@@ -133,8 +156,9 @@ export function Landing() {
                 this year?
               </h1>
               <p className="mt-5 text-lg text-pretty text-muted-foreground">
-                WePaid tags every household expense to a shared thing and the person who paid — the car, the kitchen, the geyser. No
-                splitting, no settling up. Just answers the whole house can see.
+                WePaid tags every household expense to a shared thing and the person who paid — the car, the kitchen, the geyser. The
+                house never has to settle up: everyone sees who is ahead, and whoever is behind pays next. Just answers the whole house
+                can see.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Button size="lg" render={<Link href="/signup" />}>
@@ -201,7 +225,7 @@ export function Landing() {
               </p>
               <div className="mt-auto grid grid-cols-4 gap-2 rounded-2xl border bg-background p-3 shadow-lg ring-1 ring-foreground/5" aria-hidden>
                 {["🚗 Car", "🏍️ Bike", "🍳 Kitchen", "🚿 Geyser", "🫧 Washer", "❄️ Fridge", "📺 TV", "🌿 Garden"].map((c) => (
-                  <span key={c} className="flex flex-col items-center gap-1 rounded-lg bg-card p-2 text-[10px] font-medium ring-1 ring-foreground/10">
+                  <span key={c} className="flex flex-col items-center gap-1 rounded-lg bg-card p-2 text-xs font-medium ring-1 ring-foreground/10">
                     <span className="text-lg leading-none">{c.split(" ")[0]}</span>
                     {c.split(" ")[1]}
                   </span>
@@ -273,6 +297,37 @@ export function Landing() {
           </div>
         </section>
 
+        {/* Friends ledger */}
+        <section id="friends" className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:py-28">
+          <div className="max-w-xl lg:order-2">
+            <p className="text-sm font-medium text-brand">And the money between friends</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Trips and dinners: split, then settled.</h2>
+            <p className="mt-3 text-muted-foreground">
+              Outside the house, money works the other way — someone pays, everyone owes, and you square up. So friends get their own
+              ledger: add them by email, split equally or by exact amounts, keep a group for the Goa trip, and record it when someone pays
+              you back.
+            </p>
+            <ul className="mt-6 flex flex-col gap-3 text-sm">
+              {[
+                [ScaleIcon, "Shares always add up to the total — equal splits are worked out to the paisa"],
+                [UsersIcon, "Balances per friend, in each expense’s own currency, with settle-up"],
+                [LockIcon, "Only the people on an expense see it; it never counts in household totals"],
+              ].map(([Icon, t]) => {
+                const I = Icon as typeof LockIcon;
+                return (
+                  <li key={t as string} className="flex items-start gap-2.5">
+                    <span className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-brand-soft text-brand">
+                      <I className="size-3.5" />
+                    </span>
+                    {t as string}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          <FriendsPreview className="lg:order-1" />
+        </section>
+
         {/* Details */}
         <section className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
           <div className="max-w-2xl">
@@ -300,7 +355,8 @@ export function Landing() {
               <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Splitting apps model debts. A home has things.</h2>
               <p className="mt-3 text-muted-foreground">
                 Splitwise-style apps are right for a trip: people owe people, then everyone settles. A household is different — the money goes
-                into things you keep, forever, and what you want to know is what those things cost and who kept them running.
+                into things you keep, forever, and what you want to know is what those things cost and who kept them running. For the trip,
+                WePaid has a friends ledger that splits and settles — kept out of the house’s numbers.
               </p>
             </div>
             <div className="mt-10 overflow-x-auto rounded-2xl bg-background ring-1 ring-foreground/10">
@@ -363,7 +419,13 @@ export function Landing() {
                 <Button size="lg" variant="secondary" render={<Link href="/signup" />}>
                   Create your household <ArrowRightIcon data-icon="inline-end" />
                 </Button>
-                <Button size="lg" variant="ghost" className="text-background hover:bg-background/10 hover:text-background" render={<Link href="/login" />}>
+                {/* Someone holding a code usually has no account yet: sign-up, then onboarding opens on "Join". */}
+                <Button
+                  size="lg"
+                  variant="ghost"
+                  className="text-background hover:bg-background/10 hover:text-background"
+                  render={<Link href="/signup?join=1" />}
+                >
                   <KeyRoundIcon data-icon="inline-start" /> I have an invite code
                 </Button>
               </div>
@@ -377,8 +439,8 @@ export function Landing() {
           <Logo />
           <p>Every shared thing. Every rupee. Everyone who paid.</p>
           <nav className="flex gap-5">
-            <Link href="/login" className="hover:text-foreground">Sign in</Link>
-            <Link href="/signup" className="hover:text-foreground">Create account</Link>
+            <Link href="/login" className="hover:text-foreground touch:inline-flex touch:min-h-11 touch:items-center">Sign in</Link>
+            <Link href="/signup" className="hover:text-foreground touch:inline-flex touch:min-h-11 touch:items-center">Create account</Link>
           </nav>
         </div>
       </footer>
@@ -387,5 +449,5 @@ export function Landing() {
 }
 
 function StepBadge({ n }: { n: number }) {
-  return <span className="inline-flex size-8 items-center justify-center rounded-full bg-brand text-sm font-semibold text-white">{n}</span>;
+  return <span className="inline-flex size-8 items-center justify-center rounded-full bg-brand text-sm font-semibold text-brand-foreground">{n}</span>;
 }

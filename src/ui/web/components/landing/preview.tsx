@@ -133,13 +133,13 @@ export function PeoplePreview({ className }: { className?: string }) {
                 <span className="absolute inset-y-[-3px] w-0.5 rounded bg-foreground/60" style={{ left: `${(share / max) * 100}%` }} title="Equal share" />
               </div>
             </div>
-            <Badge variant="outline" className="h-auto shrink-0 py-0 text-[10px]">
+            <Badge variant="outline" className="h-auto shrink-0 py-0 text-xs">
               <Money minor={p.delta} currency={CUR} signed tone /> {p.delta >= 0 ? "ahead" : "behind"}
             </Badge>
           </li>
         ))}
       </ul>
-      <div className="mt-3 text-[11px] text-muted-foreground">The notch is an equal share. Nobody settles up — whoever is behind buys the next tank.</div>
+      <div className="mt-3 text-xs text-muted-foreground">The notch is an equal share. The house never settles up — whoever is behind buys the next tank.</div>
     </div>
   );
 }
@@ -179,15 +179,15 @@ export function ItemStatsPreview({ className }: { className?: string }) {
         <ItemEmoji emoji="🚗" size="md" />
         <div>
           <div className="text-sm font-semibold">Car</div>
-          <div className="text-[10px] text-muted-foreground">Since 14 Nov 2023 · MH 12</div>
+          <div className="text-xs text-muted-foreground">Since 14 Nov 2023 · MH 12</div>
         </div>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
         {tiles.map(([label, value, hint]) => (
           <div key={label} className="rounded-lg bg-card p-2.5 ring-1 ring-foreground/10">
-            <div className="text-[10px] text-muted-foreground">{label}</div>
+            <div className="text-xs text-muted-foreground">{label}</div>
             <div className="text-base font-semibold tracking-tight">{value}</div>
-            {hint ? <div className="text-[10px] text-muted-foreground">{hint}</div> : null}
+            {hint ? <div className="text-xs text-muted-foreground">{hint}</div> : null}
           </div>
         ))}
       </div>
@@ -216,7 +216,7 @@ export function AddExpensePreview({ className }: { className?: string }) {
           <span
             key={c.name}
             className={cn(
-              "flex flex-col items-center gap-1 rounded-lg border p-1.5 text-[10px] font-medium",
+              "flex flex-col items-center gap-1 rounded-lg border p-1.5 text-xs font-medium",
               c.on ? "border-foreground bg-foreground text-background" : "border-border bg-card",
             )}
           >
@@ -230,7 +230,7 @@ export function AddExpensePreview({ className }: { className?: string }) {
           <span
             key={l}
             className={cn(
-              "rounded-full border px-2 py-0.5 text-[10px] font-medium",
+              "rounded-full border px-2 py-0.5 text-xs font-medium",
               i === 0 ? "border-foreground bg-foreground text-background" : "border-border",
             )}
           >
@@ -238,12 +238,12 @@ export function AddExpensePreview({ className }: { className?: string }) {
           </span>
         ))}
       </div>
-      <div className="mt-3 flex items-center gap-1.5">
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
         {[MEMBERS.you, MEMBERS.sam, MEMBERS.priya].map((m, i) => (
           <span
             key={m.name}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full border py-0.5 pr-2 pl-0.5 text-[10px] font-medium",
+              "inline-flex items-center gap-1.5 rounded-full border py-0.5 pr-2 pl-0.5 text-xs font-medium",
               i === 0 && "border-foreground bg-foreground text-background",
             )}
           >
@@ -275,12 +275,12 @@ export function PersonalPreview({ className }: { className?: string }) {
             <Money minor={spent} currency={CUR} /> <span className="text-sm font-normal text-muted-foreground">of ₹25,000</span>
           </div>
         </div>
-        <Badge variant="outline" className="h-auto py-0.5 text-[10px] text-positive">On track</Badge>
+        <Badge variant="outline" className="h-auto py-0.5 text-xs text-positive">On track</Badge>
       </div>
       <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
         <span className="block h-full rounded-full bg-positive" style={{ width: `${(spent / budget) * 100}%` }} />
       </div>
-      <div className="mt-1.5 text-[11px] text-muted-foreground">₹12,570 left · ₹1,571 a day for the next 8 days</div>
+      <div className="mt-1.5 text-xs text-muted-foreground">₹12,570 left · ₹1,571 a day for the next 8 days</div>
       <ul className="mt-3 flex flex-col gap-2">
         {cats.map((c) => (
           <li key={c.name} className="flex items-center gap-2.5 text-sm">
@@ -295,9 +295,63 @@ export function PersonalPreview({ className }: { className?: string }) {
           </li>
         ))}
       </ul>
-      <div className="mt-3 border-t pt-2 text-[11px] text-muted-foreground">
+      <div className="mt-3 border-t pt-2 text-xs text-muted-foreground">
         + ₹6,261 you paid into the household · <span className="font-medium text-foreground">₹18,691 out of pocket</span>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Friends ledger: a trip, split and settled — apart from the house. Consistent
+ * numbers: ₹4,800 dinner ÷ 4 = ₹1,200 each; ₹1,400 cab ÷ 4 = ₹350 each.
+ */
+export function FriendsPreview({ className }: { className?: string }) {
+  const expenses = [
+    { emoji: "🍽️", label: "Dinner at Thalassa", paid: "You paid", amount: 480000 },
+    { emoji: "🚕", label: "Airport cab", paid: "Kabir paid", amount: 140000 },
+  ];
+  const balances = [
+    { name: "Bina", color: "#4a3aa7", net: 120000 },
+    { name: "Kabir", color: "#008300", net: -35000 },
+    { name: "Dev", color: "#e34948", net: 0 },
+  ];
+  return (
+    <div aria-hidden className={cn(frame(), className)}>
+      <div className="flex items-baseline justify-between">
+        <div className="text-sm font-semibold">🏖️ Goa trip</div>
+        <div className="text-xs text-muted-foreground">4 friends · split equally</div>
+      </div>
+      <ul className="mt-3 divide-y">
+        {expenses.map((e) => (
+          <li key={e.label} className="flex items-center gap-3 py-2">
+            <span className="w-5 text-center">{e.emoji}</span>
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-medium">{e.label}</div>
+              <div className="text-xs text-muted-foreground">
+                {e.paid} · <Money minor={e.amount / 4} currency={CUR} /> each
+              </div>
+            </div>
+            <Money minor={e.amount} currency={CUR} className="text-sm font-semibold" />
+          </li>
+        ))}
+      </ul>
+      <ul className="mt-2 flex flex-col gap-2 border-t pt-3">
+        {balances.map((b) => (
+          <li key={b.name} className="flex items-center gap-2.5 text-sm">
+            <MemberAvatar name={b.name} color={b.color} size="sm" />
+            <span className="min-w-0 flex-1 font-medium">{b.name}</span>
+            {b.net === 0 ? (
+              <Badge variant="outline" className="h-auto py-0.5 text-xs text-positive">Paid you back · settled</Badge>
+            ) : (
+              <span className="text-xs text-muted-foreground">
+                {b.net > 0 ? "owes you" : "you owe"} <Money minor={b.net} currency={CUR} signed tone className="text-sm font-semibold" />
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 text-xs text-muted-foreground">Only the people on an expense see it. None of it counts in household totals.</div>
     </div>
   );
 }

@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { createPersonalExpense, updatePersonalExpense } from "@/interface/web/actions/personal";
+import { FormActions } from "@/ui/web/components/app/form-actions";
+import { handleRadioGroupKeyDown, radioTabIndex } from "@/ui/web/components/app/radio-group-keys";
 import { Button } from "@/ui/web/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/ui/web/components/ui/field";
 import { Input } from "@/ui/web/components/ui/input";
@@ -38,6 +40,7 @@ type Props = {
 
 export function PersonalExpenseForm({ categories, labelSuggestions, currency, expense, defaultCategoryId, redirectTo, onDone }: Props) {
   const router = useRouter();
+  const ids = useId();
   const isEdit = !!expense;
   const [showNote, setShowNote] = useState(!!expense?.note);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -56,6 +59,12 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
   useEffect(() => {
     if (!form.getValues("date")) form.setValue("date", todayISO());
   }, [form]);
+
+  // Keep the chips where they were for the life of the form ("Save & add
+  // another" refreshes the page with categories re-sorted by recency).
+  const [chipOrder] = useState(() => categories.map((c) => c.id));
+  const rank = (id: string) => (chipOrder.includes(id) ? chipOrder.indexOf(id) : chipOrder.length);
+  const chipCategories = [...categories].sort((a, b) => rank(a.id) - rank(b.id));
 
   const categoryId = useWatch({ control: form.control, name: "categoryId" });
   const amount = useWatch({ control: form.control, name: "amount" });
@@ -83,7 +92,8 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
     if (stay) {
       form.reset({ ...values, amount: "", label: "", note: "" });
       setShowNote(false);
-      form.setFocus("amount");
+      // After the reset has rendered: straight after it the field's ref isn't registered yet.
+      requestAnimationFrame(() => form.setFocus("amount"));
       return;
     }
     router.push(redirectTo ?? "/me");
@@ -135,9 +145,14 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
           name="categoryId"
           render={({ field, fieldState }) => (
             <Field data-invalid={!!fieldState.error}>
-              <FieldLabel>Category</FieldLabel>
-              <div role="radiogroup" aria-label="Category" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                {categories.map((c) => {
+              <FieldLabel id={`${ids}-category`}>Category</FieldLabel>
+              <div
+                role="radiogroup"
+                aria-labelledby={`${ids}-category`}
+                className="grid grid-cols-3 gap-2 @md:grid-cols-4"
+                onKeyDown={(e) => handleRadioGroupKeyDown(e, chipCategories.map((c) => c.id), field.value || undefined, field.onChange)}
+              >
+                {chipCategories.map((c, index) => {
                   const on = field.value === c.id;
                   return (
                     <button
@@ -145,6 +160,7 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
                       type="button"
                       role="radio"
                       aria-checked={on}
+                      tabIndex={radioTabIndex(on, index, chipCategories.some((x) => x.id === field.value))}
                       onClick={() => field.onChange(c.id)}
                       className={cn(
                         "flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-all",
@@ -153,7 +169,7 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
                       )}
                     >
                       <span className="text-2xl leading-none">{c.emoji}</span>
-                      <span className="w-full truncate">{c.name}</span>
+                      <span className="line-clamp-2 w-full break-words">{c.name}</span>
                     </button>
                   );
                 })}
@@ -191,7 +207,7 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
           <FieldError errors={[form.formState.errors.label]} />
         </Field>
 
-        <Field data-invalid={!!form.formState.errors.date} className="sm:w-44">
+        <Field data-invalid={!!form.formState.errors.date} className="@md:w-44">
           <FieldLabel htmlFor="p-date">When?</FieldLabel>
           <Input id="p-date" type="date" max={todayISO()} {...form.register("date")} />
           <FieldError errors={[form.formState.errors.date]} />
@@ -216,17 +232,25 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
         {serverError ? <FieldError>{serverError}</FieldError> : null}
       </FieldGroup>
 
-      <div className="flex flex-col gap-2 sm:flex-row-reverse">
-        <Button type="submit" size="lg" disabled={busy} className="flex-1">
+      {/* Editing only happens in the sheet. */}
+      <FormActions inSheet={isEdit}>
+        <Button type="submit" size="lg" disabled={busy} className="h-11 flex-1 lg:h-9">
           {busy ? <Spinner /> : null}
           {isEdit ? "Save changes" : "Add expense"}
         </Button>
         {!isEdit ? (
-          <Button type="button" size="lg" variant="outline" disabled={busy} onClick={form.handleSubmit((v) => submit(v, true))}>
+          <Button
+            type="button"
+            size="lg"
+            variant="outline"
+            disabled={busy}
+            onClick={form.handleSubmit((v) => submit(v, true))}
+            className="h-11 lg:h-9"
+          >
             Save & add another
           </Button>
         ) : null}
-      </div>
+      </FormActions>
     </form>
   );
 }

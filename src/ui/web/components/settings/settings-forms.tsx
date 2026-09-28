@@ -1,14 +1,15 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckIcon, CopyIcon, CrownIcon, RefreshCwIcon, UserMinusIcon } from "lucide-react";
+import { CalendarIcon, CheckIcon, CopyIcon, CrownIcon, RefreshCwIcon, Share2Icon, UserMinusIcon } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import {
   regenerateInviteCode,
   removeMember,
+  setMemberSince,
   transferOwnership,
   updateHousehold,
   updateProfile,
@@ -27,25 +28,56 @@ import {
 } from "@/ui/web/components/ui/alert-dialog";
 import { Badge } from "@/ui/web/components/ui/badge";
 import { Button } from "@/ui/web/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/ui/web/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/ui/web/components/ui/field";
 import { Input } from "@/ui/web/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/ui/web/components/ui/native-select";
 import { Spinner } from "@/ui/web/components/ui/spinner";
 import { CURRENCIES, MEMBER_COLORS } from "@/domain/constants";
-import { householdInput, profileInput, type HouseholdInput, type ProfileInput } from "@/application/validation";
+import { formatDateFull, todayISO } from "@/domain/dates";
+import {
+  householdInput,
+  memberSinceInput,
+  profileInput,
+  type HouseholdInput,
+  type MemberSinceInput,
+  type ProfileInput,
+} from "@/application/validation";
 
 // --- Household -----------------------------------------------------------------
 
-export function HouseholdForm({ name, currency, canEdit }: { name: string; currency: string; canEdit: boolean }) {
+export function HouseholdForm({
+  name,
+  currency,
+  canEdit,
+  allowedCurrencies,
+}: {
+  name: string;
+  currency: string;
+  canEdit: boolean;
+  /** Currencies the owner may switch to now (same decimals once amounts exist). */
+  allowedCurrencies: string[];
+}) {
   const form = useForm<HouseholdInput>({ resolver: zodResolver(householdInput), defaultValues: { name, currency } });
-  const onSubmit = form.handleSubmit(async (values) => {
+  const [confirming, setConfirming] = useState<HouseholdInput | null>(null);
+  const saved = form.formState.defaultValues?.currency ?? currency;
+  const locked = allowedCurrencies.length < CURRENCIES.length;
+
+  const save = async (values: HouseholdInput) => {
     const res = await updateHousehold(values);
     if (!res.ok) toast.error(res.error);
     else {
       toast.success("Household updated");
       form.reset(values);
     }
+  };
+  // A currency change relabels every amount; ask first.
+  const onSubmit = form.handleSubmit(async (values) => {
+    if (values.currency !== saved) setConfirming(values);
+    else await save(values);
   });
+  const label = (code: string) => CURRENCIES.find((c) => c.code === code)?.label ?? code;
+
   return (
     <form onSubmit={onSubmit} noValidate>
       <FieldGroup>
@@ -57,16 +89,22 @@ export function HouseholdForm({ name, currency, canEdit }: { name: string; curre
         <Field>
           <FieldLabel htmlFor="hh-currency">Currency</FieldLabel>
           <NativeSelect id="hh-currency" className="w-full" disabled={!canEdit} {...form.register("currency")}>
-            {CURRENCIES.map((c) => (
-              <NativeSelectOption key={c.code} value={c.code}>
-                {c.label}
-              </NativeSelectOption>
-            ))}
+            {CURRENCIES.map((c) => {
+              const allowed = c.code === saved || allowedCurrencies.includes(c.code);
+              return (
+                <NativeSelectOption key={c.code} value={c.code} disabled={!allowed}>
+                  {c.label}
+                  {allowed ? "" : " — different decimals"}
+                </NativeSelectOption>
+              );
+            })}
           </NativeSelect>
           <FieldDescription>
-            {canEdit
-              ? "Changing currency only changes how amounts are displayed — stored values are not converted."
-              : "Only the owner can change these."}
+            {!canEdit
+              ? "Only the owner can change these."
+              : locked
+                ? "Amounts are relabelled, not converted — ₹1,500 would read $1,500. Currencies with a different number of decimals are locked because amounts are already recorded."
+                : "Amounts are relabelled, not converted. Once anything is recorded, only currencies with the same number of decimals can be chosen."}
           </FieldDescription>
         </Field>
         {canEdit ? (
@@ -76,16 +114,59 @@ export function HouseholdForm({ name, currency, canEdit }: { name: string; curre
           </Button>
         ) : null}
       </FieldGroup>
+      <AlertDialog open={confirming !== null} onOpenChange={(open) => {
+          if (!open) setConfirming(null);
+        }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Relabel every amount as {confirming ? label(confirming.currency) : ""}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Amounts are relabelled, not converted: every expense, share and purchase price keeps its number and only the currency
+              changes. Use this to fix a wrong currency, not to convert money.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={async () => {
+                const values = confirming;
+                setConfirming(null);
+                if (values) await save(values);
+              }}
+            >
+              Relabel amounts
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </form>
   );
 }
 
 // --- Invite code -----------------------------------------------------------------
 
-export function InviteCode({ code: initial, canRegenerate }: { code: string; canRegenerate: boolean }) {
-  const [code, setCode] = useState(initial);
+const noSubscription = () => () => {};
+
+/** Copy the code, or hand it to the phone's share sheet with a line of instructions. */
+export function ShareInvite({
+  code,
+  householdName,
+  size = "default",
+}: {
+  code: string;
+  householdName: string;
+  size?: "default" | "lg";
+}) {
   const [copied, setCopied] = useState(false);
-  const [pending, start] = useTransition();
+  // False on the server and in browsers without a share sheet; no hydration mismatch.
+  const canShare = useSyncExternalStore(
+    noSubscription,
+    () => typeof navigator.share === "function",
+    () => false,
+  );
+
+  const message = () =>
+    `Join ${householdName} on WePaid: create an account at ${window.location.origin} and enter the invite code ${code}`;
 
   const copy = async () => {
     try {
@@ -96,37 +177,91 @@ export function InviteCode({ code: initial, canRegenerate }: { code: string; can
       toast.error("Could not copy — select the code and copy it manually");
     }
   };
+  const share = async () => {
+    try {
+      await navigator.share({ title: `Join ${householdName}`, text: message() });
+    } catch (err) {
+      // Dismissing the share sheet is not an error.
+      if ((err as Error).name !== "AbortError") await copy();
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <code
+        className={cn(
+          "tnum rounded-lg bg-muted px-4 py-2 font-semibold tracking-[0.25em] select-all",
+          size === "lg" ? "text-3xl" : "text-2xl",
+        )}
+        aria-label={`Invite code ${code.split("").join(" ")}`}
+      >
+        {code}
+      </code>
+      <Button variant="outline" onClick={copy}>
+        {copied ? <CheckIcon data-icon="inline-start" /> : <CopyIcon data-icon="inline-start" />}
+        {copied ? "Copied" : "Copy"}
+      </Button>
+      {canShare ? (
+        <Button variant="outline" onClick={share}>
+          <Share2Icon data-icon="inline-start" /> Share
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+export function InviteCode({
+  code: initial,
+  householdName,
+  canRegenerate,
+}: {
+  code: string;
+  householdName: string;
+  canRegenerate: boolean;
+}) {
+  const [code, setCode] = useState(initial);
+  const [pending, start] = useTransition();
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <code className="tnum rounded-lg bg-muted px-4 py-2 text-2xl font-semibold tracking-[0.25em] select-all">{code}</code>
-        <Button variant="outline" onClick={copy}>
-          {copied ? <CheckIcon data-icon="inline-start" /> : <CopyIcon data-icon="inline-start" />}
-          {copied ? "Copied" : "Copy"}
-        </Button>
-        {canRegenerate ? (
-          <Button
-            variant="ghost"
-            disabled={pending}
-            onClick={() =>
-              start(async () => {
-                const res = await regenerateInviteCode();
-                if (!res.ok) toast.error(res.error);
-                else {
-                  setCode(res.data.code);
-                  toast.success("New invite code — the old one no longer works");
-                }
-              })
-            }
-          >
-            <RefreshCwIcon data-icon="inline-start" className={cn(pending && "animate-spin")} /> Regenerate
-          </Button>
-        ) : null}
-      </div>
+      <ShareInvite code={code} householdName={householdName} />
       <p className="text-sm text-muted-foreground">
-        Anyone with this code can join after creating an account. Regenerate it if it leaks.
+        Anyone with this code can join after creating an account. It changes when you remove someone
+        {canRegenerate ? "; regenerate it yourself if it leaks." : "."}
       </p>
+      {canRegenerate ? (
+        <AlertDialog>
+          <AlertDialogTrigger render={<Button variant="ghost" className="self-start" disabled={pending} />}>
+            <RefreshCwIcon data-icon="inline-start" className={cn(pending && "animate-spin")} /> Regenerate code
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Regenerate the invite code?</AlertDialogTitle>
+              <AlertDialogDescription>
+                <span className="tnum font-semibold tracking-widest text-foreground">{code}</span> stops working straight away,
+                including for anyone you have already sent it to. Nobody already in the household is affected.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep this code</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() =>
+                  start(async () => {
+                    const res = await regenerateInviteCode();
+                    if (!res.ok) toast.error(res.error);
+                    else {
+                      setCode(res.data.code);
+                      toast.success("New invite code — the old one no longer works");
+                    }
+                  })
+                }
+              >
+                Regenerate
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
     </div>
   );
 }
@@ -138,12 +273,28 @@ export type SettingsMember = {
   displayName: string;
   color: string;
   role: "owner" | "member";
-  email: string;
-  joinedAt: string;
+  /** Only sent to the owner. */
+  email: string | null;
+  /** "Member since" — start of their first period, YYYY-MM-DD (null if unknown). */
+  since: string | null;
+  /** The first stay's end, when it has one: "member since" can't move past it. */
+  sinceLimit: string | null;
+  /** YYYY-MM-DD, former members only. */
+  leftOn: string | null;
   isMe: boolean;
 };
 
-export function MembersList({ members, isOwner }: { members: SettingsMember[]; isOwner: boolean }) {
+export function MembersList({
+  members,
+  isOwner,
+  canEditSince = isOwner,
+}: {
+  members: SettingsMember[];
+  /** Show the owner actions (transfer, remove). */
+  isOwner: boolean;
+  /** Show the "member since" editor (the owner, for current and former members). */
+  canEditSince?: boolean;
+}) {
   const [pending, start] = useTransition();
   return (
     <ul className="divide-y">
@@ -157,15 +308,22 @@ export function MembersList({ members, isOwner }: { members: SettingsMember[]; i
                 {m.isMe ? <span className="text-muted-foreground"> (you)</span> : null}
               </span>
               {m.role === "owner" ? (
-                <Badge variant="secondary" className="h-4 gap-1 text-[10px]">
+                <Badge variant="secondary" className="h-5 gap-1 text-xs">
                   <CrownIcon /> Owner
                 </Badge>
               ) : null}
             </div>
             <div className="truncate text-xs text-muted-foreground">
-              {m.email} · joined {m.joinedAt}
+              {[
+                m.email,
+                m.since ? `member since ${formatDateFull(m.since)}` : null,
+                m.leftOn ? `left ${formatDateFull(m.leftOn)}` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </div>
           </div>
+          {canEditSince ? <MemberSinceEditor member={m} /> : null}
           {isOwner && !m.isMe ? (
             <div className="flex gap-1">
               <AlertDialog>
@@ -203,8 +361,9 @@ export function MembersList({ members, isOwner }: { members: SettingsMember[]; i
                   <AlertDialogHeader>
                     <AlertDialogTitle>Remove {m.displayName}?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      They lose access to the household. Everything they paid for stays in the history and totals. They can rejoin
-                      with the invite code.
+                      They lose access to the household. Everything they paid for, and their share of what was spent while they
+                      were here, stays in the history and totals. The invite code changes, so they can only come back if you share
+                      the new one.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
@@ -215,7 +374,7 @@ export function MembersList({ members, isOwner }: { members: SettingsMember[]; i
                         start(async () => {
                           const res = await removeMember(m.id);
                           if (!res.ok) toast.error(res.error);
-                          else toast.success(`${m.displayName} removed`);
+                          else toast.success(`${m.displayName} removed · new invite code ${res.data.inviteCode}`);
                         })
                       }
                     >
@@ -232,7 +391,74 @@ export function MembersList({ members, isOwner }: { members: SettingsMember[]; i
   );
 }
 
+/**
+ * Owner: correct when someone started sharing the household's costs. Fair
+ * share counts them from this date; moving it back to the household's first
+ * date makes them a founder, who also shares anything recorded before it.
+ */
+function MemberSinceEditor({ member }: { member: SettingsMember }) {
+  const [open, setOpen] = useState(false);
+  const form = useForm<MemberSinceInput>({
+    resolver: zodResolver(memberSinceInput),
+    defaultValues: { memberSince: member.since ?? todayISO() },
+  });
+  const onSubmit = form.handleSubmit(async (values) => {
+    const res = await setMemberSince(member.id, values);
+    if (!res.ok) {
+      const message = res.fieldErrors?.memberSince?.[0] ?? res.error;
+      form.setError("memberSince", { message });
+      return;
+    }
+    toast.success(`${member.displayName} counted from ${formatDateFull(values.memberSince)}`);
+    form.reset(values);
+    setOpen(false);
+  });
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger
+        render={<Button variant="ghost" size="icon-sm" aria-label={`Change when ${member.displayName} became a member`} />}
+      >
+        <CalendarIcon />
+      </DialogTrigger>
+      <DialogContent>
+        <form onSubmit={onSubmit} noValidate className="grid gap-4">
+          <DialogHeader>
+            <DialogTitle>When did {member.isMe ? "you" : member.displayName} join?</DialogTitle>
+            <DialogDescription>
+              Shares of everyday household spend count from this date. Set it to the household&apos;s first day to include{" "}
+              {member.isMe ? "you" : "them"} in everything recorded before it too.
+            </DialogDescription>
+          </DialogHeader>
+          <Field data-invalid={!!form.formState.errors.memberSince}>
+            <FieldLabel htmlFor={`since-${member.id}`}>Member since</FieldLabel>
+            <Input id={`since-${member.id}`} type="date" max={member.sinceLimit ?? todayISO()} {...form.register("memberSince")} />
+            <FieldError errors={[form.formState.errors.memberSince]} />
+          </Field>
+          <DialogFooter>
+            <Button type="submit" disabled={form.formState.isSubmitting || !form.formState.isDirty}>
+              {form.formState.isSubmitting ? <Spinner /> : null}
+              Save
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // --- Profile -----------------------------------------------------------------
+
+/** What a screen reader says for each avatar colour (not "hash two a seven eight d six"). */
+const COLOR_NAMES: Record<string, string> = {
+  "#2a78d6": "Blue",
+  "#eb6834": "Orange",
+  "#1baf7a": "Aqua",
+  "#eda100": "Yellow",
+  "#e87ba4": "Pink",
+  "#008300": "Green",
+  "#4a3aa7": "Violet",
+  "#e34948": "Red",
+};
 
 export function ProfileForm({ displayName, color }: { displayName: string; color: string }) {
   const form = useForm<ProfileInput>({ resolver: zodResolver(profileInput), defaultValues: { displayName, color } });
@@ -266,7 +492,8 @@ export function ProfileForm({ displayName, color }: { displayName: string; color
                 type="button"
                 role="radio"
                 aria-checked={current === c}
-                aria-label={c}
+                aria-label={COLOR_NAMES[c] ?? c}
+                title={COLOR_NAMES[c] ?? c}
                 onClick={() => form.setValue("color", c, { shouldDirty: true })}
                 className={cn(
                   "size-8 rounded-full ring-offset-2 ring-offset-background transition-transform hover:scale-110",

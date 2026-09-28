@@ -56,7 +56,11 @@ const fieldVariants = cva(
   {
     variants: {
       orientation: {
-        vertical: "flex-col *:w-full [&>.sr-only]:w-auto",
+        // Children default to full width at zero specificity (`:where`), so a child's own width
+        // (`size-14`, `w-24`, `w-fit`…) wins instead of being stretched; selects keep filling the
+        // field as before (their wrapper is `w-fit` on its own).
+        vertical:
+          "flex-col [:where(&>*)]:w-full [&>.sr-only]:w-auto *:data-[slot=native-select-wrapper]:w-full",
         horizontal:
           "flex-row items-center has-[>[data-slot=field-content]]:items-start *:data-[slot=field-label]:flex-auto has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
         responsive:

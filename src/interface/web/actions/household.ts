@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { ActionResult, HouseholdInput, ProfileInput } from "@/application/validation";
+import type { ActionResult, HouseholdInput, MemberSinceInput, ProfileInput } from "@/application/validation";
 import { app } from "@/interface/app";
 import { toActionResult } from "@/interface/web/action-result";
 import { requireMember, requireUser } from "@/interface/web/session";
@@ -48,9 +48,17 @@ export async function updateProfile(input: ProfileInput): Promise<ActionResult> 
   return res;
 }
 
-export async function removeMember(memberId: string): Promise<ActionResult> {
+/** The invite code rotates on removal; the new one comes back so the owner can see it. */
+export async function removeMember(memberId: string): Promise<ActionResult<{ inviteCode: string }>> {
   const ctx = await requireMember();
   const res = await toActionResult(() => app.household.removeMember(ctx, memberId));
+  if (res.ok) revalidatePath("/", "layout");
+  return res;
+}
+
+export async function setMemberSince(memberId: string, input: MemberSinceInput): Promise<ActionResult> {
+  const ctx = await requireMember();
+  const res = await toActionResult(() => app.household.setMemberSince(ctx, memberId, input));
   if (res.ok) revalidatePath("/", "layout");
   return res;
 }
@@ -62,10 +70,17 @@ export async function transferOwnership(memberId: string): Promise<ActionResult>
   return res;
 }
 
-export async function leaveHousehold(): Promise<ActionResult> {
+/**
+ * Leaving redirects to onboarding — except for the last member: the invite
+ * code has just rotated, and the new one is their only way back, so it comes
+ * back to be shown (the client then moves on to onboarding itself).
+ */
+export async function leaveHousehold(): Promise<ActionResult<{ inviteCode: string | null }>> {
   const ctx = await requireMember();
   const res = await toActionResult(() => app.household.leave(ctx));
   if (!res.ok) return res;
+  // Not revalidating here: re-rendering this page now would redirect before the code is shown.
+  if (res.data.inviteCode) return res;
   revalidatePath("/", "layout");
   redirect("/onboarding");
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
 import { LogOutIcon } from "lucide-react";
 import { toast } from "sonner";
 import { leaveHousehold } from "@/interface/web/actions/household";
@@ -20,14 +21,16 @@ import { Button } from "@/ui/web/components/ui/button";
 
 type Props = {
   householdName: string;
-  inviteCode: string;
   isOwner: boolean;
   /** Active members other than the current user. */
   othersCount: number;
 };
 
-export function LeaveHousehold({ householdName, inviteCode, isOwner, othersCount }: Props) {
+export function LeaveHousehold({ householdName, isOwner, othersCount }: Props) {
   const [pending, start] = useTransition();
+  const router = useRouter();
+  /** Set after the last member leaves: the rotated invite code, their only way back. */
+  const [returnCode, setReturnCode] = useState<string | null>(null);
   const blocked = isOwner && othersCount > 0;
 
   if (blocked) {
@@ -50,8 +53,8 @@ export function LeaveHousehold({ householdName, inviteCode, isOwner, othersCount
     <div className="flex flex-col gap-2 text-sm">
       <p className="text-muted-foreground">
         {soleOwner
-          ? "You are the only member. Leaving keeps the household and its history; you can come back any time with the invite code."
-          : "You lose access to the household. Everything you paid for stays in its history and totals, and you can rejoin with the invite code."}
+          ? "You are the only member. Leaving keeps the household and its history. The invite code changes as you leave, and you'll be shown the new one — the only way back in."
+          : "You lose access to the household. Everything you paid for, and your share of what was spent while you were here, stays in its history and totals. You can rejoin with the invite code."}
       </p>
       <AlertDialog>
         <AlertDialogTrigger render={<Button variant="destructive" className="self-start" disabled={pending} />}>
@@ -62,13 +65,9 @@ export function LeaveHousehold({ householdName, inviteCode, isOwner, othersCount
             <AlertDialogTitle>Leave {householdName}?</AlertDialogTitle>
             <AlertDialogDescription>
               You will be taken to set up or join another household.{" "}
-              {soleOwner ? (
-                <>
-                  Keep this code to return: <code className="tnum font-semibold tracking-widest text-foreground">{inviteCode}</code>
-                </>
-              ) : (
-                "Ask the owner for the invite code if you want to come back."
-              )}
+              {soleOwner
+                ? "The current invite code stops working, so nobody else can walk in; you'll get a new one to come back with."
+                : "Ask the owner for the invite code if you want to come back."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -78,12 +77,35 @@ export function LeaveHousehold({ householdName, inviteCode, isOwner, othersCount
               onClick={() =>
                 start(async () => {
                   const res = await leaveHousehold();
-                  // A successful leave redirects; only failures come back.
-                  if (res && !res.ok) toast.error(res.error);
+                  // A successful leave redirects — except for the last member, who gets the new code first.
+                  if (!res) return;
+                  if (!res.ok) toast.error(res.error);
+                  else if (res.data.inviteCode) setReturnCode(res.data.inviteCode);
                 })
               }
             >
               Leave household
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={returnCode !== null}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>You have left {householdName}</AlertDialogTitle>
+            <AlertDialogDescription>
+              Keep this code to come back — the old one no longer works:{" "}
+              <code className="tnum font-semibold tracking-widest text-foreground select-all">{returnCode}</code>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction
+              onClick={() => {
+                router.replace("/onboarding");
+                router.refresh();
+              }}
+            >
+              Continue
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

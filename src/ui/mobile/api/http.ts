@@ -85,8 +85,11 @@ export function createHttp(config: HttpConfig) {
     }
 
     if (!res.ok) {
-      const err = (json as ApiErrorBody | null)?.error;
-      throw new ApiClientError(res.status, err?.code ?? "http_error", err?.message ?? res.statusText, err?.fieldErrors);
+      // /api/v1 errors are { error: { code, message } }; Better Auth's (/api/auth/*) are a bare { code?, message }.
+      const body = json as (Partial<ApiErrorBody> & { code?: string; message?: string }) | null;
+      const err = body?.error ?? { code: body?.code, message: body?.message, fieldErrors: undefined };
+      const code = err.code ?? (res.status === 429 ? "rate_limited" : "http_error");
+      throw new ApiClientError(res.status, code, err.message ?? res.statusText, err.fieldErrors);
     }
 
     // /api/v1 wraps in { data }, /api/auth returns bare objects.

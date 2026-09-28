@@ -19,6 +19,8 @@ export type ListExpense = {
   note: string | null;
   item: { id: string; name: string; emoji: string };
   paidBy: { id: string; displayName: string; color: string };
+  /** Empty = the whole household. */
+  participants?: { memberId: string; displayName: string; color: string }[];
 };
 
 type Props = {
@@ -97,6 +99,25 @@ export function ExpenseList({
                           ) : null}
                           {e.paidBy.id === currentMemberId ? "You" : e.paidBy.displayName}
                         </span>
+                        {e.participants?.length ? (
+                          <>
+                            <span aria-hidden>·</span>
+                            <span className="inline-flex items-center gap-1">
+                              <span className="flex -space-x-1">
+                                {e.participants.slice(0, 4).map((p) => (
+                                  <MemberAvatar
+                                    key={p.memberId}
+                                    name={p.displayName}
+                                    color={p.color}
+                                    size="xs"
+                                    className="ring-1 ring-card"
+                                  />
+                                ))}
+                              </span>
+                              <span>for {e.participants.length}</span>
+                            </span>
+                          </>
+                        ) : null}
                       </div>
                     </div>
                     <Money minor={e.amountMinor} currency={currency} className="text-sm font-semibold" />
@@ -109,7 +130,11 @@ export function ExpenseList({
       </div>
 
       <ExpenseSheet
-        expense={editing}
+        expense={
+          editing
+            ? { ...editing, participantMemberIds: (editing.participants ?? []).map((p) => p.memberId) }
+            : null
+        }
         onOpenChange={(open) => !open && setEditing(null)}
         items={items}
         members={members}

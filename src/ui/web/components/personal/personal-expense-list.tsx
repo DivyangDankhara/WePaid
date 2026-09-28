@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
@@ -45,6 +45,8 @@ export function PersonalExpenseList({ expenses, categories, labelSuggestions, cu
   const [editing, setEditing] = useState<ListPersonalExpense | null>(null);
   const [deleting, startDelete] = useTransition();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // Open on the title, not the amount: tapping a row to look at it shouldn't pop the keyboard.
+  const titleRef = useRef<HTMLHeadingElement>(null);
 
   const groups: { date: string; rows: ListPersonalExpense[]; total: number }[] = [];
   for (const e of expenses) {
@@ -95,11 +97,13 @@ export function PersonalExpenseList({ expenses, categories, labelSuggestions, cu
       </div>
 
       <Sheet open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
-        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
+        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md" initialFocus={titleRef}>
           {editing ? (
             <>
               <SheetHeader className="pr-12">
-                <SheetTitle>Edit expense</SheetTitle>
+                <SheetTitle ref={titleRef} tabIndex={-1} className="outline-none">
+                  Edit expense
+                </SheetTitle>
                 <SheetDescription>
                   {editing.category.name} · {formatDateFull(editing.date)}
                 </SheetDescription>

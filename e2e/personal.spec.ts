@@ -65,6 +65,10 @@ test("categories: create with a budget, see its meter, archive it", async ({ pag
   await page.getByText(/archived$/).click();
   const archivedRow = page.locator("li", { hasText: "E2E Coffee" }).first();
   await archivedRow.getByRole("button", { name: "Delete E2E Coffee" }).click();
+  // Deleting asks first.
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toContainText("Delete E2E Coffee?");
+  await confirm.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("E2E Coffee deleted")).toBeVisible();
 });
 

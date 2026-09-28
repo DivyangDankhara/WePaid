@@ -1,24 +1,34 @@
+import type { z } from "zod";
+import { parseOptionalAmountOrThrow } from "@/application/amount";
 import type { MemberContext } from "@/application/context";
 import { conflict, notFound, parseOrThrow } from "@/application/errors";
 import type { Repositories } from "@/application/ports/repositories";
 import { itemInput } from "@/application/validation";
+import { booleanArg, idArg } from "@/application/use-cases/args";
 import type { Item } from "@/domain/entities";
-import { toMinor } from "@/domain/money";
 
 export function createItemUseCases(repos: Repositories) {
-  function toRow(data: ReturnType<typeof itemInput.parse>, currency: string) {
-    return {
-      name: data.name,
-      category: data.category,
-      emoji: data.emoji,
-      purchasePriceMinor: data.purchasePrice ? toMinor(data.purchasePrice, currency) : null,
-      purchaseDate: data.purchaseDate || null,
-      notes: data.notes || null,
-    };
+  /** Partial on purpose: an edit sends only what it changes. */
+  const itemPatch = itemInput.partial();
+  type ItemRow = Pick<Item, "name" | "category" | "emoji" | "purchasePriceMinor" | "purchaseDate" | "notes">;
+
+  /**
+   * The fields present in `data`, as stored. Omitted = unchanged; an explicit
+   * null or blank clears the optional ones (price, date, notes).
+   */
+  function toRow(data: z.output<typeof itemPatch>, currency: string): Partial<ItemRow> {
+    const row: Partial<ItemRow> = {};
+    if (data.name !== undefined) row.name = data.name;
+    if (data.category !== undefined) row.category = data.category;
+    if (data.emoji !== undefined) row.emoji = data.emoji;
+    if (data.purchasePrice !== undefined) row.purchasePriceMinor = parseOptionalAmountOrThrow(data.purchasePrice, currency, "purchasePrice");
+    if (data.purchaseDate !== undefined) row.purchaseDate = data.purchaseDate || null;
+    if (data.notes !== undefined) row.notes = data.notes || null;
+    return row;
   }
 
   async function get(ctx: MemberContext, id: string): Promise<Item> {
-    const item = await repos.items.findById(id, ctx.householdId);
+    const item = await repos.items.findById(idArg(id, "Item"), ctx.householdId);
     if (!item) throw notFound("Item");
     return item;
   }
@@ -33,17 +43,32 @@ export function createItemUseCases(repos: Repositories) {
       return [...items].sort((a, b) => (recency.get(b.id) ?? 0) - (recency.get(a.id) ?? 0) || a.name.localeCompare(b.name));
     },
 
-    create: (ctx: MemberContext, input: unknown): Promise<Item> =>
-      repos.items.create({ householdId: ctx.householdId, ...toRow(parseOrThrow(itemInput, input), ctx.household.currency) }),
+    async create(ctx: MemberContext, input: unknown): Promise<Item> {
+      const data = parseOrThrow(itemInput, input);
+      return repos.items.create({
+        householdId: ctx.householdId,
+        name: data.name,
+        category: data.category,
+        emoji: data.emoji,
+        purchasePriceMinor: null,
+        purchaseDate: null,
+        notes: null,
+        ...toRow(data, ctx.household.currency),
+      });
+    },
 
+    /** PATCH semantics: fields left out keep their values; `null` clears price, date or notes. */
     async update(ctx: MemberContext, id: string, input: unknown): Promise<Item> {
-      await get(ctx, id);
-      return repos.items.update(id, toRow(parseOrThrow(itemInput, input), ctx.household.currency));
+      const existing = await get(ctx, id);
+      const row = toRow(parseOrThrow(itemPatch, input), ctx.household.currency);
+      if (Object.keys(row).length === 0) return existing;
+      return repos.items.update(id, row);
     },
 
     async setArchived(ctx: MemberContext, id: string, archived: boolean): Promise<Item> {
+      const isArchived = booleanArg(archived, "archived");
       await get(ctx, id);
-      return repos.items.update(id, { isArchived: archived });
+      return repos.items.update(id, { isArchived });
     },
 
     /** Hard delete is only allowed for items with no expenses — archive otherwise. */
@@ -53,6 +78,8 @@ export function createItemUseCases(repos: Repositories) {
       await repos.items.delete(id, ctx.householdId);
     },
 
-    countExpenses: (ctx: MemberContext, id: string) => repos.items.countExpenses(id, ctx.householdId),
+    async countExpenses(ctx: MemberContext, id: string) {
+      return repos.items.countExpenses(idArg(id, "Item"), ctx.householdId);
+    },
   };
 }

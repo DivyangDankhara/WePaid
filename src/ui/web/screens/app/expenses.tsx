@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PlusIcon, ReceiptTextIcon } from "lucide-react";
 import { EmptyState } from "@/ui/web/components/app/empty-state";
@@ -7,6 +8,7 @@ import { ExpenseFilters } from "@/ui/web/components/app/expense-filters";
 import { ExpenseList } from "@/ui/web/components/app/expense-list";
 import { PageHeader } from "@/ui/web/components/app/page-header";
 import { Button } from "@/ui/web/components/ui/button";
+import { isValidMonthKey } from "@/domain/dates";
 import { formatMoney } from "@/domain/money";
 import { app } from "@/interface/app";
 import { requireMember } from "@/interface/web/session";
@@ -25,7 +27,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const filters = {
     itemId: sp.item || undefined,
     memberId: sp.member || undefined,
-    month: /^\d{4}-\d{2}$/.test(sp.month ?? "") ? sp.month : undefined,
+    month: sp.month && isValidMonthKey(sp.month) ? sp.month : undefined,
     label: sp.label || undefined,
     q: sp.q || undefined,
   };
@@ -56,6 +58,9 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     const qs = next.toString();
     return `/expenses${qs ? `?${qs}` : ""}`;
   };
+  // Past the last page (a bookmark, or rows deleted since): go to the first page
+  // rather than show "Nothing matches" under a non-zero total.
+  if (page > 1 && pageRows.length === 0) redirect(pageHref(1));
 
   return (
     <div className="flex flex-col gap-5 py-4">
@@ -83,11 +88,22 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         <EmptyState
           icon={<ReceiptTextIcon />}
           title={anyFilter ? "Nothing matches" : "No expenses yet"}
-          description={anyFilter ? "Try loosening a filter." : "Record the first one and it will show up here."}
+          description={
+            anyFilter
+              ? "Try loosening a filter."
+              : activeItems.length === 0
+                ? "Every expense belongs to an item — a car, the kitchen, an appliance. Add one first."
+                : "Record the first one and it will show up here."
+          }
           action={
             anyFilter ? (
               <Button variant="outline" render={<Link href="/expenses" />}>
                 Clear filters
+              </Button>
+            ) : activeItems.length === 0 ? (
+              // No items yet: go straight to adding one, then on to the expense.
+              <Button render={<Link href="/items/new?next=expense" />}>
+                <PlusIcon data-icon="inline-start" /> Add your first item
               </Button>
             ) : (
               <Button render={<Link href="/expenses/new" />}>

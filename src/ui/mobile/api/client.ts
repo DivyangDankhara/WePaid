@@ -10,11 +10,15 @@
 import type {
   CategoryInput,
   ExpenseInput,
+  FriendRequestInput,
+  GroupInput,
   HouseholdInput,
   ItemInput,
   PersonalBudgetInput,
   PersonalExpenseInput,
   ProfileInput,
+  SettlementInput,
+  SharedExpenseInput,
   SignInInput,
   SignUpInput,
 } from "@/application/dto";
@@ -33,6 +37,15 @@ import type {
   ApiPersonalExpense,
   ApiPersonalProfile,
   ApiPersonalSummary,
+  ApiBalances,
+  ApiFriendsOverview,
+  ApiFriendLedger,
+  ApiGroup,
+  ApiGroupView,
+  ApiParticipant,
+  ApiSettlement,
+  ApiSettlementWithRefs,
+  ApiSharedExpense,
   ApiUser,
   Page,
 } from "./types";
@@ -44,6 +57,7 @@ export type * from "./types";
 type ListQuery = { limit?: number; offset?: number };
 export type ExpenseListQuery = ListQuery & { item?: string; member?: string; month?: string; label?: string; q?: string };
 export type PersonalExpenseListQuery = ListQuery & { category?: string; month?: string; q?: string };
+export type SharedExpenseListQuery = ListQuery & { group?: string; with?: string; month?: string; q?: string };
 
 export function createApi(config: HttpConfig) {
   const http = createHttp(config);
@@ -86,7 +100,11 @@ export function createApi(config: HttpConfig) {
       join: (code: string) =>
         http.post<{ household: ApiHousehold; member: ApiMember }>("/api/v1/household/join", { code }).then((r) => r.data),
       regenerateInviteCode: () => http.post<{ code: string }>("/api/v1/household/invite-code").then((r) => r.data.code),
-      leave: () => http.post("/api/v1/household/leave").then(() => undefined),
+      /**
+       * Leave the household. When you are the last member out, the invite code
+       * rotates and the new one comes back so you can rejoin; otherwise nothing.
+       */
+      leave: () => http.post<{ inviteCode: string } | undefined>("/api/v1/household/leave").then((r) => r.data ?? null),
       members: (includeFormer = false) =>
         http
           .get<ApiMemberPublic[]>("/api/v1/household/members", { includeFormer: includeFormer ? 1 : undefined })
@@ -95,6 +113,9 @@ export function createApi(config: HttpConfig) {
       updateProfile: (input: ProfileInput) => http.patch<ApiMember>("/api/v1/household/members/me", input).then((r) => r.data),
       removeMember: (id: string) => http.del(`/api/v1/household/members/${id}`),
       transferOwnership: (id: string) => http.post(`/api/v1/household/members/${id}/transfer-ownership`).then(() => undefined),
+      /** Owner only: correct when a member's first stay began (`YYYY-MM-DD`). */
+      setMemberSince: (id: string, memberSince: string) =>
+        http.patch(`/api/v1/household/members/${id}/member-since`, { memberSince }).then(() => undefined),
     },
 
     items: {
@@ -121,6 +142,48 @@ export function createApi(config: HttpConfig) {
     summaries: {
       dashboard: (month?: string) => http.get<ApiDashboard>("/api/v1/summary", { month }).then((r) => r.data),
       people: (range: "month" | "year" | "all" = "month") => http.get<ApiPeople>("/api/v1/people", { range }).then((r) => r.data),
+    },
+
+    /**
+     * Friends, groups and shared expenses. Independent of any household: a
+     * shared expense is visible only to the people on it.
+     */
+    friends: {
+      /** Balances, friends, pending requests and groups in one call. */
+      overview: () => http.get<ApiFriendsOverview>("/api/v1/friends").then((r) => r.data),
+      /** Who you may put on an expense: accepted friends + household members. */
+      participants: () => http.get<ApiParticipant[]>("/api/v1/friends/participants").then((r) => r.data),
+      request: (input: FriendRequestInput) =>
+        http.post<{ status: "sent" | "accepted" }>("/api/v1/friends", input).then((r) => r.data),
+      respond: (friendshipId: string, accept: boolean) =>
+        http.post(`/api/v1/friends/requests/${friendshipId}`, { accept }).then(() => undefined),
+      remove: (friendshipId: string) => http.del(`/api/v1/friends/requests/${friendshipId}`),
+      /** One person's shared history and the balance with them. */
+      /** One person's shared history (paged: `limit` 1–500, default 50) and your per-currency balance with them. */
+      ledger: (userId: string, query: ListQuery = {}) =>
+        http.get<ApiFriendLedger>(`/api/v1/friends/${userId}`, query).then((r) => r.data),
+      balances: () =>
+        http.get<ApiBalances>("/api/v1/balances").then((r) => r.data),
+    },
+
+    groups: {
+      list: () => http.get<ApiGroup[]>("/api/v1/groups").then((r) => r.data),
+      get: (id: string, query: ListQuery = {}) => http.get<ApiGroupView>(`/api/v1/groups/${id}`, query).then((r) => r.data),
+      create: (input: GroupInput) => http.post<ApiGroup>("/api/v1/groups", input).then((r) => r.data),
+      update: (id: string, input: GroupInput) => http.patch<ApiGroup>(`/api/v1/groups/${id}`, input).then((r) => r.data),
+      delete: (id: string) => http.del(`/api/v1/groups/${id}`),
+    },
+
+    shared: {
+      list: (query: SharedExpenseListQuery = {}) => page<ApiSharedExpense>("/api/v1/shared", query),
+      get: (id: string) => http.get<ApiSharedExpense>(`/api/v1/shared/${id}`).then((r) => r.data),
+      create: (input: SharedExpenseInput) => http.post<ApiSharedExpense>("/api/v1/shared", input).then((r) => r.data),
+      update: (id: string, input: SharedExpenseInput) => http.patch<ApiSharedExpense>(`/api/v1/shared/${id}`, input).then((r) => r.data),
+      delete: (id: string) => http.del(`/api/v1/shared/${id}`),
+      settle: (input: SettlementInput) => http.post<ApiSettlement>("/api/v1/settlements", input).then((r) => r.data),
+      settlements: (query: ListQuery & { with?: string; group?: string } = {}) =>
+        page<ApiSettlementWithRefs>("/api/v1/settlements", query),
+      deleteSettlement: (id: string) => http.del(`/api/v1/settlements/${id}`),
     },
 
     /** Personal ledger — works with or without a household. */

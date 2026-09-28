@@ -43,7 +43,7 @@ export default function OpenGraphImage() {
           <div style={{ fontSize: 68, fontWeight: 600, letterSpacing: -2, lineHeight: 1.05, maxWidth: 1000 }}>
             Who paid for the car this year?
           </div>
-          <div style={{ fontSize: 28, color: "#52514e" }}>Household spending, tracked by the things you share. No splitting, no settling up.</div>
+          <div style={{ fontSize: 28, color: "#52514e" }}>Household spending by the things you share — plus your own budget, and friends.</div>
         </div>
       </div>
     ),

@@ -8,6 +8,7 @@ export function SectionCard({
   children,
   className,
   contentClassName,
+  headingLevel = 2,
 }: {
   title: React.ReactNode;
   description?: React.ReactNode;
@@ -15,11 +16,17 @@ export function SectionCard({
   children: React.ReactNode;
   className?: string;
   contentClassName?: string;
+  /** The title is a real heading so screen-reader users can jump between cards; use 3 under an h2 section. */
+  headingLevel?: 2 | 3;
 }) {
+  const Heading = headingLevel === 3 ? "h3" : "h2";
   return (
     <Card className={className}>
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
+        {/* Preflight resets heading type, so the card title looks exactly as before. */}
+        <CardTitle>
+          <Heading>{title}</Heading>
+        </CardTitle>
         {description ? <CardDescription>{description}</CardDescription> : null}
         {action ? <CardAction>{action}</CardAction> : null}
       </CardHeader>

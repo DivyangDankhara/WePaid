@@ -1,10 +1,8 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { Logo } from "@/ui/web/components/app/logo";
-import { getMembership } from "@/interface/web/session";
 
-export default async function AuthLayout({ children }: { children: React.ReactNode }) {
-  if (await getMembership()) redirect("/home");
+/** Chrome for /login and /signup. Each page sends a signed-in visitor on itself: it can read `?next=`, a layout can't. */
+export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
       <Link href="/" className="mb-8" aria-label="WePaid home">

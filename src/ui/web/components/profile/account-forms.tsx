@@ -4,22 +4,24 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { toast } from "sonner";
 import { Button } from "@/ui/web/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/ui/web/components/ui/field";
 import { Input } from "@/ui/web/components/ui/input";
 import { Spinner } from "@/ui/web/components/ui/spinner";
 import { authClient } from "@/ui/web/lib/auth-client";
+import {
+  accountNameInput,
+  changePasswordInput,
+  type AccountNameInput,
+  type ChangePasswordInput,
+} from "@/application/validation";
 
 // --- Account name --------------------------------------------------------------
 
-const nameSchema = z.object({ name: z.string().trim().min(1, "Enter a name").max(60) });
-type NameValues = z.input<typeof nameSchema>;
-
 export function AccountNameForm({ name, email }: { name: string; email: string }) {
   const router = useRouter();
-  const form = useForm<NameValues>({ resolver: zodResolver(nameSchema), defaultValues: { name } });
+  const form = useForm<AccountNameInput>({ resolver: zodResolver(accountNameInput), defaultValues: { name } });
 
   const onSubmit = form.handleSubmit(async (values) => {
     const { error } = await authClient.updateUser({ name: values.name });
@@ -57,19 +59,10 @@ export function AccountNameForm({ name, email }: { name: string; email: string }
 
 // --- Password --------------------------------------------------------------------
 
-const passwordSchema = z
-  .object({
-    currentPassword: z.string().min(1, "Enter your current password"),
-    newPassword: z.string().min(8, "At least 8 characters"),
-    confirm: z.string(),
-  })
-  .refine((v) => v.newPassword === v.confirm, { path: ["confirm"], error: "Passwords do not match" });
-type PasswordValues = z.input<typeof passwordSchema>;
-
 export function ChangePasswordForm() {
   const [done, setDone] = useState(false);
-  const form = useForm<PasswordValues>({
-    resolver: zodResolver(passwordSchema),
+  const form = useForm<ChangePasswordInput>({
+    resolver: zodResolver(changePasswordInput),
     defaultValues: { currentPassword: "", newPassword: "", confirm: "" },
   });
 

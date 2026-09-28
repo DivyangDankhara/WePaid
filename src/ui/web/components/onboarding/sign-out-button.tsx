@@ -8,7 +8,7 @@ export function SignOutButton() {
   return (
     <button
       type="button"
-      className="underline-offset-4 hover:underline"
+      className="underline-offset-4 hover:underline touch:py-3"
       onClick={async () => {
         await signOut();
         router.push("/login");

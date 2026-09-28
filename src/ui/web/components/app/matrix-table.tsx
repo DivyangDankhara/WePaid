@@ -6,6 +6,7 @@ import type { Matrix } from "@/domain/stats";
 type Props = {
   matrix: Matrix;
   items: { id: string; name: string; emoji: string }[];
+  /** Column order as given (callers put "you" first, then join order). */
   members: { id: string; displayName: string; color: string }[];
   currency: string;
   currentMemberId: string;
@@ -14,8 +15,25 @@ type Props = {
 };
 
 /**
+ * Heat for a cell: a single-hue sequential ramp on value. Dark mode gets a
+ * lower ceiling so the printed number keeps ≥ 4.5:1 contrast on the darkest cell.
+ */
+function heat(value: number, max: number): React.CSSProperties | undefined {
+  if (!value) return undefined;
+  const t = max ? value / max : 0;
+  return {
+    ["--heat-light" as string]: `${Math.round(12 + t * 60)}%`,
+    ["--heat-dark" as string]: `${Math.round(10 + t * 36)}%`,
+  };
+}
+const HEAT_BG =
+  "bg-[color-mix(in_oklch,var(--brand)_var(--heat-light),transparent)] dark:bg-[color-mix(in_oklch,var(--brand)_var(--heat-dark),transparent)]";
+
+/**
  * Items down, members across: how much each person has put into each thing.
- * Cell shading is a single-hue sequential ramp on value — the number is always printed.
+ * The number is always printed. On a phone the grid becomes one card per item
+ * (its total, then each person's part), so no member and no total is ever
+ * off-screen; from `sm` up it is the table.
  */
 export function MatrixTable({ matrix, items, members, currency, currentMemberId, linkSuffix = "" }: Props) {
   const rows = items
@@ -23,75 +41,135 @@ export function MatrixTable({ matrix, items, members, currency, currentMemberId,
     .sort((a, b) => (matrix.itemTotals.get(b.id) ?? 0) - (matrix.itemTotals.get(a.id) ?? 0));
   // Callers pass active members plus any departed member who still has money in the period.
   const cols = members;
+  const nameOf = (m: { id: string; displayName: string }) => (m.id === currentMemberId ? "You" : m.displayName);
 
   if (rows.length === 0) return <p className="py-6 text-center text-sm text-muted-foreground">No expenses in this period.</p>;
 
   return (
-    <div className="-mx-4 overflow-x-auto px-4">
-      <table className="w-full min-w-[32rem] border-separate border-spacing-0 text-sm">
-        <thead>
-          <tr>
-            <th className="sticky left-0 z-10 bg-card py-2 pr-3 text-left text-xs font-medium text-muted-foreground">Item</th>
-            {cols.map((m) => (
-              <th key={m.id} className="px-2 py-2 text-right text-xs font-medium text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5">
-                  <MemberAvatar name={m.displayName} color={m.color} size="xs" />
-                  {m.id === currentMemberId ? "You" : m.displayName}
-                </span>
-              </th>
-            ))}
-            <th className="pl-3 py-2 text-right text-xs font-medium text-muted-foreground">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((it) => {
-            const rowTotal = matrix.itemTotals.get(it.id) ?? 0;
-            return (
-              <tr key={it.id} className="group">
-                <td className="sticky left-0 z-10 bg-card py-1.5 pr-3">
-                  <Link href={`/items/${it.id}`} className="inline-flex items-center gap-2 font-medium hover:underline hover:underline-offset-4">
-                    <span aria-hidden>{it.emoji}</span>
-                    <span className="truncate">{it.name}</span>
-                  </Link>
-                </td>
-                {cols.map((m) => {
-                  const v = matrix.cells.get(it.id)?.get(m.id) ?? 0;
-                  const t = matrix.max ? v / matrix.max : 0;
+    <>
+      {/* Phone: one card per item. */}
+      <ul className="flex flex-col divide-y sm:hidden">
+        {rows.map((it) => (
+          <li key={it.id} className="py-3 first:pt-0">
+            <div className="flex items-baseline justify-between gap-3">
+              <Link href={`/items/${it.id}`} className="inline-flex min-w-0 items-center gap-2 font-medium hover:underline hover:underline-offset-4">
+                <span aria-hidden>{it.emoji}</span>
+                <span className="truncate">{it.name}</span>
+              </Link>
+              <Money minor={matrix.itemTotals.get(it.id) ?? 0} currency={currency} className="shrink-0 font-semibold" />
+            </div>
+            <ul className="mt-2 flex flex-wrap gap-1.5">
+              {cols
+                .filter((m) => (matrix.cells.get(it.id)?.get(m.id) ?? 0) > 0)
+                .map((m) => {
+                  const v = matrix.cells.get(it.id)!.get(m.id)!;
                   return (
-                    <td key={m.id} className="px-1 py-1">
+                    <li key={m.id}>
                       <Link
                         href={`/expenses?item=${it.id}&member=${m.id}${linkSuffix}`}
-                        className="tnum block rounded-md px-2 py-1.5 text-right transition-colors hover:ring-1 hover:ring-foreground/20"
-                        style={{
-                          backgroundColor: v ? `color-mix(in oklch, var(--brand) ${Math.round(12 + t * 60)}%, transparent)` : undefined,
-                        }}
+                        className={`tnum inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs ${HEAT_BG}`}
+                        style={heat(v, matrix.max)}
                       >
-                        {v ? <Money minor={v} currency={currency} className="font-medium" /> : <span className="text-muted-foreground/50">–</span>}
+                        <MemberAvatar name={m.displayName} color={m.color} size="xs" />
+                        <span>{nameOf(m)}</span>
+                        <Money minor={v} currency={currency} className="font-medium" />
                       </Link>
-                    </td>
+                    </li>
                   );
                 })}
-                <td className="tnum py-1.5 pl-3 text-right font-semibold">
-                  <Money minor={rowTotal} currency={currency} />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-        <tfoot>
-          <tr className="border-t">
-            <td className="sticky left-0 z-10 bg-card pt-2 pr-3 text-xs font-medium text-muted-foreground">Total</td>
+            </ul>
+          </li>
+        ))}
+        <li className="pt-3">
+          <div className="text-xs font-medium text-muted-foreground">Total per person</div>
+          <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
             {cols.map((m) => (
-              <td key={m.id} className="tnum px-3 pt-2 text-right font-semibold">
-                <Money minor={matrix.memberTotals.get(m.id) ?? 0} currency={currency} />
-              </td>
+              <li key={m.id} className="flex items-center justify-between gap-2">
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <MemberAvatar name={m.displayName} color={m.color} size="xs" />
+                  <span className="truncate">{nameOf(m)}</span>
+                </span>
+                <Money minor={matrix.memberTotals.get(m.id) ?? 0} currency={currency} className="font-semibold" />
+              </li>
             ))}
-            <td className="tnum pt-2 pl-3 text-right font-semibold">
-              <Money minor={matrix.grand} currency={currency} />
-            </td>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
+          </ul>
+          <div className="mt-2 flex justify-between border-t pt-2 text-sm font-semibold">
+            <span>Total</span>
+            <Money minor={matrix.grand} currency={currency} />
+          </div>
+        </li>
+      </ul>
+
+      {/* Tablet and up: the grid. */}
+      <div className="-mx-4 hidden overflow-x-auto px-4 sm:block">
+        <table className="w-full min-w-[32rem] border-separate border-spacing-0 text-sm">
+          <thead>
+            <tr>
+              <th className="sticky left-0 z-10 bg-card py-2 pr-3 text-left text-xs font-medium text-muted-foreground">Item</th>
+              {cols.map((m) => (
+                <th key={m.id} className="px-2 py-2 text-right text-xs font-medium text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <MemberAvatar name={m.displayName} color={m.color} size="xs" />
+                    {nameOf(m)}
+                  </span>
+                </th>
+              ))}
+              <th className="py-2 pl-3 text-right text-xs font-medium text-muted-foreground">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((it) => {
+              const rowTotal = matrix.itemTotals.get(it.id) ?? 0;
+              return (
+                <tr key={it.id} className="group">
+                  <td className="sticky left-0 z-10 bg-card py-1.5 pr-3">
+                    <Link href={`/items/${it.id}`} className="inline-flex items-center gap-2 font-medium hover:underline hover:underline-offset-4">
+                      <span aria-hidden>{it.emoji}</span>
+                      <span className="max-w-40 truncate">{it.name}</span>
+                    </Link>
+                  </td>
+                  {cols.map((m) => {
+                    const v = matrix.cells.get(it.id)?.get(m.id) ?? 0;
+                    return (
+                      <td key={m.id} className="px-1 py-1">
+                        <Link
+                          href={`/expenses?item=${it.id}&member=${m.id}${linkSuffix}`}
+                          className={`tnum block rounded-md px-2 py-1.5 text-right transition-colors hover:ring-1 hover:ring-foreground/20 ${v ? HEAT_BG : ""}`}
+                          style={heat(v, matrix.max)}
+                        >
+                          {v ? (
+                            <Money minor={v} currency={currency} className="font-medium" />
+                          ) : (
+                            <span className="text-muted-foreground" aria-label="nothing">
+                              –
+                            </span>
+                          )}
+                        </Link>
+                      </td>
+                    );
+                  })}
+                  <td className="tnum py-1.5 pl-3 text-right font-semibold">
+                    <Money minor={rowTotal} currency={currency} />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr className="border-t">
+              <td className="sticky left-0 z-10 bg-card pt-2 pr-3 text-xs font-medium text-muted-foreground">Total</td>
+              {cols.map((m) => (
+                <td key={m.id} className="tnum px-3 pt-2 text-right font-semibold">
+                  <Money minor={matrix.memberTotals.get(m.id) ?? 0} currency={currency} />
+                </td>
+              ))}
+              <td className="tnum pt-2 pl-3 text-right font-semibold">
+                <Money minor={matrix.grand} currency={currency} />
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </>
   );
 }

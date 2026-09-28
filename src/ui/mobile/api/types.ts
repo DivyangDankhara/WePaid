@@ -4,13 +4,30 @@
  * applies that transformation to the shared types so the client stays in
  * sync with the domain without re-declaring it.
  */
-import type { Expense, Household, Item, Member, PersonalCategory, PersonalExpense, PersonalProfile } from "@/domain/entities";
 import type {
+  Expense,
+  FriendGroup,
+  Household,
+  Item,
+  Member,
+  PersonalCategory,
+  PersonalExpense,
+  PersonalProfile,
+  Settlement,
+} from "@/domain/entities";
+import type {
+  BalancesSummary,
   DashboardSummary,
+  FriendLedger,
+  FriendsOverview,
+  GroupView,
   ItemSummary,
   ItemsOverview,
+  Participant,
   PeopleSummary,
   PersonalSummary,
+  SettlementWithRefs,
+  SharedExpenseWithRefs,
 } from "@/application/dto";
 
 export type Serialized<T> = T extends Date
@@ -28,6 +45,8 @@ export type ApiItem = Serialized<Item>;
 export type ApiExpense = Serialized<Expense> & {
   item: Pick<ApiItem, "id" | "name" | "emoji">;
   paidBy: Pick<ApiMember, "id" | "displayName" | "color">;
+  /** Who it was for. Empty = the whole household. */
+  participants: { memberId: string; displayName: string; color: string }[];
 };
 export type ApiMemberPublic = Pick<ApiMember, "id" | "displayName" | "color" | "role" | "joinedAt" | "leftAt"> & { isMe: boolean };
 
@@ -48,6 +67,19 @@ export type ApiItemSummary = Serialized<ItemSummary>;
 export type ApiItemsOverview = Serialized<ItemsOverview>;
 export type ApiPeople = Serialized<PeopleSummary>;
 export type ApiPersonalSummary = Serialized<PersonalSummary>;
+
+// --- Friends & shared expenses ---------------------------------------------------
+
+export type ApiParticipant = Participant;
+export type ApiFriendsOverview = Serialized<FriendsOverview>;
+export type ApiFriendLedger = Serialized<FriendLedger>;
+export type ApiGroup = Serialized<FriendGroup> & { members: ApiParticipant[] };
+export type ApiSharedExpense = Serialized<SharedExpenseWithRefs>;
+export type ApiSettlement = Serialized<Settlement>;
+/** Balances are per currency — never a single netted figure. */
+export type ApiGroupView = Serialized<GroupView>;
+export type ApiBalances = Serialized<BalancesSummary>;
+export type ApiSettlementWithRefs = Serialized<SettlementWithRefs>;
 
 export type ApiErrorBody = {
   error: { code: string; message: string; fieldErrors?: Record<string, string[]> };

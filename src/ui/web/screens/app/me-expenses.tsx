@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PlusIcon, WalletIcon } from "lucide-react";
 import { EmptyState } from "@/ui/web/components/app/empty-state";
@@ -7,6 +8,7 @@ import { PageHeader } from "@/ui/web/components/app/page-header";
 import { PersonalExpenseList } from "@/ui/web/components/personal/personal-expense-list";
 import { PersonalFilters } from "@/ui/web/components/personal/personal-filters";
 import { Button } from "@/ui/web/components/ui/button";
+import { isValidMonthKey } from "@/domain/dates";
 import { formatMoney } from "@/domain/money";
 import { app } from "@/interface/app";
 import { requirePersonal } from "@/interface/web/session";
@@ -23,7 +25,7 @@ export default async function PersonalExpensesPage({ searchParams }: { searchPar
   const page = Math.max(1, Number(sp.page) || 1);
   const filters = {
     categoryId: sp.category || undefined,
-    month: /^\d{4}-\d{2}$/.test(sp.month ?? "") ? sp.month : undefined,
+    month: sp.month && isValidMonthKey(sp.month) ? sp.month : undefined,
     q: sp.q || undefined,
   };
 
@@ -48,6 +50,9 @@ export default async function PersonalExpensesPage({ searchParams }: { searchPar
     const qs = next.toString();
     return `/me/expenses${qs ? `?${qs}` : ""}`;
   };
+  // Past the last page (a bookmark, or rows deleted since): go to the first page
+  // rather than show "Nothing matches" under a non-zero total.
+  if (page > 1 && pageRows.length === 0) redirect(pageHref(1));
 
   return (
     <div className="flex flex-col gap-5 py-4">

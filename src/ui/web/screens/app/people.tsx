@@ -7,9 +7,9 @@ import { Money } from "@/ui/web/components/app/money";
 import { PageHeader } from "@/ui/web/components/app/page-header";
 import { SectionCard } from "@/ui/web/components/app/section-card";
 import { Badge } from "@/ui/web/components/ui/badge";
-import { formatMonthLong } from "@/domain/dates";
-import { formatMoney } from "@/domain/money";
-import type { PeopleRange } from "@/application/dto";
+import { formatDate, formatMonthLong } from "@/domain/dates";
+import { formatMoney, minorUnitsFor } from "@/domain/money";
+import type { MemberSummary, PeopleRange } from "@/application/dto";
 import { app } from "@/interface/app";
 import { requireMember } from "@/interface/web/session";
 
@@ -26,8 +26,70 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   // Same read-model as GET /api/v1/people.
   const s = await app.summaries.people(ctx, range);
   const currency = s.currency;
-  const rangeLabel = range === "month" ? formatMonthLong(s.month) : s.rangeLabel;
+  const money = (minor: number) => formatMoney(minor, currency, { round: true });
+  const monthLong = formatMonthLong(s.month); // "September 2026"
+  const rangeLabel = range === "month" ? monthLong : s.rangeLabel; // "September 2026" · "2026 so far" · "All time"
+  const spendOf = range === "month" ? `${monthLong.split(" ")[0]}'s spend` : range === "year" ? "this year's spend" : "all spend";
+  const periodOf = range === "month" ? "the month" : range === "year" ? "the year so far" : "the time shown";
   const linkSuffix = range === "month" ? `&month=${s.month}` : "";
+
+  // One order everywhere: you first, then everyone else in the order they joined.
+  const meFirst = <T extends { memberId?: string; id?: string }>(list: T[]) => [
+    ...list.filter((x) => (x.memberId ?? x.id) === member.id),
+    ...list.filter((x) => (x.memberId ?? x.id) !== member.id),
+  ];
+  const current = meFirst(s.members.filter((p) => !p.former));
+  const former = s.members.filter((p) => p.former);
+  const isEven = (delta: number) => Math.round(delta / 10 ** minorUnitsFor(currency)) === 0;
+
+  const card = (p: MemberSummary) => {
+    const isMe = p.memberId === member.id;
+    const presence = Math.max(1, Math.round(p.presence * 100));
+    const facts = [
+      s.total ? `Paid ${Math.round(p.share * 100)}% of ${spendOf}` : null,
+      p.former && p.leftOn ? `left ${formatDate(p.leftOn)}` : p.since ? `member since ${formatDate(p.since)}` : null,
+      p.presence < 1 ? `counted for ${presence}% of ${periodOf}` : null,
+    ].filter(Boolean);
+    return (
+      <div key={p.memberId} className="flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+        <div className="flex items-center gap-3">
+          <MemberAvatar name={p.displayName} color={p.color} size="lg" />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <span className="truncate font-medium">{isMe ? "You" : p.displayName}</span>
+              {p.role === "owner" && !p.former ? (
+                <Badge variant="secondary" className="h-5 text-xs">
+                  Owner
+                </Badge>
+              ) : null}
+            </div>
+            {facts.length ? (
+              <div className="text-xs text-muted-foreground">
+                {facts.join(" · ").replace(/^./, (c) => c.toUpperCase())}
+              </div>
+            ) : null}
+          </div>
+        </div>
+        {/* The number that matters: how far ahead of (or behind) their share they are. */}
+        <div>
+          <div className="text-xs text-muted-foreground">
+            {isEven(p.delta) ? "Even with their share" : p.delta > 0 ? "Ahead of their share" : "Behind their share"}
+          </div>
+          <Money minor={p.delta} currency={currency} signed tone round className="text-2xl font-semibold tracking-tight" />
+        </div>
+        <dl className="grid grid-cols-2 gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm">
+          <div>
+            <dt className="text-xs text-muted-foreground">Paid</dt>
+            <dd className="font-medium">{money(p.paid)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Share</dt>
+            <dd className="font-medium">{money(p.fairShare)}</dd>
+          </div>
+        </dl>
+      </div>
+    );
+  };
 
   return (
     <div className="flex flex-col gap-5 py-4">
@@ -42,7 +104,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                 href={r === "year" ? "/people" : `/people?range=${r}`}
                 aria-current={r === range ? "page" : undefined}
                 className={cn(
-                  "rounded-md px-3 py-1 font-medium transition-colors",
+                  "inline-flex items-center rounded-md px-3 py-1 font-medium transition-colors touch:min-h-11",
                   r === range ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -53,53 +115,35 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {s.members.map((p) => {
-          const isMe = p.memberId === member.id;
-          return (
-            <div key={p.memberId} className="flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
-              <div className="flex items-center gap-3">
-                <MemberAvatar name={p.displayName} color={p.color} size="lg" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate font-medium">{isMe ? "You" : p.displayName}</span>
-                    {p.role === "owner" ? <Badge variant="secondary" className="h-4 text-[10px]">Owner</Badge> : null}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {Math.round(p.share * 100)}% of {rangeLabel.toLowerCase()}
-                    {p.presence < 1 ? ` · here ${Math.max(1, Math.round(p.presence * 100))}% of it` : ""}
-                  </div>
-                </div>
-              </div>
-              <div>
-                <div className="text-xs text-muted-foreground">Paid</div>
-                <div className="text-2xl font-semibold tracking-tight">{formatMoney(p.paid, currency)}</div>
-              </div>
-              <div className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2 text-sm">
-                <span className="text-muted-foreground">
-                  Share <Money minor={p.fairShare} currency={currency} className="font-medium text-foreground" />
-                </span>
-                <span className="font-medium">
-                  <Money minor={p.delta} currency={currency} signed tone /> {p.delta === 0 ? "even" : p.delta > 0 ? "ahead" : "behind"}
-                </span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{current.map(card)}</div>
+
+      {former.length ? (
+        <section aria-labelledby="former-title" className="flex flex-col gap-3">
+          <div className="px-1">
+            <h2 id="former-title" className="text-base font-medium">
+              Former members
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              They keep their share of what was spent while they were here, so it never moves onto anyone else.
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{former.map(card)}</div>
+        </section>
+      ) : null}
 
       {s.total > 0 ? (
         <p className="px-1 text-sm text-muted-foreground">
-          {rangeLabel}: <Money minor={s.total} currency={currency} className="font-medium text-foreground" /> across {s.activeMemberCount}{" "}
-          member{s.activeMemberCount === 1 ? "" : "s"}
+          {rangeLabel}: <Money minor={s.total} currency={currency} round className="font-medium text-foreground" /> across{" "}
+          {s.activeMemberCount} member{s.activeMemberCount === 1 ? "" : "s"}
+          {former.length ? ` and ${former.length} former member${former.length === 1 ? "" : "s"}` : ""}
           {s.prorated
-            ? ` — a full-period share is ${formatMoney(s.fairShare, currency)}; people who joined or left part-way owe a share proportional to their time here.`
-            : ` → ${formatMoney(s.fairShare, currency)} each.`}
-          {s.departedPaid > 0 ? ` Includes ${formatMoney(s.departedPaid, currency)} paid by people who have since left.` : ""}
+            ? ` — about ${money(s.fairShare)} each on average. Every expense is split between the people it was for, so nobody owes a share of something they were not part of or were not here for.`
+            : ` — about ${money(s.fairShare)} each.`}
+          {s.departedPaid > 0 ? ` Includes ${money(s.departedPaid)} paid by people who have since left.` : ""}
         </p>
       ) : null}
 
-      <SectionCard title="Who paid for what" description={`Per item, per person — ${rangeLabel.toLowerCase()}`}>
+      <SectionCard title="Who paid for what" description={`Per item, per person — ${rangeLabel}`}>
         <MatrixTable
           matrix={{
             cells: new Map(Object.entries(s.matrix.cells).map(([k, v]) => [k, new Map(Object.entries(v))])),
@@ -109,7 +153,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
             max: s.matrix.max,
           }}
           items={s.matrix.items}
-          members={s.matrix.members}
+          members={meFirst(s.matrix.members)}
           currency={currency}
           currentMemberId={member.id}
           linkSuffix={linkSuffix}

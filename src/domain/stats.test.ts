@@ -3,6 +3,7 @@ import {
   costOfOwnership,
   firstPaidDates,
   presenceOf,
+  presenceFromPeriods,
   itemMemberMatrix,
   itemTotals,
   labelBreakdown,
@@ -89,10 +90,13 @@ describe("memberTotals", () => {
     expect(sam.delta).toBe(-185000);
     expect(r.members[0].memberId).toBe("alex"); // sorted by paid desc
   });
-  it("rounds fair share for odd splits", () => {
+  it("splits an odd amount without losing a unit", () => {
     const r = memberTotals([e("1", "car", "a", 100, "2026-09-01")], ["a", "b", "c"]);
-    expect(r.fairShare).toBe(33);
-    expect(r.members.find((m) => m.memberId === "a")!.delta).toBe(67);
+    expect(r.fairShare).toBe(33); // the average
+    // 34 + 33 + 33 — the parts add back up to 100 exactly.
+    expect(r.members.map((m) => m.fairShare).sort((x, y) => y - x)).toEqual([34, 33, 33]);
+    expect(r.members.find((m) => m.memberId === "a")!.delta).toBe(66);
+    expect(r.members.reduce((t, m) => t + m.delta, 0)).toBe(0);
   });
   it("counts money from departed members in the total but gives them no row", () => {
     const r = memberTotals(rows, ["alex"]);
@@ -109,8 +113,9 @@ describe("memberTotals", () => {
 
 describe("memberTotals pro-rating", () => {
   const year = { from: "2026-01-01", to: "2026-12-31" };
-  it("a member present all period gets a full share; a newcomer gets a share proportional to their days", () => {
-    // 365-day year; newcomer joins 1 Dec → present 31/365 of it.
+  it("a newcomer owes nothing toward spend from before they joined", () => {
+    // Expense in March; b joins in December. Shares are per expense, so b was
+    // simply not there — they owe none of it, not a pro-rated sliver.
     const r = memberTotals(
       [e("1", "car", "a", 36500, "2026-03-01")],
       [{ id: "a" }, { id: "b", joined: "2026-12-01" }],
@@ -119,12 +124,19 @@ describe("memberTotals pro-rating", () => {
     expect(r.prorated).toBe(true);
     const a = r.members.find((m) => m.memberId === "a")!;
     const b = r.members.find((m) => m.memberId === "b")!;
-    expect(b.presence).toBeCloseTo(31 / 365, 5);
-    // shares split by weight: a gets 365/(365+31), b gets 31/(365+31)
-    expect(a.fairShare + b.fairShare).toBeGreaterThanOrEqual(36499);
-    expect(a.fairShare + b.fairShare).toBeLessThanOrEqual(36501);
-    expect(b.fairShare).toBe(Math.round((36500 * (31 / 365)) / (1 + 31 / 365)));
-    expect(a.delta).toBe(36500 - a.fairShare);
+    expect(b.presence).toBeCloseTo(31 / 365, 5); // still reported, for the UI
+    expect(b.fairShare).toBe(0);
+    expect(a.fairShare).toBe(36500);
+  });
+
+  it("charges a newcomer their full share of what happened after they joined", () => {
+    const r = memberTotals(
+      [e("1", "car", "a", 1000, "2026-03-01"), e("2", "car", "a", 1000, "2026-12-10")],
+      [{ id: "a" }, { id: "b", joined: "2026-12-01" }],
+      year,
+    );
+    expect(r.members.find((m) => m.memberId === "b")!.fairShare).toBe(500);
+    expect(r.members.find((m) => m.memberId === "a")!.fairShare).toBe(1500);
   });
   it("someone who left before the period owes nothing; someone who joined after owes nothing", () => {
     const r = memberTotals(
@@ -136,19 +148,187 @@ describe("memberTotals pro-rating", () => {
     expect(r.members.find((m) => m.memberId === "future")!.fairShare).toBe(0);
     expect(r.members.find((m) => m.memberId === "a")!.fairShare).toBe(1000);
   });
-  it("without a range, pro-rates over the span of the data", () => {
+  it("reports presence over the span of the data, and charges by date", () => {
     const r = memberTotals(
       [e("1", "car", "a", 1000, "2026-01-01"), e("2", "car", "a", 1000, "2026-01-10")],
       [{ id: "a" }, { id: "b", joined: "2026-01-06" }],
     );
-    // 10-day span; b present for 5 of them.
+    // 10-day span; b present for 5 of them — but only the 10 Jan expense is theirs to share.
     expect(r.members.find((m) => m.memberId === "b")!.presence).toBeCloseTo(0.5, 5);
-    expect(r.fairShare).toBe(Math.round(2000 / 1.5));
+    expect(r.members.find((m) => m.memberId === "b")!.fairShare).toBe(500);
+    expect(r.members.find((m) => m.memberId === "a")!.fairShare).toBe(1500);
   });
   it("plain string ids keep the old equal-split behaviour", () => {
     const r = memberTotals([e("1", "car", "a", 300, "2026-06-01")], ["a", "b", "c"], year);
     expect(r.prorated).toBe(false);
     expect(r.members.every((m) => m.fairShare === 100)).toBe(true);
+  });
+});
+
+describe("memberTotals with former members", () => {
+  const bills = [
+    e("1", "car", "a", 900, "2026-03-01"),
+    e("2", "car", "c", 600, "2026-05-01"),
+    e("3", "car", "b", 300, "2026-08-01"),
+  ];
+  it("leaving does not change anyone else's share of past expenses", () => {
+    const before = memberTotals(bills, [{ id: "a" }, { id: "b" }, { id: "c" }]);
+    // c leaves on 30 June; the August bill was after they left.
+    const after = memberTotals(bills, [{ id: "a" }, { id: "b" }, { id: "c", left: "2026-06-30" }]);
+    const share = (r: typeof before, id: string) => r.members.find((m) => m.memberId === id)!.fairShare;
+    // Before: everyone splits everything (600 each). After: c owes the two bills
+    // from their time (300 + 200) and the August one is split by a and b only.
+    expect(share(before, "c")).toBe(600);
+    expect(share(after, "c")).toBe(500);
+    expect(share(after, "a")).toBe(300 + 200 + 150);
+    expect(share(after, "b")).toBe(300 + 200 + 150);
+    // The past (up to the day c left) is exactly what it was.
+    const past = { to: "2026-06-30" };
+    for (const id of ["a", "b", "c"]) {
+      expect(share(memberTotals(bills, [{ id: "a" }, { id: "b" }, { id: "c", left: "2026-06-30" }], past), id)).toBe(
+        share(memberTotals(bills, [{ id: "a" }, { id: "b" }, { id: "c" }], past), id),
+      );
+    }
+    expect(after.members.reduce((t, m) => t + m.delta, 0)).toBe(0);
+  });
+  it("leaves someone outside the period out of the average", () => {
+    const r = memberTotals(
+      [e("1", "car", "a", 1000, "2026-06-01")],
+      [{ id: "a" }, { id: "b" }, { id: "gone", left: "2025-12-31" }],
+      { from: "2026-01-01", to: "2026-12-31" },
+    );
+    expect(r.fairShare).toBe(500);
+    expect(r.prorated).toBe(false);
+  });
+});
+
+describe("memberTotals with explicit participants", () => {
+  const p = (
+    id: string,
+    paidBy: string,
+    amountMinor: number,
+    date: string,
+    participantIds: string[] | null,
+  ): ExpenseRow => ({ id, itemId: "food", paidByMemberId: paidBy, amountMinor, date, label: null, participantIds });
+
+  it("charges only the people who were on the expense", () => {
+    // Panipuri: me, wife and mum went; dad and brother did not.
+    const r = memberTotals([p("1", "me", 300, "2026-09-20", ["me", "wife", "mum"])], ["me", "wife", "mum", "dad", "bro"]);
+    expect(r.members.find((m) => m.memberId === "me")!.fairShare).toBe(100);
+    expect(r.members.find((m) => m.memberId === "wife")!.fairShare).toBe(100);
+    expect(r.members.find((m) => m.memberId === "mum")!.fairShare).toBe(100);
+    expect(r.members.find((m) => m.memberId === "dad")!.fairShare).toBe(0);
+    expect(r.members.find((m) => m.memberId === "bro")!.fairShare).toBe(0);
+    // It is still household spend: the total counts, and the deltas still net out.
+    expect(r.total).toBe(300);
+    expect(r.members.reduce((t, m) => t + m.delta, 0)).toBe(0);
+  });
+
+  it("flags that shares are not a flat split", () => {
+    const all = memberTotals([p("1", "me", 300, "2026-09-20", null)], ["me", "wife", "mum"]);
+    expect(all.prorated).toBe(false);
+    const some = memberTotals([p("1", "me", 300, "2026-09-20", ["me", "wife"])], ["me", "wife", "mum"]);
+    expect(some.prorated).toBe(true);
+  });
+
+  it("treats an empty participant list as everyone", () => {
+    const r = memberTotals([p("1", "me", 300, "2026-09-20", [])], ["me", "wife", "mum"]);
+    expect(r.members.every((m) => m.fairShare === 100)).toBe(true);
+  });
+
+  it("mixes shared and everyone expenses in one total", () => {
+    const r = memberTotals(
+      [
+        p("1", "me", 300, "2026-09-20", ["me", "wife"]), // just the two of us
+        p("2", "dad", 300, "2026-09-21", null), // the whole house
+      ],
+      ["me", "wife", "dad"],
+    );
+    expect(r.members.find((m) => m.memberId === "me")!.fairShare).toBe(250);
+    expect(r.members.find((m) => m.memberId === "wife")!.fairShare).toBe(250);
+    expect(r.members.find((m) => m.memberId === "dad")!.fairShare).toBe(100);
+    expect(r.members.reduce((t, m) => t + m.fairShare, 0)).toBe(600);
+  });
+
+  it("drops the share of a participant who has since left", () => {
+    const r = memberTotals([p("1", "me", 200, "2026-09-20", ["me", "gone"])], ["me"]);
+    expect(r.members.find((m) => m.memberId === "me")!.fairShare).toBe(100);
+    expect(r.total).toBe(200);
+  });
+});
+
+describe("membership periods", () => {
+  const bill = (id: string, date: string) => e(id, "house", "a", 30000, date);
+  // Household created 10 Jan 2025 by A and B; C joined 1 Mar 2025.
+  // B left 1 Dec 2025 and came back 1 Apr 2026.
+  const periods = [
+    { id: "a", periods: [{ startDate: "2025-01-10", endDate: null }] },
+    {
+      id: "b",
+      periods: [
+        { startDate: "2026-04-01", endDate: null },
+        { startDate: "2025-01-10", endDate: "2025-12-01" },
+      ],
+    },
+    { id: "c", periods: [{ startDate: "2025-03-01", endDate: null }] },
+  ];
+  const bills = [bill("1", "2025-02-01"), bill("2", "2025-06-01"), bill("3", "2026-02-01"), bill("4", "2026-05-01")];
+  const share = (r: ReturnType<typeof memberTotals>, id: string) => r.members.find((m) => m.memberId === id)!.fairShare;
+
+  it("a rejoiner is charged for their time here, never for the time away", () => {
+    const r = memberTotals(bills, presenceFromPeriods(periods));
+    expect(share(r, "a")).toBe(50000);
+    expect(share(r, "b")).toBe(35000);
+    expect(share(r, "c")).toBe(35000);
+    expect(r.members.reduce((t, m) => t + m.delta, 0)).toBe(0);
+  });
+
+  it("founders (earliest member-since) share what is dated before anyone joined", () => {
+    const presence = presenceFromPeriods(periods);
+    expect(presence.find((p) => p.id === "a")!.periods![0].from).toBeNull();
+    expect(presence.find((p) => p.id === "b")!.periods!.map((p) => p.from)).toEqual([null, "2026-04-01"]);
+    expect(presence.find((p) => p.id === "c")!.periods![0].from).toBe("2025-03-01");
+    const r = memberTotals([bill("0", "2024-06-01")], presence);
+    expect(share(r, "a")).toBe(15000);
+    expect(share(r, "b")).toBe(15000);
+    expect(share(r, "c")).toBe(0);
+  });
+
+  it("moving a late joiner's member-since back makes them a founder", () => {
+    const edited = periods.map((m) => (m.id === "c" ? { ...m, periods: [{ startDate: "2025-01-10", endDate: null }] } : m));
+    const r = memberTotals([bill("0", "2024-06-01")], presenceFromPeriods(edited));
+    expect(share(r, "c")).toBe(10000);
+  });
+
+  it("reports presence over all their periods, counting an overlap once", () => {
+    const r = memberTotals([], presenceFromPeriods(periods), { from: "2025-11-01", to: "2026-04-30" });
+    // B: 1 Nov – 1 Dec (31 days) + 1 – 30 Apr (30 days) of 181 days.
+    expect(r.members.find((m) => m.memberId === "b")!.presence).toBeCloseTo(61 / 181, 5);
+    const same = memberTotals([], [{ id: "x", periods: [{ from: "2026-01-01", to: "2026-01-10" }, { from: "2026-01-10", to: null }] }], {
+      from: "2026-01-01",
+      to: "2026-01-31",
+    });
+    expect(same.members[0].presence).toBe(1);
+  });
+
+  it("someone with no periods is never present", () => {
+    const r = memberTotals([bill("1", "2026-05-01")], [{ id: "a" }, { id: "ghost", periods: [] }]);
+    expect(share(r, "ghost")).toBe(0);
+    expect(share(r, "a")).toBe(30000);
+  });
+});
+
+describe("labelBreakdown casing", () => {
+  it("merges labels that differ only in case, under the most-used spelling", () => {
+    const out = labelBreakdown([
+      e("1", "kitchen", "a", 100, "2026-09-01", "Groceries"),
+      e("2", "kitchen", "a", 200, "2026-09-02", "groceries"),
+      e("3", "kitchen", "a", 300, "2026-09-03", "Groceries"),
+      e("4", "kitchen", "a", 50, "2026-09-04", "Gas"),
+    ]);
+    expect(out).toHaveLength(2);
+    expect(out[0]).toMatchObject({ label: "Groceries", total: 600, count: 3 });
+    expect(out[0].share).toBeCloseTo(600 / 650, 5);
   });
 });
 
@@ -201,5 +381,18 @@ describe("costOfOwnership", () => {
   it("copes with no expenses at all", () => {
     const o = costOfOwnership({ purchasePriceMinor: null, purchaseDate: null }, [], "2026-09-21");
     expect(o).toEqual({ purchase: 0, running: 0, total: 0, months: 1, perMonth: 0, since: null });
+  });
+  it("starts the clock at the first expense when it predates the purchase date", () => {
+    // The dog: vet bills from June, adoption entered as 1 August.
+    const dog = [e("1", "dog", "a", 30000, "2026-06-10"), e("2", "dog", "a", 30000, "2026-09-01")];
+    const o = costOfOwnership({ purchasePriceMinor: 0, purchaseDate: "2026-08-01" }, dog, "2026-09-21");
+    expect(o).toMatchObject({ running: 60000, since: "2026-06-10", months: 4, perMonth: 15000 });
+  });
+  it("does not squeeze everything into one month for a purchase date in the future", () => {
+    const laptop = [e("1", "laptop", "a", 50000, "2026-03-05")];
+    const o = costOfOwnership({ purchasePriceMinor: 1200000, purchaseDate: "2026-09-30" }, laptop, "2026-09-21");
+    expect(o).toMatchObject({ since: "2026-03-05", months: 7, total: 1250000 });
+    const planned = costOfOwnership({ purchasePriceMinor: 1200000, purchaseDate: "2026-12-01" }, [], "2026-09-21");
+    expect(planned).toMatchObject({ since: "2026-12-01", months: 1 });
   });
 });

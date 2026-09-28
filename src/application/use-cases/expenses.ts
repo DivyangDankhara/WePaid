@@ -1,9 +1,11 @@
+import { parseAmountOrThrow } from "@/application/amount";
 import type { MemberContext } from "@/application/context";
 import { badRequest, notFound, parseOrThrow } from "@/application/errors";
 import type { ExpenseFilters, Repositories } from "@/application/ports/repositories";
 import { expenseInput } from "@/application/validation";
+import { idArg } from "@/application/use-cases/args";
+import { isValidMonthKey } from "@/domain/dates";
 import type { Expense } from "@/domain/entities";
-import { toMinor } from "@/domain/money";
 
 /**
  * Household expenses. Every use case takes the caller's MemberContext and is
@@ -33,56 +35,121 @@ export function createExpenseUseCases(repos: Repositories) {
     }
   }
 
-  function parseAmount(amount: string, currency: string) {
-    const minor = toMinor(amount, currency);
-    if (minor === null || minor <= 0) throw badRequest("Enter an amount above zero", { amount: ["Enter an amount above zero"] });
-    return minor;
+  /**
+   * Normalise the participant list to what gets stored.
+   *
+   * "Everyone" is stored as *no rows*, not as a snapshot of today's members —
+   * so an expense marked for the whole household keeps meaning that as people
+   * join and leave. A subset is stored explicitly.
+   *
+   * - Omitted (`undefined`): a new expense is for everyone; an edit keeps the
+   *   list it had — a client that doesn't know about participants must never
+   *   silently re-split an expense. Returns `undefined` for "leave as is".
+   * - A list replaces it. Exactly the active members collapses to "everyone";
+   *   a list that also names someone who has left stays explicit.
+   * - New names must be active members. Someone who has since left may stay on
+   *   an expense they were already on, because they really were there.
+   */
+  async function resolveParticipants(
+    ctx: MemberContext,
+    input: string[] | undefined,
+    existing?: string[],
+  ): Promise<string[] | undefined> {
+    if (input === undefined) return existing ? undefined : [];
+
+    const ids = [...new Set(input)];
+    if (ids.length === 0) throw badRequest("Pick who this was for", { participantMemberIds: ["Pick at least one person"] });
+
+    const active = await repos.members.listActive(ctx.householdId);
+    const activeIds = new Set(active.map((m) => m.id));
+    const kept = new Set(existing ?? []);
+    for (const id of ids) {
+      if (activeIds.has(id) || kept.has(id)) continue;
+      const member = await repos.members.findById(id, ctx.householdId);
+      if (!member) throw badRequest("That person is not in your household", { participantMemberIds: ["Not in your household"] });
+      throw badRequest(`${member.displayName} has left the household`, {
+        participantMemberIds: [`${member.displayName} has left — pick people who are still in the household`],
+      });
+    }
+    // Everyone selected is the same as no restriction at all.
+    if (ids.length === activeIds.size && ids.every((id) => activeIds.has(id))) return [];
+    return ids;
+  }
+
+  /**
+   * Reuse the household's casing of a label it already uses, so "groceries"
+   * joins "Groceries" instead of becoming a second label. The expense being
+   * edited doesn't count, so the casing of a one-off can still be fixed.
+   */
+  async function canonicalLabel(ctx: MemberContext, label: string | null | undefined, expenseId?: string) {
+    if (!label) return null;
+    return (await repos.expenses.matchLabel(ctx.householdId, label, expenseId)) ?? label;
+  }
+
+  function checkFilters(filters: ExpenseFilters) {
+    if (filters.month !== undefined && !isValidMonthKey(filters.month)) {
+      throw badRequest("Use a month like 2026-09", { month: ["Use a month like 2026-09"] });
+    }
+    return filters;
   }
 
   return {
-    list: (ctx: MemberContext, filters: ExpenseFilters = {}) => repos.expenses.list(ctx.householdId, filters),
+    async list(ctx: MemberContext, filters: ExpenseFilters = {}) {
+      return repos.expenses.list(ctx.householdId, checkFilters(filters));
+    },
     /** Total + count for a filter (same conditions as `list`, so headers always match the rows). */
-    aggregate: (ctx: MemberContext, filters: ExpenseFilters = {}) => repos.expenses.aggregate(ctx.householdId, filters),
+    async aggregate(ctx: MemberContext, filters: ExpenseFilters = {}) {
+      return repos.expenses.aggregate(ctx.householdId, checkFilters(filters));
+    },
     months: (ctx: MemberContext) => repos.expenses.months(ctx.householdId),
 
     async get(ctx: MemberContext, id: string) {
-      const row = await repos.expenses.findById(id, ctx.householdId);
+      const row = await repos.expenses.findById(idArg(id, "Expense"), ctx.householdId);
       if (!row) throw notFound("Expense");
       return row;
     },
 
     async create(ctx: MemberContext, input: unknown): Promise<Expense> {
-      const { itemId, paidByMemberId, amount, date, label, note } = parseOrThrow(expenseInput, input);
+      const { itemId, paidByMemberId, amount, date, label, note, participantMemberIds } = parseOrThrow(expenseInput, input);
       await validateRefs(ctx, itemId, paidByMemberId);
-      return repos.expenses.create({
-        householdId: ctx.householdId,
-        itemId,
-        paidByMemberId,
-        amountMinor: parseAmount(amount, ctx.household.currency),
-        date,
-        label: label || null,
-        note: note || null,
-        createdByMemberId: ctx.member.id,
-      });
+      const participants = (await resolveParticipants(ctx, participantMemberIds)) ?? [];
+      return repos.expenses.create(
+        {
+          householdId: ctx.householdId,
+          itemId,
+          paidByMemberId,
+          amountMinor: parseAmountOrThrow(amount, ctx.household.currency),
+          date,
+          label: await canonicalLabel(ctx, label),
+          note: note || null,
+          createdByMemberId: ctx.member.id,
+        },
+        participants,
+      );
     },
 
     async update(ctx: MemberContext, id: string, input: unknown): Promise<Expense> {
-      const existing = await repos.expenses.findById(id, ctx.householdId);
+      const existing = await repos.expenses.findById(idArg(id, "Expense"), ctx.householdId);
       if (!existing) throw notFound("Expense");
-      const { itemId, paidByMemberId, amount, date, label, note } = parseOrThrow(expenseInput, input);
+      const { itemId, paidByMemberId, amount, date, label, note, participantMemberIds } = parseOrThrow(expenseInput, input);
       await validateRefs(ctx, itemId, paidByMemberId, existing);
-      return repos.expenses.update(id, {
-        itemId,
-        paidByMemberId,
-        amountMinor: parseAmount(amount, ctx.household.currency),
-        date,
-        label: label || null,
-        note: note || null,
-      });
+      const participants = await resolveParticipants(ctx, participantMemberIds, existing.participantMemberIds);
+      return repos.expenses.update(
+        id,
+        {
+          itemId,
+          paidByMemberId,
+          amountMinor: parseAmountOrThrow(amount, ctx.household.currency),
+          date,
+          label: await canonicalLabel(ctx, label, id),
+          note: note || null,
+        },
+        participants,
+      );
     },
 
     async delete(ctx: MemberContext, id: string): Promise<void> {
-      if (!(await repos.expenses.delete(id, ctx.householdId))) throw notFound("Expense");
+      if (!(await repos.expenses.delete(idArg(id, "Expense"), ctx.householdId))) throw notFound("Expense");
     },
 
     /** Label suggestions per active item, and every label used in the household. */

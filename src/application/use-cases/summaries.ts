@@ -1,5 +1,5 @@
 import type { MemberContext } from "@/application/context";
-import { notFound } from "@/application/errors";
+import { badRequest, notFound } from "@/application/errors";
 import type { Repositories } from "@/application/ports/repositories";
 import type { PersonalContext } from "@/application/use-cases/personal";
 import {
@@ -7,14 +7,16 @@ import {
   categorySpend,
   type BudgetStatus,
 } from "@/domain/budget";
+import { EARLIEST_ENTRY_DATE } from "@/domain/constants";
 import {
   currentMonthKey,
+  isValidMonthKey,
   monthRange,
   shiftMonthKey,
   startOfYearISO,
   todayISO,
 } from "@/domain/dates";
-import type { Item, Member } from "@/domain/entities";
+import type { Item, Member, MemberPeriod } from "@/domain/entities";
 import {
   costOfOwnership,
   filterRange,
@@ -24,12 +26,14 @@ import {
   labelBreakdown,
   memberTotals,
   monthlySeries,
+  presenceFromPeriods,
   presenceOf,
   rankItems,
   sumMinor,
   type DateRange,
   type ExpenseRow,
   type LabelTotal,
+  type MemberPresence,
   type MonthPoint,
   type Ownership,
 } from "@/domain/stats";
@@ -40,15 +44,34 @@ import {
  * dashboards and the mobile API return exactly the same numbers.
  */
 
-const MONTH_RE = /^\d{4}-\d{2}$/;
-export const resolveMonth = (month?: string) =>
-  month && MONTH_RE.test(month) ? month : currentMonthKey();
+/**
+ * `?month=YYYY-MM`, or the current month when absent. Anything else — "2026-13",
+ * "2026-9", "garbage", a year before 2000 or more than a year ahead — is a 400,
+ * never a silent fallback or a nonsense month.
+ */
+export function resolveMonth(month?: string, now = new Date()): string {
+  if (month === undefined || month === "") return currentMonthKey(now);
+  const latest = `${now.getFullYear() + 1}-12`;
+  if (!isValidMonthKey(month) || month < EARLIEST_ENTRY_DATE.slice(0, 7) || month > latest) {
+    throw badRequest("month must be a real month as YYYY-MM, e.g. 2026-09", { month: ["Use YYYY-MM, e.g. 2026-09"] });
+  }
+  return month;
+}
+
+/** Jan 1 of the month's year to the month's last day — the same "year" everywhere. */
+const yearToMonth = (month: string): DateRange => ({ from: `${month.slice(0, 4)}-01-01`, to: monthRange(month).to });
 
 export type MemberSummary = {
   memberId: string;
   displayName: string;
   color: string;
   role: "owner" | "member";
+  /** Has left the household. Listed only when they paid or owed something in the range. */
+  former: boolean;
+  /** "Member since": the start of their first membership period (YYYY-MM-DD), when known. */
+  since: string | null;
+  /** When a former member left (end of their last period, YYYY-MM-DD). */
+  leftOn: string | null;
   paid: number;
   fairShare: number;
   delta: number;
@@ -87,26 +110,79 @@ export type DashboardSummary = {
   series: MonthPoint[];
 };
 
+/**
+ * Fair share over **everyone who was ever a member** (`listAll`), so a leaver
+ * keeps their share of what happened while they were here instead of it moving
+ * onto the people who stayed. Active members are always listed; former members
+ * only when they paid or owed something in the range — so the listed deltas
+ * always sum to zero. Order is stable (join order, active first), never by
+ * amount, so a person stays in the same place across ranges.
+ */
+/**
+ * Who was in the household when: from membership periods, or — for a member
+ * with none recorded (created outside the use cases) — the legacy
+ * joined/left heuristic.
+ */
+function presences(
+  allMembers: Member[],
+  periods: MemberPeriod[],
+  rows: ExpenseRow[],
+  householdCreatedAt: Date,
+): MemberPresence[] {
+  const byMember = new Map<string, MemberPeriod[]>();
+  for (const p of periods) byMember.set(p.memberId, [...(byMember.get(p.memberId) ?? []), p]);
+  const fromPeriods = new Map(
+    presenceFromPeriods(
+      allMembers.filter((m) => byMember.has(m.id)).map((m) => ({ id: m.id, periods: byMember.get(m.id)! })),
+    ).map((p) => [p.id, p]),
+  );
+  const legacy = { householdCreatedAt, firstPaid: firstPaidDates(rows) };
+  return allMembers.map((m) => fromPeriods.get(m.id) ?? presenceOf(m, legacy));
+}
+
 function peopleTotals(
   rows: ExpenseRow[],
-  members: Member[],
+  allMembers: Member[],
+  periods: MemberPeriod[],
   householdCreatedAt: Date,
   range?: DateRange,
 ): PeopleTotals {
-  const presenceCtx = { householdCreatedAt, firstPaid: firstPaidDates(rows) };
   const t = memberTotals(
     rows,
-    members.map((m) => presenceOf(m, presenceCtx)),
+    presences(allMembers, periods, rows, householdCreatedAt),
     range,
   );
-  const byId = new Map(members.map((m) => [m.id, m]));
+  const firstStart = new Map<string, string>();
+  const lastEnd = new Map<string, string | null>();
+  for (const p of periods) {
+    if (!firstStart.has(p.memberId) || p.startDate < firstStart.get(p.memberId)!) firstStart.set(p.memberId, p.startDate);
+    const end = lastEnd.get(p.memberId);
+    if (end === undefined || (end !== null && (p.endDate === null || p.endDate > end))) lastEnd.set(p.memberId, p.endDate);
+  }
+  const byId = new Map(t.members.map((p) => [p.memberId, p]));
+  const ordered = [
+    ...allMembers.filter((m) => !m.leftAt),
+    ...allMembers.filter((m) => m.leftAt),
+  ];
   return {
     total: t.total,
     fairShare: t.fairShare,
     prorated: t.prorated,
-    members: t.members.map((p) => {
-      const m = byId.get(p.memberId)!;
-      return { ...p, displayName: m.displayName, color: m.color, role: m.role };
+    members: ordered.flatMap((m) => {
+      const p = byId.get(m.id)!;
+      const former = m.leftAt !== null;
+      if (former && p.paid === 0 && p.fairShare === 0) return [];
+      return [
+        {
+          ...p,
+          displayName: m.displayName,
+          color: m.color,
+          role: m.role,
+          former,
+          since: firstStart.get(m.id) ?? null,
+          leftOn: former ? (lastEnd.get(m.id) ?? null) : null,
+        },
+      ];
     }),
   };
 }
@@ -174,7 +250,10 @@ export type PersonalSummary = {
     status: BudgetStatus | null;
   }[];
   series: MonthPoint[];
-  /** What this user paid into their household this month (0 without a household). */
+  /**
+   * What this user paid into households this month — including one they have
+   * since left — in `householdCurrency` (0 when there is nothing to report).
+   */
   paidForHousehold: number;
   householdCurrency: string | null;
 };
@@ -186,10 +265,13 @@ export function createSummaryUseCases(repos: Repositories) {
     ctx: MemberContext,
     monthKey?: string,
   ): Promise<DashboardSummary> {
-    const month = resolveMonth(monthKey);
-    const today = todayISO();
-    const [members, items, rows] = await Promise.all([
-      repos.members.listActive(ctx.householdId),
+    // One clock read per request: "today", the month and the year can't straddle midnight.
+    const now = new Date();
+    const month = resolveMonth(monthKey, now);
+    const today = todayISO(now);
+    const [allMembers, periods, items, rows] = await Promise.all([
+      repos.members.listAll(ctx.householdId),
+      repos.members.listPeriods(ctx.householdId),
       repos.items.list(ctx.householdId, { includeArchived: true }),
       repos.expenses.rows(ctx.householdId),
     ]);
@@ -197,12 +279,7 @@ export function createSummaryUseCases(repos: Repositories) {
     const range = monthRange(month);
     const monthTotal = sumMinor(filterRange(rows, range));
     const lastMonthTotal = sumMinor(filterRange(rows, monthRange(lastMonth)));
-    const yearTotal = sumMinor(
-      filterRange(rows, {
-        from: `${month.slice(0, 4)}-01-01`,
-        to: monthRange(month).to,
-      }),
-    );
+    const yearTotal = sumMinor(filterRange(rows, yearToMonth(month)));
     const itemById = new Map(items.map((i) => [i.id, i]));
     return {
       currency: ctx.household.currency,
@@ -232,7 +309,7 @@ export function createSummaryUseCases(repos: Repositories) {
             share: r.share,
           };
         }),
-      people: peopleTotals(rows, members, ctx.household.createdAt, range),
+      people: peopleTotals(rows, allMembers, periods, ctx.household.createdAt, range),
       series: monthlySeries(rows, 12, month),
     };
   }
@@ -243,7 +320,8 @@ export function createSummaryUseCases(repos: Repositories) {
       repos.items.list(ctx.householdId, { includeArchived: true }),
       repos.expenses.rows(ctx.householdId),
     ]);
-    const year = itemTotals(rows, { from: startOfYearISO(), to: todayISO() });
+    const now = new Date();
+    const year = itemTotals(rows, { from: startOfYearISO(now), to: todayISO(now) });
     const all = itemTotals(rows);
     const overview = list.map((item) => ({
       item,
@@ -261,13 +339,15 @@ export function createSummaryUseCases(repos: Repositories) {
   ): Promise<ItemSummary> {
     const item = await repos.items.findById(itemId, ctx.householdId);
     if (!item) throw notFound("Item");
-    const month = resolveMonth(monthKey);
-    const today = todayISO();
-    const [allMembers, allRows] = await Promise.all([
+    // One clock read per request: "today", the month and the year can't straddle midnight.
+    const now = new Date();
+    const month = resolveMonth(monthKey, now);
+    const today = todayISO(now);
+    // Only this item's rows (uses the expenses_item_date index), never the whole household's history.
+    const [allMembers, rows] = await Promise.all([
       repos.members.listAll(ctx.householdId),
-      repos.expenses.rows(ctx.householdId),
+      repos.households.itemExpenseRows(ctx.householdId, itemId),
     ]);
-    const rows = allRows.filter((r) => r.itemId === itemId);
     const byId = new Map(allMembers.map((m) => [m.id, m]));
     const payers = memberTotals(
       rows,
@@ -289,9 +369,7 @@ export function createSummaryUseCases(repos: Repositories) {
       currency: ctx.household.currency,
       month,
       monthTotal: sumMinor(filterRange(rows, monthRange(month))),
-      yearTotal: sumMinor(
-        filterRange(rows, { from: startOfYearISO(), to: today }),
-      ),
+      yearTotal: sumMinor(filterRange(rows, yearToMonth(month))),
       allTimeTotal: sumMinor(rows),
       expenseCount: rows.length,
       ownership: costOfOwnership(item, rows, today),
@@ -305,21 +383,23 @@ export function createSummaryUseCases(repos: Repositories) {
     ctx: MemberContext,
     rangeKey: PeopleRange = "year",
   ): Promise<PeopleSummary> {
-    const month = currentMonthKey();
-    const today = todayISO();
+    const now = new Date();
+    const month = currentMonthKey(now);
+    const today = todayISO(now);
     const range: DateRange =
       rangeKey === "month"
         ? monthRange(month)
         : rangeKey === "year"
-          ? { from: startOfYearISO(), to: today }
+          ? { from: startOfYearISO(now), to: today }
           : { to: today };
-    const [members, allMembers, items, rows] = await Promise.all([
-      repos.members.listActive(ctx.householdId),
+    const [allMembers, periods, items, rows] = await Promise.all([
       repos.members.listAll(ctx.householdId),
+      repos.members.listPeriods(ctx.householdId),
       repos.items.list(ctx.householdId, { includeArchived: true }),
       repos.expenses.rows(ctx.householdId),
     ]);
-    const totals = peopleTotals(rows, members, ctx.household.createdAt, range);
+    const members = allMembers.filter((m) => !m.leftAt);
+    const totals = peopleTotals(rows, allMembers, periods, ctx.household.createdAt, range);
     const matrix = itemMemberMatrix(rows, range);
     const columns = [
       ...members,
@@ -369,23 +449,25 @@ export function createSummaryUseCases(repos: Repositories) {
     ctx: PersonalContext,
     monthKey?: string,
   ): Promise<PersonalSummary> {
-    const month = resolveMonth(monthKey);
-    const today = todayISO();
+    // One clock read per request: "today", the month and the year can't straddle midnight.
+    const now = new Date();
+    const month = resolveMonth(monthKey, now);
+    const today = todayISO(now);
     const range = monthRange(month);
-    const membership = await repos.members.findActiveByUser(ctx.userId);
-    const household = membership
-      ? {
-          householdId: membership.householdId,
-          memberId: membership.id,
-          currency: membership.household.currency,
-        }
-      : null;
-    const [categories, rows, householdRows] = await Promise.all([
+    // Every membership, not just the active one: leaving must not erase what
+    // you paid in the months you were there. Summed in one currency — the
+    // current household's, else the most recent one's.
+    const memberships = await repos.members.listByUser(ctx.userId);
+    const current = memberships.find((m) => !m.leftAt) ?? memberships.at(-1) ?? null;
+    const householdCurrency = current?.household.currency ?? null;
+    const [categories, rows, paidInHouseholds] = await Promise.all([
       repos.personal.listCategories(ctx.userId, { includeArchived: true }),
       repos.personal.rows(ctx.userId),
-      household
-        ? repos.expenses.rows(household.householdId)
-        : Promise.resolve([] as ExpenseRow[]),
+      Promise.all(
+        memberships
+          .filter((m) => m.household.currency === householdCurrency)
+          .map((m) => repos.expenses.aggregate(m.householdId, { memberId: m.id, month })),
+      ),
     ]);
     const monthTotal = sumMinor(filterRange(rows, range));
     return {
@@ -417,14 +499,8 @@ export function createSummaryUseCases(repos: Repositories) {
         }),
       ),
       series: monthlySeries(rows, 12, month),
-      paidForHousehold: household
-        ? sumMinor(
-            filterRange(householdRows, range).filter(
-              (r) => r.paidByMemberId === household.memberId,
-            ),
-          )
-        : 0,
-      householdCurrency: household?.currency ?? null,
+      paidForHousehold: sumMinor(paidInHouseholds.map((a) => ({ amountMinor: a.total }))),
+      householdCurrency,
     };
   }
 }

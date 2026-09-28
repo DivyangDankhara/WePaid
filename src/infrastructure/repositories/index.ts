@@ -1,5 +1,6 @@
 import type { Repositories } from "@/application/ports/repositories";
 import { drizzleExpenses } from "./drizzle-expenses";
+import { drizzleFriends } from "./drizzle-friends";
 import { drizzleHouseholds, drizzleMembers } from "./drizzle-household";
 import { drizzleItems } from "./drizzle-items";
 import { drizzlePersonal } from "./drizzle-personal";
@@ -11,4 +12,5 @@ export const drizzleRepositories: Repositories = {
   items: drizzleItems,
   expenses: drizzleExpenses,
   personal: drizzlePersonal,
+  friends: drizzleFriends,
 };

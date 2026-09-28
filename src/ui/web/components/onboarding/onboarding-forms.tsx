@@ -15,9 +15,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/web/components/ui
 import { CURRENCIES } from "@/domain/constants";
 import { householdInput, inviteCodeInput, type HouseholdInput } from "@/application/validation";
 
-export function OnboardingForms() {
+/** `join`: open on "Join with a code" (they arrived with an invite), with `code` filled in when known. */
+export function OnboardingForms({ join = false, code = null }: { join?: boolean; code?: string | null }) {
   return (
-    <Tabs defaultValue="create">
+    <Tabs defaultValue={join ? "join" : "create"}>
       <TabsList className="w-full">
         <TabsTrigger value="create" className="flex-1">
           Create a household
@@ -30,7 +31,7 @@ export function OnboardingForms() {
         <CreateForm />
       </TabsContent>
       <TabsContent value="join" className="mt-4">
-        <JoinForm />
+        <JoinForm initialCode={code ?? ""} autoFocus={join} />
       </TabsContent>
     </Tabs>
   );
@@ -91,13 +92,15 @@ function CreateForm() {
 
 type JoinValues = z.input<typeof inviteCodeInput>;
 
-function JoinForm() {
+function JoinForm({ initialCode, autoFocus }: { initialCode: string; autoFocus: boolean }) {
   const [serverError, setServerError] = useState<string | null>(null);
   const form = useForm<JoinValues>({
     resolver: zodResolver(inviteCodeInput),
-    defaultValues: { code: "" },
+    defaultValues: { code: initialCode },
   });
 
+  // No maxLength: codes arrive pasted from chat as "gb3r uy6y", " GB3R-UY6Y" … and a limit would cut off
+  // real characters before the schema strips the spacing. What gets submitted is the normalised code.
   const onSubmit = form.handleSubmit(async (values) => {
     setServerError(null);
     const res = await joinHousehold(values);
@@ -119,9 +122,10 @@ function JoinForm() {
                 id="invite-code"
                 placeholder="ABCD2345"
                 autoCapitalize="characters"
+                autoComplete="off"
                 autoCorrect="off"
                 spellCheck={false}
-                maxLength={8}
+                autoFocus={autoFocus}
                 className="tnum text-center text-lg font-semibold tracking-[0.3em] uppercase"
                 {...form.register("code")}
               />

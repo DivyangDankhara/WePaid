@@ -4,6 +4,7 @@ import { useTransition } from "react";
 import { ArchiveIcon, ArchiveRestoreIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { deleteItem, setItemArchived } from "@/interface/web/actions/items";
+import { isActionRedirect } from "@/ui/web/components/app/action-redirect";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -70,8 +71,14 @@ export function ItemDangerZone({
                   variant="destructive"
                   onClick={() =>
                     start(async () => {
-                      const res = await deleteItem(itemId);
-                      if (res && !res.ok) toast.error(res.error);
+                      try {
+                        const res = await deleteItem(itemId);
+                        if (res && !res.ok) toast.error(res.error);
+                      } catch (error) {
+                        // Deleting redirects to /items, which is how success arrives.
+                        if (!isActionRedirect(error)) throw error;
+                        toast.success(`${name} deleted`);
+                      }
                     })
                   }
                 >

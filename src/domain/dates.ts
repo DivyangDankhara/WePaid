@@ -10,6 +10,21 @@ export function todayISO(now = new Date()): string {
   return toISODate(now);
 }
 
+/** "2026-09-30" + 1 → "2026-10-01". Calendar arithmetic in UTC, so DST can never skip or repeat a day. */
+export function addDaysISO(iso: string, days: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`;
+}
+
+/**
+ * The latest date anyone may enter: tomorrow on the server's calendar. The
+ * extra day lets someone east of the server's time zone enter their "today".
+ */
+export function latestEntryDateISO(now = new Date()): string {
+  return addDaysISO(todayISO(now), 1);
+}
+
 /** "2026-09-21" → "2026-09" */
 export function monthKey(iso: string): string {
   return iso.slice(0, 7);
@@ -52,6 +67,11 @@ export function monthsBetween(fromISO: string, toISO: string): number {
   const [fy, fm] = fromISO.split("-").map(Number);
   const [ty, tm] = toISO.split("-").map(Number);
   return Math.max(1, (ty - fy) * 12 + (tm - fm) + 1);
+}
+
+/** "2026-09" → true; "2026-13", "2026-9", "abc" → false. */
+export function isValidMonthKey(s: string): boolean {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
 }
 
 export function isValidISODate(s: string): boolean {

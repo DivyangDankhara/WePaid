@@ -1,0 +1,41 @@
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import type { z } from "zod";
+import { accountNameInput, signUpInput } from "@/application/validation";
+
+/**
+ * The app's account rules, enforced on Better Auth's own endpoints — the web
+ * forms check them too, but /api/auth/* is reachable directly. Same zod
+ * schemas as the forms, so the messages match:
+ *   name: trimmed, 1–60 characters (stored trimmed)
+ *   new password: 8+ characters that aren't all whitespace, at most 128
+ */
+const signUpName = signUpInput.shape.name;
+const accountName = accountNameInput.shape.name;
+const newPassword = signUpInput.shape.password;
+
+function check<T extends z.ZodTypeAny>(schema: T, value: unknown, code: string): z.output<T> {
+  const r = schema.safeParse(value);
+  if (!r.success) throw APIError.from("BAD_REQUEST", { code, message: r.error.issues[0]?.message ?? "Check this field" });
+  return r.data;
+}
+
+export const accountRules = createAuthMiddleware(async (ctx) => {
+  const body = ctx.body as Record<string, unknown> | undefined;
+  if (!body || typeof body !== "object") return;
+  switch (ctx.path) {
+    case "/sign-up/email": {
+      const name = check(signUpName, body.name, "INVALID_NAME");
+      check(newPassword, body.password, "INVALID_PASSWORD");
+      return { context: { body: { ...body, name } } };
+    }
+    case "/update-user": {
+      if (body.name === undefined) return;
+      const name = check(accountName, body.name, "INVALID_NAME");
+      return { context: { body: { ...body, name } } };
+    }
+    case "/change-password":
+    case "/reset-password":
+      check(newPassword, body.newPassword, "INVALID_PASSWORD");
+      return;
+  }
+});

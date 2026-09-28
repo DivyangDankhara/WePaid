@@ -53,7 +53,9 @@ src/
 ### `src/domain` — pure
 Plain TypeScript types (`entities.ts`) and pure functions: money (integer minor
 units, `toMinor`/`formatMoney`), dates (`YYYY-MM-DD`, month ranges), `stats.ts`
-(item/member totals, tenure-pro-rated fair share), `budget.ts` (pacing). Fully
+(item/member totals, tenure-pro-rated fair share), `budget.ts` (pacing),
+`split.ts` (dividing an amount so the parts always sum to the total) and
+`balances.ts` (netting who-owes-whom into one figure per person). Fully
 unit-tested. Imports nothing from other layers or from Node/Next. Safe to bundle
 into a mobile app.
 
@@ -71,6 +73,11 @@ into a mobile app.
 - `use-cases/summaries.ts` builds the read models (dashboard, item, people,
   personal). Web pages render them; the API returns them verbatim — there is no
   second aggregation path.
+- `use-cases/friends.ts` owns the third ledger: friendships, groups, shared
+  expenses and settlements. Two invariants live here — **consent** (you may only
+  name an accepted friend or a household member on an expense) and
+  **containment** (a shared expense is visible only to its participants and never
+  reaches household totals, even when everyone on it lives in the same house).
 - `dto.ts` is a type-only barrel of those read models and input types so UI
   code (web or mobile) can import shapes without importing use-case modules.
 
@@ -113,6 +120,21 @@ writes). `components/**` (shadcn + app components), `lib/` (`auth-client`,
 `utils`), `styles/globals.css`. Web UI may import `@/interface/*`,
 `@/application/{dto,validation}`, and `@/domain/*` — never infrastructure.
 
+Accessibility and ergonomics are handled in `globals.css` and the primitives,
+so individual screens don't need to repeat them:
+
+- **Tokens with checked contrast.** `--positive`/`--negative` money is ≥ 4.5:1
+  in both themes, `--input` borders are ≥ 3:1, and `--brand-foreground` is the
+  ink for anything on the brand colour. Use them rather than hard-coded
+  colours.
+- **One focus ring.** A global `:focus-visible` ring (2px, offset). Don't add
+  `outline-none` or a private ring.
+- **The `touch:` variant.** It applies on phones (< 640px) and coarse-pointer
+  devices. Primitives use it to reach 44px targets and 16px form text (which
+  stops iOS zooming on focus). Use `touch:min-h-11` on a hand-made control,
+  and keep desktop density with plain classes.
+- **12px minimum** for text, badges included.
+
 ### `src/ui/mobile` — reserved for the native app
 Contains a framework-free typed client for `/api/v1` (`api/client.ts`,
 `api/http.ts`, `api/types.ts`) and a README describing how to bootstrap the app.
@@ -145,9 +167,11 @@ repository, or a controller bypasses the container. Test files are exempt.
 | `application` | `domain` |
 | `infrastructure` | `application`, `domain` |
 | `interface` | `application`, `domain`, `@/infrastructure/container` only |
-| `ui/web` | `interface`, `application` (dto/validation), `domain` |
-| `ui/mobile` | `domain`, `application` (dto/validation) |
-| `app` | `ui/web/screens`, `interface` |
+| `ui/web` | `interface`, `application` (dto/validation), `domain`, `ui/web` — an allowlist |
+| `ui/mobile` | `domain`, `application` (dto/validation), its own files — an allowlist; no npm packages |
+| `app` | `ui/web/screens`, `interface/http` — an allowlist; only `app/api/auth/**` may import `infrastructure/auth/better-auth` |
+
+Relative `../` imports are banned in `ui` and `app`, so an import can't slip past these rules by path.
 
 ## Tests that guard the seams
 
@@ -167,6 +191,7 @@ repository, or a controller bypasses the container. Test files are exempt.
 | Add a new endpoint | use case (logic) → `interface/http/controllers/*` (3 lines) → `src/app/api/v1/.../route.ts` (re-export) → optionally a server action |
 | Add a new dashboard number | `domain/stats.ts` (pure, tested) → `application/use-cases/summaries.ts` → screen + API get it |
 | Change who can do what | the use case — never in a screen, action or controller |
+| Change how an expense splits | `domain/split.ts` (pure, tested) → `use-cases/friends.ts` |
 | Swap SQLite for Postgres | new `infrastructure/repositories/*` implementing the ports, one line in `container.ts` |
 | Start the mobile app | `src/ui/mobile/` — see its README; use `createApi()` |
 

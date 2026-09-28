@@ -11,9 +11,13 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/ui/web/components/u
 import { Input } from "@/ui/web/components/ui/input";
 import { Spinner } from "@/ui/web/components/ui/spinner";
 import { signIn, signUp } from "@/ui/web/lib/auth-client";
+import { withNext } from "@/ui/web/components/auth/next-path";
 import { signInInput, signUpInput, type SignInInput, type SignUpInput } from "@/application/validation";
 
-export function LoginForm() {
+const linkClass = "font-medium text-foreground underline underline-offset-4 hover:no-underline touch:py-3";
+
+/** `next`: a same-site path (already checked by the page) to return to after signing in. */
+export function LoginForm({ next = null }: { next?: string | null }) {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const form = useForm<SignInInput>({
@@ -28,7 +32,7 @@ export function LoginForm() {
       setServerError(error.message ?? "Could not sign in");
       return;
     }
-    router.push("/home");
+    router.push(next ?? "/home");
     router.refresh();
   });
 
@@ -36,7 +40,7 @@ export function LoginForm() {
     <Card>
       <CardHeader>
         <CardTitle>Welcome back</CardTitle>
-        <CardDescription>Sign in to your household.</CardDescription>
+        <CardDescription>{next ? "Sign in to pick up where you left off." : "Sign in to your household."}</CardDescription>
       </CardHeader>
       <CardContent>
         <form id="login" onSubmit={onSubmit} noValidate>
@@ -62,7 +66,7 @@ export function LoginForm() {
         </Button>
         <p className="text-center text-sm text-muted-foreground">
           New here?{" "}
-          <Link href="/signup" className="font-medium text-foreground underline-offset-4 hover:underline">
+          <Link href={withNext("/signup", next)} className="font-medium text-foreground underline-offset-4 hover:underline touch:py-3">
             Create an account
           </Link>
         </p>
@@ -71,30 +75,48 @@ export function LoginForm() {
   );
 }
 
-export function SignupForm() {
+/**
+ * `join`: they came to join a household (an invite code), so the copy says so
+ * and onboarding opens on its Join tab — with `code` filled in when known.
+ */
+export function SignupForm({ next = null, join = false, code = null }: { next?: string | null; join?: boolean; code?: string | null }) {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [emailTaken, setEmailTaken] = useState(false);
   const form = useForm<SignUpInput>({
     resolver: zodResolver(signUpInput),
     defaultValues: { name: "", email: "", password: "" },
   });
 
+  const onboarding = join ? `/onboarding?join=1${code ? `&code=${encodeURIComponent(code)}` : ""}` : "/onboarding";
+  // Someone who already has an account signs in instead, and still lands where they were going.
+  const signInHref = withNext("/login", next ?? (join ? onboarding : null));
+
   const onSubmit = form.handleSubmit(async (values) => {
     setServerError(null);
+    setEmailTaken(false);
     const { error } = await signUp.email({ name: values.name, email: values.email, password: values.password });
     if (error) {
-      setServerError(error.message ?? "Could not create your account");
+      if (error.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" || error.code === "USER_ALREADY_EXISTS") setEmailTaken(true);
+      // The server enforces the same rules as the form; show its answer on the field it is about.
+      else if (error.code === "INVALID_NAME") form.setError("name", { message: error.message });
+      else if (error.code === "INVALID_PASSWORD") form.setError("password", { message: error.message });
+      else setServerError(error.message ?? "Could not create your account");
       return;
     }
-    router.push("/onboarding");
+    router.push(onboarding);
     router.refresh();
   });
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Create your account</CardTitle>
-        <CardDescription>Then create a household or join one with an invite code.</CardDescription>
+        <CardTitle>{join ? "Create your account to join" : "Create your account"}</CardTitle>
+        <CardDescription>
+          {join
+            ? "Next you’ll enter the invite code you were sent, and you’re in."
+            : "Then create a household or join one with an invite code."}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <form id="signup" onSubmit={onSubmit} noValidate>
@@ -104,10 +126,18 @@ export function SignupForm() {
               <Input id="name" autoComplete="name" placeholder="As the household knows you" {...form.register("name")} />
               <FieldError errors={[form.formState.errors.name]} />
             </Field>
-            <Field data-invalid={!!form.formState.errors.email}>
+            <Field data-invalid={!!form.formState.errors.email || emailTaken}>
               <FieldLabel htmlFor="email">Email</FieldLabel>
               <Input id="email" type="email" autoComplete="email" inputMode="email" {...form.register("email")} />
               <FieldError errors={[form.formState.errors.email]} />
+              {emailTaken ? (
+                <FieldError>
+                  An account with this email already exists.{" "}
+                  <Link href={signInHref} className={linkClass}>
+                    Sign in instead
+                  </Link>
+                </FieldError>
+              ) : null}
             </Field>
             <Field data-invalid={!!form.formState.errors.password}>
               <FieldLabel htmlFor="password">Password</FieldLabel>
@@ -125,7 +155,7 @@ export function SignupForm() {
         </Button>
         <p className="text-center text-sm text-muted-foreground">
           Already have one?{" "}
-          <Link href="/login" className="font-medium text-foreground underline-offset-4 hover:underline">
+          <Link href={signInHref} className="font-medium text-foreground underline-offset-4 hover:underline touch:py-3">
             Sign in
           </Link>
         </p>

@@ -24,8 +24,9 @@ export function UserMenu({ name, color, email }: { name: string; color: string; 
 
   return (
     <DropdownMenu>
+      {/* 32px avatar, 44px target on touch; the negative margin keeps the header layout as it was. */}
       <DropdownMenuTrigger
-        className="rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="inline-flex items-center justify-center rounded-full touch:-m-1.5 touch:size-11"
         aria-label="Account menu"
       >
         <MemberAvatar name={name} color={color} />

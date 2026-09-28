@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { deleteExpense } from "@/interface/web/actions/expenses";
@@ -33,6 +33,8 @@ type Props = {
 export function ExpenseSheet({ expense, onOpenChange, items, members, labelSuggestions, currency, currentMemberId }: Props) {
   const [deleting, startDelete] = useTransition();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // Open on the title, not the amount: tapping a row to look at it shouldn't pop the keyboard.
+  const titleRef = useRef<HTMLHeadingElement>(null);
 
   // Editing an expense on an archived item must still show that item as an option.
   const formItems = expense && !items.some((i) => i.id === expense.itemId)
@@ -41,11 +43,13 @@ export function ExpenseSheet({ expense, onOpenChange, items, members, labelSugge
 
   return (
     <Sheet open={!!expense} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
+      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md" initialFocus={titleRef}>
         {expense ? (
           <>
             <SheetHeader className="pr-12">
-              <SheetTitle>Edit expense</SheetTitle>
+              <SheetTitle ref={titleRef} tabIndex={-1} className="outline-none">
+                Edit expense
+              </SheetTitle>
               <SheetDescription>
                 {expense.item.name} · {formatDateFull(expense.date)}
               </SheetDescription>

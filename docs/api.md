@@ -19,11 +19,22 @@
   | 403 | `forbidden` | owner-only action |
   | 404 | `not_found` | not yours or doesn't exist (same response either way) |
   | 409 | `conflict` | e.g. already in a household, item has expenses |
+  | 404 | `not_found` | also returned for any unknown `/api/v1` path, for every method |
+  | 415 | `unsupported_media_type` | a request body that isn't `application/json` (an empty body needs no content type) |
 
-- **Money**: always integer *minor units* (`amountMinor` = paise/cents) in responses. Inputs take a human string (`"1500"`, `"1,500.50"`) — the server parses it in the ledger's currency. Never send floats.
-- **Dates**: `YYYY-MM-DD` strings. Months: `YYYY-MM`. Timestamps (`createdAt` etc.): ISO 8601.
+- **Money**: always integer *minor units* (`amountMinor` = paise/cents) in responses. Inputs take a human string, parsed strictly in the ledger's currency:
+  - plain digits with one `.` decimal (`"1500"`, `"1500.50"`);
+  - Indian or western comma grouping (`"1,50,000"`, `"150,000.50"`);
+  - a decimal comma (`"12,50"` = 12.50). This is unambiguous because grouping commas are always followed by exactly three digits.
+
+  One currency mark before or after the number is fine (`"₹1,500"`). Anything else is a `validation_error` and is never silently reinterpreted: `"1e3"`, `"12abc34"`, `"10/2"`, or more decimals than the currency has. The maximum is **1e11 minor units** (₹100 crore / $1bn / ¥100bn). For optional money (budgets, purchase prices), send blank or `null` for "none"; `"0"` is rejected. Never send floats.
+- **Dates**: `YYYY-MM-DD` strings.
+  - Expense, personal-expense, shared-expense and settlement dates must fall between `2000-01-01` and tomorrow on the server's calendar; the extra day absorbs time zones.
+  - Item purchase dates can go back to `1950-01-01`.
+  - Months are `YYYY-MM`. A `?month=` that isn't a real month (`2026-13`) returns 400.
+  - Timestamps (`createdAt` etc.) are ISO 8601.
 - **Pagination**: list endpoints take `limit` (≤500, default 100) and `offset`; the response header `X-Has-More: 1|0` says whether another page exists.
-- **CORS**: only needed for browser-based shells (Capacitor, Expo web). Add their origin to `TRUSTED_ORIGINS`. Native HTTP clients need nothing.
+- **CORS**: only needed for browser-based shells (Capacitor, Expo web). Add their origin to `TRUSTED_ORIGINS`. Native and script clients (no `Origin` header) need nothing.
 - **Reference data**: `GET /api/v1/meta` (no auth) returns currencies, item categories with starter labels, emoji sets, member colours, default personal categories.
 
 ## Authentication (Better Auth, `/api/auth`)
@@ -37,7 +48,14 @@ POST /api/auth/change-password    { "currentPassword", "newPassword", "revokeOth
 POST /api/auth/update-user        { "name" }
 ```
 
-Store the token securely (Keychain / EncryptedSharedPreferences). Sessions last 90 days and refresh on use. Sign-in is rate-limited.
+Store the token securely (Keychain / EncryptedSharedPreferences). Sessions last 90 days and refresh on use.
+
+- **Send the whole token.** `Authorization: Bearer` must carry the full `set-auth-token` value (`<token>.<signature>`); a bare session token is rejected with 401.
+- **Sign-out is immediate.** Signing out, or changing the password with `revokeOtherSessions`, stops a session at once, cookie or bearer.
+- **Account rules.** Names are trimmed and must be 1–60 characters. Passwords need at least 8 non-space characters, and at most 128. A violation returns `400 { code: "INVALID_NAME" | "INVALID_PASSWORD", message }`.
+- **Rate limits** apply per client IP in production: sign-in 10/min, sign-up 10 per 10 min, change-password 5/min, update-user 20/min. Past the limit you get a `429` with an `X-Retry-After` header in seconds. Behind a reverse proxy, set `AUTH_TRUSTED_PROXIES` / `AUTH_IP_HEADERS`; otherwise every user shares one bucket. `AUTH_RATE_LIMIT=on|off` overrides the default.
+- **Error shape.** `/api/auth/*` errors use Better Auth's shape, `{ code?, message }`, not the `/api/v1` one: 401 `INVALID_EMAIL_OR_PASSWORD`, 422 `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`, 403 `INVALID_ORIGIN`. The client below maps both shapes.
+- **Non-browser clients.** Scripts and apps that send no `Origin` work as they are, including Node/Bun/Deno `fetch` and React Native. Browsers keep full cross-site protection.
 
 ```bash
 TOKEN=$(curl -s -D - -o /dev/null -H 'Content-Type: application/json' \
@@ -45,6 +63,11 @@ TOKEN=$(curl -s -D - -o /dev/null -H 'Content-Type: application/json' \
   https://wepaid.example.com/api/auth/sign-in/email | awk -F': ' 'tolower($1)=="set-auth-token"{print $2}' | tr -d '\r')
 curl -H "Authorization: Bearer $TOKEN" https://wepaid.example.com/api/v1/me
 ```
+
+**Web links.** Useful for sharing:
+- `/signup?code=ABCD2345` opens sign-up, then the Join tab with the code filled in. It works as an invite link.
+- `/signup?join=1` opens the Join tab without a code.
+- `/login?next=<path on this site>` returns you to that page after signing in.
 
 ## First call: who am I
 
@@ -62,15 +85,26 @@ If `membership` is `null`, show onboarding (create or join). The personal ledger
 GET    /api/v1/household                          → { household, me, members }
 POST   /api/v1/household                          { name, currency }           → 201 { household, member }   (409 if already in one)
 PATCH  /api/v1/household                          { name, currency }           owner only
+       (409 when switching between currencies with a different number of decimals — INR ↔ JPY — once any amount exists)
 POST   /api/v1/household/join                     { code }                      → 201 { household, member }
+       (spaces, dashes and case in the code are ignored; if nobody active owns the household, the joiner becomes owner)
 POST   /api/v1/household/invite-code              owner only                    → { code }
 POST   /api/v1/household/leave                    → 204  (owner must transfer first unless alone; 409)
+                                                   last member out → 200 { inviteCode }: the code rotates, and this is the way back in
 GET    /api/v1/household/members?includeFormer=1  → [{ id, displayName, color, role, joinedAt, leftAt, isMe }]
 GET    /api/v1/household/members/me               → your member row
 PATCH  /api/v1/household/members/me               { displayName, color:"#rrggbb" }
-DELETE /api/v1/household/members/:id              owner only → 204 (soft; history kept)
-POST   /api/v1/household/members/:id/transfer-ownership   owner only → 204
+DELETE /api/v1/household/members/:id              owner only → 204 (soft; history kept; the invite code rotates)
+POST   /api/v1/household/members/:id/transfer-ownership   owner only → 204 (409 if you are no longer the owner)
+PATCH  /api/v1/household/members/:id/member-since  { memberSince: "YYYY-MM-DD" }  owner only → 204
 ```
+
+**Membership history.** Every join and leave is kept as a membership period.
+- Rejoining opens a new period; the original `joinedAt` stays, and time away is never charged.
+- The members with the earliest "member since" are the founders. They also share anything dated before it, so backfilled history always belongs to somebody.
+- The owner can correct "member since" when the default is wrong — for example, a partner who joined the day after the household was set up but was there all along.
+
+**Currency.** Changing it relabels amounts; it does not convert them. That's why switching between currencies with different decimal places is refused once amounts exist: every figure would change 100×.
 
 ## Items (the shared things)
 
@@ -78,9 +112,9 @@ POST   /api/v1/household/members/:id/transfer-ownership   owner only → 204
 GET    /api/v1/items?includeArchived=1
 POST   /api/v1/items          { name, category: "vehicle"|"appliance"|"space"|"other", emoji, purchasePrice?, purchaseDate?, notes? } → 201
 GET    /api/v1/items/:id
-PATCH  /api/v1/items/:id      same body as POST
+PATCH  /api/v1/items/:id      partial: fields you leave out keep their value; `null` clears purchase price, date or notes
 DELETE /api/v1/items/:id      → 204 only if it has no expenses (409 otherwise — archive instead)
-POST   /api/v1/items/:id/archive     { archived: true|false }
+POST   /api/v1/items/:id/archive     { archived: true|false }   (must be a boolean)
 GET    /api/v1/items/:id/summary?month=YYYY-MM
        → { item, currency, month, monthTotal, yearTotal, allTimeTotal, expenseCount,
            ownership: { purchase, running, total, months, perMonth, since },
@@ -93,13 +127,29 @@ GET    /api/v1/items/:id/summary?month=YYYY-MM
 ```http
 GET    /api/v1/expenses?item=&member=&month=YYYY-MM&label=&q=&limit=&offset=
        → [{ id, itemId, paidByMemberId, amountMinor, date, label, note, createdByMemberId, createdAt, updatedAt,
-            item: { id, name, emoji }, paidBy: { id, displayName, color } }]   (newest first; X-Has-More)
-POST   /api/v1/expenses       { itemId, paidByMemberId, amount, date, label?, note? } → 201 expense
-GET    /api/v1/expenses/:id
-PATCH  /api/v1/expenses/:id   same body as POST (an unchanged archived item / departed payer is allowed)
+            item: { id, name, emoji }, paidBy: { id, displayName, color },
+            participants: [{ memberId, displayName, color }] }]   (newest first; X-Has-More)
+POST   /api/v1/expenses       { itemId, paidByMemberId, amount, date, label?, note?, participantMemberIds? } → 201 expense
+GET    /api/v1/expenses/:id   → expense + participantMemberIds
+PATCH  /api/v1/expenses/:id   same body as POST (an unchanged archived item / departed payer is allowed;
+                              leaving out `participantMemberIds` keeps the current list)
 DELETE /api/v1/expenses/:id   → 204
 GET    /api/v1/labels         → { byItem: { [itemId]: string[] }, all: string[] }   (suggestions for the add form)
 ```
+
+**Labels.** Labels are matched without regard to case:
+- A new label is saved in the spelling the household already uses ("groceries" becomes "Groceries").
+- `?label=` matches case-insensitively, and breakdowns group case variants together.
+- `all` has one entry per label; `byItem` suggests only labels used at least twice, then the category's starter labels.
+- `?q=` treats `%`, `_` and `\` literally.
+
+**Who an expense was for.** `participants` narrows who carries a share. The expense still counts toward every household total either way.
+- **Create:** leave `participantMemberIds` out for the normal case, the whole household. `participants` then comes back empty.
+- **A subset** (the three who went out for panipuri) means only those members carry a share.
+- **Every active member** is stored as "the whole household", not as a snapshot, so it keeps meaning that as people join and leave.
+- **Update:** leaving the field out keeps the current list. To reset to the whole household, send every active member.
+- **Rejected** with a `validation_error`: an empty array, a member of another household, or someone who has left (unless they're already on the expense).
+- **A participant who later leaves** stays on it, since they really were there. Their share isn't reassigned to anyone else.
 
 Any active member can edit or delete any household expense (trust-based household; `createdByMemberId` records who entered it).
 
@@ -109,7 +159,8 @@ Any active member can edit or delete any household expense (trust-based househol
 GET /api/v1/summary?month=YYYY-MM
 → { currency, month, today, monthTotal, lastMonth, lastMonthTotal, monthDeltaPct, yearTotal, allTimeTotal, expenseCount, itemCount,
     topItems: [{ itemId, name, emoji, total, count, share }],
-    people: { total, fairShare, prorated, members: [{ memberId, displayName, color, role, paid, fairShare, delta, share, presence }] },
+    people: { total, fairShare, prorated,
+              members: [{ memberId, displayName, color, role, former, since, leftOn, paid, fairShare, delta, share, presence }] },
     series: [{ month, total, count } ×12] }
 
 GET /api/v1/people?range=month|year|all
@@ -119,13 +170,91 @@ GET /api/v1/people?range=month|year|all
               cells: { [itemId]: { [memberId]: minor } }, itemTotals, memberTotals, grand, max } }
 ```
 
-`fairShare` is each person's equal share of the period's spend, pro-rated by `presence` (fraction of the period they were in the household; founders count as always present). `delta = paid − fairShare` — positive means ahead.
+`members` includes **former members** who paid or owed something in the range (`former: true`, `leftOn`). Members are listed in join order, active members first. A leaver keeps their share of everything from while they were a member, so nobody else's past share moves when someone leaves.
+
+`fairShare` is worked out **per expense, not per period**: every expense is split equally between the people it was for — its `participants` when some were recorded, otherwise everyone who was in the household that day. So someone who joined in December owes nothing toward March's insurance, and nobody owes a share of a meal they were not at. `presence` (the fraction of the period they were a member) is still reported for display. `delta = paid − fairShare`; positive means ahead. The deltas across the listed members always sum to zero. The top-level `fairShare` is the average share of the members involved in the period.
+
+`/items/:id/summary` takes the same `?month`, and `yearTotal` runs from 1 January to the end of that month. `ownership.since` is the earlier of the purchase date and the first expense.
+
+## Friends & shared expenses (private to the people on them)
+
+*A shared expense is the third ledger: not the whole household, not only you. It is visible to its participants and **never** counts toward household totals — even when everyone on it lives in the same house. Participants must be accepted friends or active members of your household.*
+
+```http
+GET    /api/v1/friends                    → { currency, totals: [{ currency, owed, owe, net }],
+                                              friends: [{ userId, name, email, color, viaHousehold, friendshipId, since,
+                                                          balances: [{ currency, amountMinor }] }],
+                                              incoming: [{ friendshipId, user, createdAt }], outgoing: [...],
+                                              groups: [{ id, name, emoji, currency, memberCount, balances: [...] }] }
+POST   /api/v1/friends                    { email }  → 201 { status: "sent" | "accepted" }
+       (400 if no account with that email; 409 if already friends/requested.
+        A crossing request accepts instead of creating a second row.)
+GET    /api/v1/friends/participants       → [{ userId, name, email, color, viaHousehold }]
+                                              everyone you may put on an expense
+POST   /api/v1/friends/requests/:id       { accept: boolean } → 204   (only the recipient; 403 for the sender)
+DELETE /api/v1/friends/requests/:id       → 204  cancel a request, or remove a friend (409 while any currency is unsettled)
+GET    /api/v1/friends/:userId?limit=&offset=
+                                          → { friend, canShare, currency, balances, expenses, settlements,
+                                              hasMore, hasMoreExpenses, hasMoreSettlements }
+GET    /api/v1/balances                   → { totals: [{ currency, owed, owe, net }], byUser: { [userId]: { [currency]: minor } } }
+```
+
+**Balances are kept per currency and never netted across currencies.** ₹100 and $100 are two debts, not zero.
+- Each `balances` entry is signed from your side: **positive means they owe you**, negative means you owe them. An empty list means you're square.
+- `totals` has one row per currency with anything outstanding. The top-level `currency` is only your default for new expenses.
+- `friend.email` is `null` unless they are your accepted friend.
+- The ledger works with **anyone you share history with**: a friend you've since removed, a former housemate, or someone a mutual friend put on the same dinner. `canShare: false` means you can see and settle the balance, but not add a new expense with them.
+- `?limit` (1–500, default 50) and `?offset` page the expenses and settlements. Balances are always computed over the full history.
+
+### Groups (optional; a running total for a set of people)
+
+```http
+GET    /api/v1/groups                     → [{ id, name, emoji, currency, members[] }]
+POST   /api/v1/groups                     { name, emoji, currency, memberIds[] } → 201   (you are added automatically)
+GET    /api/v1/groups/:id?limit=&offset=  → { group, expenses, settlements, totals, balances[], hasMore… }   per currency, group-scoped
+PATCH  /api/v1/groups/:id                 same body (409 if a removed member still owes, or is owed by, anyone in the group)
+DELETE /api/v1/groups/:id                 → 204 only when it has no expenses or settlements (409 otherwise)
+```
+
+### Shared expenses
+
+```http
+GET    /api/v1/shared?group=&with=&month=YYYY-MM&q=&limit=&offset=
+       → [{ id, groupId, paidByUserId, paidBy, amountMinor, currency, date, label, note, splitMode,
+            shares: [{ userId, name, color, shareMinor }], group }]     (X-Has-More; `q` matches % and _ literally)
+POST   /api/v1/shared   { groupId?, paidByUserId, amount, currency, date, label?, note?,
+                          splitMode: "equal" | "exact",
+                          participants: [{ userId, amount? }] }  → 201
+GET    /api/v1/shared/:id
+PATCH  /api/v1/shared/:id    same body — any participant may edit (the same rules as creating apply)
+DELETE /api/v1/shared/:id    → 204
+```
+
+- **`splitMode: "equal"`** — send participants with no `amount`; the server divides and hands the remainder out one minor unit at a time from the front, so the shares always add back up to the total (₹1,000 over three = 333.34 / 333.33 / 333.33).
+- **`splitMode: "exact"`** — every participant needs an `amount`; a set that does not sum to the total is rejected with `validation_error`.
+- You must be among the participants, and so must the payer. Naming someone who is neither a friend nor a household member is a `validation_error`. The exception is people **already on** an expense: they stay when someone else edits it, so an edit never silently drops anyone.
+- With a `groupId`, the group must exist and you must be in it (404 otherwise), and everyone on the expense must be a member (400).
+- Reading, editing or deleting an expense you are not on returns **404**, not 403 — non-participants are not told it exists.
+
+### Settling up
+
+```http
+POST   /api/v1/settlements   { otherUserId, direction: "iPaidThem" | "theyPaidMe",
+                               amount, currency, date, note?, groupId? }  → 201
+       (404 for a group that doesn't exist or you aren't in; 400 if the other person isn't in it)
+GET    /api/v1/settlements?with=&group=&limit=&offset=   → settlements you are a party to (X-Has-More)
+DELETE /api/v1/settlements/:id   → 204  (undo)
+```
+
+A settlement is an edge pointing the opposite way to an expense, so it pays a balance down, **in its own currency only**. A partial payment leaves the remainder outstanding. Either party can record one, with anyone they share history with.
 
 ## Personal ledger (private to the user; no household needed)
 
 ```http
 GET    /api/v1/me/profile                 → { userId, currency, monthlyBudgetMinor }
 PATCH  /api/v1/me/profile                 { monthlyBudget?: "25000", currency }
+       (409 when switching to a currency with a different number of decimals once personal expenses or budgets exist —
+        amounts are relabelled, not converted)
 GET    /api/v1/me/categories?includeArchived=1
 POST   /api/v1/me/categories              { name, emoji, monthlyBudget? } → 201
 PATCH  /api/v1/me/categories/:id          same body

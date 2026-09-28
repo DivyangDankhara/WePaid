@@ -20,10 +20,13 @@ export const joinHousehold = withUser(async (user, req) => json(req, await app.h
 /** POST /household/invite-code — owner: rotate. */
 export const regenerateInviteCode = withMember(async (ctx, req) => json(req, { code: await app.household.regenerateInviteCode(ctx) }));
 
-/** POST /household/leave */
+/**
+ * POST /household/leave → 204. The last member to leave gets 200 { inviteCode }
+ * instead: the code rotates then, and the new one is the only way back in.
+ */
 export const leaveHousehold = withMember(async (ctx, req) => {
-  await app.household.leave(ctx);
-  return noContent(req);
+  const { inviteCode } = await app.household.leave(ctx);
+  return inviteCode ? json(req, { inviteCode }) : noContent(req);
 });
 
 /** GET /household/members?includeFormer=1 — never exposes other members' emails. */
@@ -39,9 +42,15 @@ export const listMembers = withMember(async (ctx, req) => {
 export const getMe = withMember(async (ctx, req) => json(req, ctx.member));
 export const updateMyProfile = withMember(async (ctx, req) => json(req, await app.household.updateProfile(ctx, await readJson(req))));
 
-/** DELETE /household/members/:id — owner: soft-remove. */
+/** DELETE /household/members/:id — owner: soft-remove. Rotates the invite code (read it again from GET /household). */
 export const removeMember = withMember(async (ctx, req, { id }) => {
   await app.household.removeMember(ctx, id);
+  return noContent(req);
+});
+
+/** PATCH /household/members/:id/member-since — owner: { memberSince: "YYYY-MM-DD" } (start of their first period). */
+export const setMemberSince = withMember(async (ctx, req, { id }) => {
+  await app.household.setMemberSince(ctx, id, await readJson(req));
   return noContent(req);
 });
 

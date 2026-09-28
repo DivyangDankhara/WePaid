@@ -1,5 +1,6 @@
 import type { Repositories } from "@/application/ports/repositories";
 import { createExpenseUseCases } from "./expenses";
+import { createFriendUseCases } from "./friends";
 import { createHouseholdUseCases } from "./household";
 import { createItemUseCases } from "./items";
 import { createPersonalUseCases } from "./personal";
@@ -12,6 +13,7 @@ export function createUseCases(repos: Repositories) {
     items: createItemUseCases(repos),
     household: createHouseholdUseCases(repos),
     personal: createPersonalUseCases(repos),
+    friends: createFriendUseCases(repos),
     summaries: createSummaryUseCases(repos),
   };
 }
