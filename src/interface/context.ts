@@ -1,7 +1,7 @@
 import "server-only";
 
-import type { MemberContext, UserContext } from "@/application/context";
-import type { PersonalContext } from "@/application/use-cases/personal";
+import type { MemberContext, UserContext } from "@wepaid/core/application/context";
+import type { PersonalContext } from "@wepaid/core/application/use-cases/personal";
 import { app, sessionGateway } from "@/interface/app";
 
 /**

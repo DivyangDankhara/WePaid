@@ -8,8 +8,8 @@ import { PageHeader } from "@/ui/web/components/app/page-header";
 import { PersonalExpenseList } from "@/ui/web/components/personal/personal-expense-list";
 import { PersonalFilters } from "@/ui/web/components/personal/personal-filters";
 import { Button } from "@/ui/web/components/ui/button";
-import { isValidMonthKey } from "@/domain/dates";
-import { formatMoney } from "@/domain/money";
+import { isValidMonthKey } from "@wepaid/core/domain/dates";
+import { formatMoney } from "@wepaid/core/domain/money";
 import { app } from "@/interface/app";
 import { requirePersonal } from "@/interface/web/session";
 
@@ -89,7 +89,13 @@ export default async function PersonalExpensesPage({ searchParams }: { searchPar
         />
       ) : (
         <>
-          <PersonalExpenseList expenses={pageRows} categories={active} labelSuggestions={labelSuggestions} currency={profile.currency} />
+          <PersonalExpenseList
+            expenses={pageRows}
+            categories={active}
+            labelSuggestions={labelSuggestions}
+            currency={profile.currency}
+            timeZone={ctx.household.timeZone}
+          />
           {page > 1 || hasMore ? (
             <div className="flex items-center justify-between text-sm">
               {page > 1 ? (

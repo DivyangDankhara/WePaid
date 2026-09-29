@@ -21,7 +21,7 @@ import {
 } from "@/ui/web/components/ui/alert-dialog";
 import { Button } from "@/ui/web/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/ui/web/components/ui/sheet";
-import { formatDateFull, relativeDay } from "@/domain/dates";
+import { formatDateFull, relativeDay } from "@wepaid/core/domain/dates";
 
 export type ListPersonalExpense = {
   id: string;
@@ -38,10 +38,12 @@ type Props = {
   categories: FormCategory[];
   labelSuggestions: Record<string, string[]>;
   currency: string;
+  /** The household's zone, so "Today" means the same day on the server and in the browser. */
+  timeZone?: string;
   className?: string;
 };
 
-export function PersonalExpenseList({ expenses, categories, labelSuggestions, currency, className }: Props) {
+export function PersonalExpenseList({ expenses, categories, labelSuggestions, currency, timeZone, className }: Props) {
   const [editing, setEditing] = useState<ListPersonalExpense | null>(null);
   const [deleting, startDelete] = useTransition();
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -68,7 +70,7 @@ export function PersonalExpenseList({ expenses, categories, labelSuggestions, cu
         {groups.map((g) => (
           <section key={g.date}>
             <header className="flex items-baseline justify-between px-1 pb-1.5 text-xs text-muted-foreground">
-              <span className="font-medium">{relativeDay(g.date)}</span>
+              <span className="font-medium">{relativeDay(g.date, undefined, timeZone)}</span>
               <Money minor={g.total} currency={currency} />
             </header>
             <ul className="divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">

@@ -1,4 +1,4 @@
-import type { Repositories } from "@/application/ports/repositories";
+import type { Repositories } from "@wepaid/core/application/ports/repositories";
 import { drizzleExpenses } from "./drizzle-expenses";
 import { drizzleFriends } from "./drizzle-friends";
 import { drizzleHouseholds, drizzleMembers } from "./drizzle-household";

@@ -12,8 +12,8 @@ import { Input } from "@/ui/web/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/ui/web/components/ui/native-select";
 import { Spinner } from "@/ui/web/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/web/components/ui/tabs";
-import { CURRENCIES } from "@/domain/constants";
-import { householdInput, inviteCodeInput, type HouseholdInput } from "@/application/validation";
+import { CURRENCIES } from "@wepaid/core/domain/constants";
+import { householdInput, inviteCodeInput, type HouseholdInput } from "@wepaid/core/application/validation";
 
 /** `join`: open on "Join with a code" (they arrived with an invite), with `code` filled in when known. */
 export function OnboardingForms({ join = false, code = null }: { join?: boolean; code?: string | null }) {
@@ -37,6 +37,15 @@ export function OnboardingForms({ join = false, code = null }: { join?: boolean;
   );
 }
 
+/** This device's IANA zone, e.g. "Asia/Kolkata"; undefined lets the server use its default. */
+function browserTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function CreateForm() {
   const [serverError, setServerError] = useState<string | null>(null);
   const form = useForm<HouseholdInput>({
@@ -46,7 +55,8 @@ function CreateForm() {
 
   const onSubmit = form.handleSubmit(async (values) => {
     setServerError(null);
-    const res = await createHousehold(values);
+    // The household's "today" follows the zone of whoever sets it up; the owner can change it in Settings.
+    const res = await createHousehold({ ...values, timeZone: browserTimeZone() });
     // A successful create redirects server-side; we only get here on failure.
     if (res && !res.ok) setServerError(res.error);
   });

@@ -1,4 +1,4 @@
-import { conflict } from "@/application/errors";
+import { conflict } from "@wepaid/core/application/errors";
 import { app } from "@/interface/app";
 import { json, noContent, query, readJson, withMember, withUser } from "@/interface/http/handlers";
 

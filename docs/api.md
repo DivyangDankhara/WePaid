@@ -35,7 +35,7 @@
   - Timestamps (`createdAt` etc.) are ISO 8601.
 - **Pagination**: list endpoints take `limit` (≤500, default 100) and `offset`; the response header `X-Has-More: 1|0` says whether another page exists.
 - **CORS**: only needed for browser-based shells (Capacitor, Expo web). Add their origin to `TRUSTED_ORIGINS`. Native and script clients (no `Origin` header) need nothing.
-- **Reference data**: `GET /api/v1/meta` (no auth) returns currencies, item categories with starter labels, emoji sets, member colours, default personal categories.
+- **Reference data**: `GET /api/v1/meta` (no auth) returns currencies, suggested time zones (`[{ id, label }]`), item categories with starter labels, emoji sets, member colours, default personal categories.
 
 ## Authentication (Better Auth, `/api/auth`)
 
@@ -53,7 +53,7 @@ Store the token securely (Keychain / EncryptedSharedPreferences). Sessions last 
 - **Send the whole token.** `Authorization: Bearer` must carry the full `set-auth-token` value (`<token>.<signature>`); a bare session token is rejected with 401.
 - **Sign-out is immediate.** Signing out, or changing the password with `revokeOtherSessions`, stops a session at once, cookie or bearer.
 - **Account rules.** Names are trimmed and must be 1–60 characters. Passwords need at least 8 non-space characters, and at most 128. A violation returns `400 { code: "INVALID_NAME" | "INVALID_PASSWORD", message }`.
-- **Rate limits** apply per client IP in production: sign-in 10/min, sign-up 10 per 10 min, change-password 5/min, update-user 20/min. Past the limit you get a `429` with an `X-Retry-After` header in seconds. Behind a reverse proxy, set `AUTH_TRUSTED_PROXIES` / `AUTH_IP_HEADERS`; otherwise every user shares one bucket. `AUTH_RATE_LIMIT=on|off` overrides the default.
+- **Rate limits** apply per client IP in production: sign-in 10/min, sign-up 10 per 10 min, change-password 5/min, update-user 20/min. Past the limit you get a `429` with an `X-Retry-After` header in seconds. Counters live in the database (`rate_limit` table), so they hold across serverless instances and restarts. Behind a reverse proxy, set `AUTH_TRUSTED_PROXIES` / `AUTH_IP_HEADERS`; otherwise every user shares one bucket. `AUTH_RATE_LIMIT=on|off` overrides the default.
 - **Error shape.** `/api/auth/*` errors use Better Auth's shape, `{ code?, message }`, not the `/api/v1` one: 401 `INVALID_EMAIL_OR_PASSWORD`, 422 `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`, 403 `INVALID_ORIGIN`. The client below maps both shapes.
 - **Non-browser clients.** Scripts and apps that send no `Origin` work as they are, including Node/Bun/Deno `fetch` and React Native. Browsers keep full cross-site protection.
 
@@ -74,7 +74,7 @@ curl -H "Authorization: Bearer $TOKEN" https://wepaid.example.com/api/v1/me
 ```http
 GET /api/v1/me
 → { data: { user: {id,name,email},
-            membership: { member: {id, role, displayName, color, joinedAt…}, household: {id, name, currency, inviteCode…} } | null,
+            membership: { member: {id, role, displayName, color, joinedAt…}, household: {id, name, currency, timeZone, inviteCode…} } | null,
             personal: { userId, currency, monthlyBudgetMinor } } }
 ```
 If `membership` is `null`, show onboarding (create or join). The personal ledger works regardless.
@@ -83,8 +83,8 @@ If `membership` is `null`, show onboarding (create or join). The personal ledger
 
 ```http
 GET    /api/v1/household                          → { household, me, members }
-POST   /api/v1/household                          { name, currency }           → 201 { household, member }   (409 if already in one)
-PATCH  /api/v1/household                          { name, currency }           owner only
+POST   /api/v1/household                          { name, currency, timeZone? } → 201 { household, member }   (409 if already in one)
+PATCH  /api/v1/household                          { name, currency, timeZone? } owner only (timeZone left out = unchanged)
        (409 when switching between currencies with a different number of decimals — INR ↔ JPY — once any amount exists)
 POST   /api/v1/household/join                     { code }                      → 201 { household, member }
        (spaces, dashes and case in the code are ignored; if nobody active owns the household, the joiner becomes owner)
@@ -105,6 +105,8 @@ PATCH  /api/v1/household/members/:id/member-since  { memberSince: "YYYY-MM-DD" }
 - The owner can correct "member since" when the default is wrong — for example, a partner who joined the day after the household was set up but was there all along.
 
 **Currency.** Changing it relabels amounts; it does not convert them. That's why switching between currencies with different decimal places is refused once amounts exist: every figure would change 100×.
+
+**Time zone.** `household.timeZone` is an IANA zone (`"Asia/Kolkata"`, the default). It decides the household's "today": which month the summaries call current, where "this year" starts, and the start and end dates when someone joins or leaves. It does not depend on the server's clock, which may be UTC. Send the device's zone when creating a household (`Intl.DateTimeFormat().resolvedOptions().timeZone`). An unknown zone is a `validation_error`. The personal summary uses your household's zone, or the default without one.
 
 ## Items (the shared things)
 
@@ -309,4 +311,4 @@ export const addExpense = (b: { itemId: string; paidByMemberId: string; amount: 
   api("/api/v1/expenses", { method: "POST", body: JSON.stringify(b) });
 ```
 
-The zod schemas in `src/application/validation.ts`, the read-model types in `src/application/dto.ts`, and the money/date helpers in `src/domain/` have no server dependencies and can be shared with the app so it validates and formats exactly like the backend. A ready-made typed client for every endpoint above lives in `src/ui/mobile/api/client.ts` (`createApi({ baseUrl, tokens })`).
+The zod schemas (`@wepaid/core/application/validation`), the read-model types (`@wepaid/core/application/dto`) and the money/date helpers (`@wepaid/core/domain/*`) have no server dependencies — the mobile app imports them from the `@wepaid/core` workspace package so it validates and formats exactly like the backend. A typed client for every endpoint above is `@wepaid/core/api/client` (`createApi({ baseUrl, tokens })`).

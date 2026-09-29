@@ -1,5 +1,5 @@
-import { ApiError } from "@/application/errors";
-import type { ActionResult } from "@/application/validation";
+import { ApiError } from "@wepaid/core/application/errors";
+import type { ActionResult } from "@wepaid/core/application/validation";
 
 /**
  * Adapter for Next.js server actions: run a service call and translate an

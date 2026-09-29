@@ -62,7 +62,8 @@ test("categories: create with a budget, see its meter, archive it", async ({ pag
   await expect(row.getByRole("meter")).toBeVisible();
   await expect(row).toContainText("₹1,500");
   await row.getByRole("button", { name: "Archive E2E Coffee" }).click();
-  await page.getByText(/archived$/).click();
+  // The "N archived" disclosure, not the "E2E Coffee archived" toast that may still be showing.
+  await page.getByText(/^\d+ archived$/).click();
   const archivedRow = page.locator("li", { hasText: "E2E Coffee" }).first();
   await archivedRow.getByRole("button", { name: "Delete E2E Coffee" }).click();
   // Deleting asks first.

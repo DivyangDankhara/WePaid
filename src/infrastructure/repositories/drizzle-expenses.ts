@@ -1,9 +1,9 @@
 import "server-only";
 
 import { and, desc, eq, ne, or, sql } from "drizzle-orm";
-import type { ExpenseFilters, ExpenseRepository } from "@/application/ports/repositories";
-import { ITEM_CATEGORY_META } from "@/domain/constants";
-import { monthRange } from "@/domain/dates";
+import type { ExpenseFilters, ExpenseRepository } from "@wepaid/core/application/ports/repositories";
+import { ITEM_CATEGORY_META } from "@wepaid/core/domain/constants";
+import { monthRange } from "@wepaid/core/domain/dates";
 import { db, schema } from "@/infrastructure/db/client";
 import { MIN_LABEL_USES, foldLabels } from "@/infrastructure/repositories/labels";
 import { containsText } from "@/infrastructure/repositories/like";

@@ -58,8 +58,9 @@ export const auth = betterAuth({
   hooks: { before: accountRules },
   rateLimit: {
     enabled: rateLimitEnabled,
-    // One server process. With several instances use "database" (it needs a rateLimit table).
-    storage: "memory",
+    // In the rate_limit table, not memory: on Vercel every request may hit a different instance,
+    // and a per-instance counter would let a password guesser spread tries across them.
+    storage: "database",
     // Per client IP and path. Everything else keeps Better Auth's default of 100 per 10 s.
     customRules: {
       // Password guessing: 10 tries a minute is plenty for a person and slow for a script.

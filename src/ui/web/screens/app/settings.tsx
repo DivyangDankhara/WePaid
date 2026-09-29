@@ -6,7 +6,7 @@ import { SectionCard } from "@/ui/web/components/app/section-card";
 import { LeaveHousehold } from "@/ui/web/components/profile/leave-household";
 import { HouseholdForm, InviteCode, MembersList, type SettingsMember } from "@/ui/web/components/settings/settings-forms";
 import { Button } from "@/ui/web/components/ui/button";
-import { toISODate } from "@/domain/dates";
+import { toISODate } from "@wepaid/core/domain/dates";
 import { app } from "@/interface/app";
 import { requireMember } from "@/interface/web/session";
 
@@ -53,8 +53,14 @@ export default async function SettingsPage() {
       />
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <SectionCard title="Household" description={isOwner ? "Name and currency" : "Name and currency (owner only)"}>
-          <HouseholdForm name={household.name} currency={household.currency} canEdit={isOwner} allowedCurrencies={allowedCurrencies} />
+        <SectionCard title="Household" description={isOwner ? "Name, currency and time zone" : "Name, currency and time zone (owner only)"}>
+          <HouseholdForm
+            name={household.name}
+            currency={household.currency}
+            timeZone={household.timeZone}
+            canEdit={isOwner}
+            allowedCurrencies={allowedCurrencies}
+          />
         </SectionCard>
 
         <SectionCard title="Invite code" description="Share this to add someone">

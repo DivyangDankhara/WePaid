@@ -33,8 +33,9 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/u
 import { Input } from "@/ui/web/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/ui/web/components/ui/native-select";
 import { Spinner } from "@/ui/web/components/ui/spinner";
-import { CURRENCIES, MEMBER_COLORS } from "@/domain/constants";
-import { formatDateFull, todayISO } from "@/domain/dates";
+import { useToday } from "@/ui/web/lib/use-today";
+import { CURRENCIES, MEMBER_COLORS, TIME_ZONES } from "@wepaid/core/domain/constants";
+import { formatDateFull, todayISO } from "@wepaid/core/domain/dates";
 import {
   householdInput,
   memberSinceInput,
@@ -42,23 +43,27 @@ import {
   type HouseholdInput,
   type MemberSinceInput,
   type ProfileInput,
-} from "@/application/validation";
+} from "@wepaid/core/application/validation";
 
 // --- Household -----------------------------------------------------------------
 
 export function HouseholdForm({
   name,
   currency,
+  timeZone,
   canEdit,
   allowedCurrencies,
 }: {
   name: string;
   currency: string;
+  /** IANA zone that decides the household's "today" and month boundaries. */
+  timeZone: string;
   canEdit: boolean;
   /** Currencies the owner may switch to now (same decimals once amounts exist). */
   allowedCurrencies: string[];
 }) {
-  const form = useForm<HouseholdInput>({ resolver: zodResolver(householdInput), defaultValues: { name, currency } });
+  const form = useForm<HouseholdInput>({ resolver: zodResolver(householdInput), defaultValues: { name, currency, timeZone } });
+  const zones = TIME_ZONES.some((z) => z.id === timeZone) ? TIME_ZONES : [{ id: timeZone, label: timeZone }, ...TIME_ZONES];
   const [confirming, setConfirming] = useState<HouseholdInput | null>(null);
   const saved = form.formState.defaultValues?.currency ?? currency;
   const locked = allowedCurrencies.length < CURRENCIES.length;
@@ -106,6 +111,18 @@ export function HouseholdForm({
                 ? "Amounts are relabelled, not converted — ₹1,500 would read $1,500. Currencies with a different number of decimals are locked because amounts are already recorded."
                 : "Amounts are relabelled, not converted. Once anything is recorded, only currencies with the same number of decimals can be chosen."}
           </FieldDescription>
+        </Field>
+        <Field data-invalid={!!form.formState.errors.timeZone}>
+          <FieldLabel htmlFor="hh-time-zone">Time zone</FieldLabel>
+          <NativeSelect id="hh-time-zone" className="w-full" disabled={!canEdit} {...form.register("timeZone")}>
+            {zones.map((z) => (
+              <NativeSelectOption key={z.id} value={z.id}>
+                {z.label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+          <FieldDescription>Decides when &ldquo;today&rdquo; and each month start for the household.</FieldDescription>
+          <FieldError errors={[form.formState.errors.timeZone]} />
         </Field>
         {canEdit ? (
           <Button type="submit" disabled={form.formState.isSubmitting || !form.formState.isDirty} className="self-start">
@@ -398,6 +415,7 @@ export function MembersList({
  */
 function MemberSinceEditor({ member }: { member: SettingsMember }) {
   const [open, setOpen] = useState(false);
+  const today = useToday();
   const form = useForm<MemberSinceInput>({
     resolver: zodResolver(memberSinceInput),
     defaultValues: { memberSince: member.since ?? todayISO() },
@@ -431,7 +449,7 @@ function MemberSinceEditor({ member }: { member: SettingsMember }) {
           </DialogHeader>
           <Field data-invalid={!!form.formState.errors.memberSince}>
             <FieldLabel htmlFor={`since-${member.id}`}>Member since</FieldLabel>
-            <Input id={`since-${member.id}`} type="date" max={member.sinceLimit ?? todayISO()} {...form.register("memberSince")} />
+            <Input id={`since-${member.id}`} type="date" max={member.sinceLimit ?? today} {...form.register("memberSince")} />
             <FieldError errors={[form.formState.errors.memberSince]} />
           </Field>
           <DialogFooter>

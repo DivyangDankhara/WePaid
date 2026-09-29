@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { formatDateFull } from "@/domain/dates";
-import { formatMoney } from "@/domain/money";
+import { formatDateFull } from "@wepaid/core/domain/dates";
+import { formatMoney } from "@wepaid/core/domain/money";
 import { app } from "@/interface/app";
 import { requireUser } from "@/interface/web/session";
 import { PageHeader } from "@/ui/web/components/app/page-header";

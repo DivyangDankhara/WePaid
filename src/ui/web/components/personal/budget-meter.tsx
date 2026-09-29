@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import type { BudgetStatus } from "@/domain/budget";
+import type { BudgetStatus } from "@wepaid/core/domain/budget";
 
 /**
  * A budget meter: the fill carries severity (brand → watch → over), the track is a

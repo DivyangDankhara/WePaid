@@ -1,5 +1,7 @@
 # Architecture: Clean Architecture, one backend, many clients
 
+> **Workspace layout.** The repo is an npm workspace. The web app lives at the root. `packages/core` (`@wepaid/core`) holds `domain`, `application` and the typed API client (`api`): pure TypeScript shared with the mobile app. Paths below that mention `domain` or `application` refer to `packages/core/src/…`.
+
 WePaid follows Clean Architecture. Dependencies point **inward only**: the
 domain knows nothing about the database or the web, the application layer
 knows nothing about Next.js, and the UI reaches the backend through a single
@@ -20,7 +22,7 @@ src/
 
 ```
             ┌────────────────────────── ui ───────────────────────────┐
-            │  ui/web  (screens, components)     ui/mobile (API client)│
+            │  ui/web  (screens, components)     core/api (mobile client)│
             └───────────┬───────────────────────────────┬─────────────┘
                         │ in-process                    │ HTTPS + Bearer
                         ▼                               ▼
@@ -50,7 +52,7 @@ src/
 
 ## Layer by layer
 
-### `src/domain` — pure
+### `packages/core/src/domain` — pure
 Plain TypeScript types (`entities.ts`) and pure functions: money (integer minor
 units, `toMinor`/`formatMoney`), dates (`YYYY-MM-DD`, month ranges), `stats.ts`
 (item/member totals, tenure-pro-rated fair share), `budget.ts` (pacing),
@@ -59,7 +61,7 @@ units, `toMinor`/`formatMoney`), dates (`YYYY-MM-DD`, month ranges), `stats.ts`
 unit-tested. Imports nothing from other layers or from Node/Next. Safe to bundle
 into a mobile app.
 
-### `src/application` — use cases and ports
+### `packages/core/src/application` — use cases and ports
 - `ports/repositories.ts` declares what the use cases need from persistence
   (`HouseholdRepository`, `MemberRepository`, `ItemRepository`,
   `ExpenseRepository`, `PersonalRepository`). `ports/session-gateway.ts`
@@ -135,7 +137,7 @@ so individual screens don't need to repeat them:
   and keep desktop density with plain classes.
 - **12px minimum** for text, badges included.
 
-### `src/ui/mobile` — reserved for the native app
+### `packages/core/src/api` — the mobile app's client
 Contains a framework-free typed client for `/api/v1` (`api/client.ts`,
 `api/http.ts`, `api/types.ts`) and a README describing how to bootstrap the app.
 It may import only `@/domain/*` and `@/application/{dto,validation}`.
@@ -168,14 +170,15 @@ repository, or a controller bypasses the container. Test files are exempt.
 | `infrastructure` | `application`, `domain` |
 | `interface` | `application`, `domain`, `@/infrastructure/container` only |
 | `ui/web` | `interface`, `application` (dto/validation), `domain`, `ui/web` — an allowlist |
-| `ui/mobile` | `domain`, `application` (dto/validation), its own files — an allowlist; no npm packages |
+| `core/api` | `domain`, `application` (dto/validation), its own files — an allowlist; no npm packages |
 | `app` | `ui/web/screens`, `interface/http` — an allowlist; only `app/api/auth/**` may import `infrastructure/auth/better-auth` |
 
 Relative `../` imports are banned in `ui` and `app`, so an import can't slip past these rules by path.
 
 ## Tests that guard the seams
 
-- `src/domain/*.test.ts` — pure rules (money, dates, stats, budget).
+- `packages/core/src/**/*.test.ts` — pure rules and use-case logic, no database (`npm test -w @wepaid/core`).
+- `src/integration/*.test.ts` — use cases against the real repositories and migrations.
 - `src/interface/web/actions/actions.test.ts` — the web transport over an
   in-memory DB (authorization, edge cases).
 - `src/interface/http/api.test.ts` — the HTTP transport: real Better Auth
@@ -193,7 +196,7 @@ Relative `../` imports are banned in `ui` and `app`, so an import can't slip pas
 | Change who can do what | the use case — never in a screen, action or controller |
 | Change how an expense splits | `domain/split.ts` (pure, tested) → `use-cases/friends.ts` |
 | Swap SQLite for Postgres | new `infrastructure/repositories/*` implementing the ports, one line in `container.ts` |
-| Start the mobile app | `src/ui/mobile/` — see its README; use `createApi()` |
+| Start the mobile app | `apps/mobile` (Expo) importing `@wepaid/core` — see `packages/core/README.md` |
 
 ## Deployment shape for mobile
 

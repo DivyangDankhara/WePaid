@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { MemberAvatar } from "@/ui/web/components/app/member-avatar";
 import { Money } from "@/ui/web/components/app/money";
-import type { Matrix } from "@/domain/stats";
+import type { Matrix } from "@wepaid/core/domain/stats";
 
 type Props = {
   matrix: Matrix;

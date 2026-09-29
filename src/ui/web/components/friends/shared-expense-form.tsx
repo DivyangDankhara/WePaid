@@ -6,11 +6,12 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { CheckIcon, UsersIcon } from "lucide-react";
-import { sharedExpenseInput, type SharedExpenseInput } from "@/application/validation";
-import { CURRENCIES } from "@/domain/constants";
-import { todayISO } from "@/domain/dates";
-import { currencySymbol, formatMoney, toInputValue, toMinor } from "@/domain/money";
-import { splitEquallyBy } from "@/domain/split";
+import { useToday } from "@/ui/web/lib/use-today";
+import { sharedExpenseInput, type SharedExpenseInput } from "@wepaid/core/application/validation";
+import { CURRENCIES } from "@wepaid/core/domain/constants";
+import { todayISO } from "@wepaid/core/domain/dates";
+import { currencySymbol, formatMoney, toInputValue, toMinor } from "@wepaid/core/domain/money";
+import { splitEquallyBy } from "@wepaid/core/domain/split";
 import { createSharedExpense, updateSharedExpense } from "@/interface/web/actions/friends";
 import { MemberAvatar } from "@/ui/web/components/app/member-avatar";
 import { Button } from "@/ui/web/components/ui/button";
@@ -106,6 +107,7 @@ export function SharedExpenseForm({
    * payload is assembled and parsed once, on submit, against the same schema the
    * server uses.
    */
+  const today = useToday();
   const form = useForm<SharedExpenseInput>({
     defaultValues: {
       groupId: expense?.groupId ?? defaultGroupId ?? "",
@@ -376,7 +378,7 @@ export function SharedExpenseForm({
         </Field>
         <Field>
           <FieldLabel htmlFor="date">When</FieldLabel>
-          <Input id="date" type="date" max={todayISO()} {...form.register("date")} />
+          <Input id="date" type="date" max={today} {...form.register("date")} />
           {form.formState.errors.date ? <FieldError>{form.formState.errors.date.message}</FieldError> : null}
         </Field>
       </FieldGroup>

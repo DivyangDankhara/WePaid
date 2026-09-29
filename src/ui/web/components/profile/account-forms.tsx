@@ -15,7 +15,7 @@ import {
   changePasswordInput,
   type AccountNameInput,
   type ChangePasswordInput,
-} from "@/application/validation";
+} from "@wepaid/core/application/validation";
 
 // --- Account name --------------------------------------------------------------
 

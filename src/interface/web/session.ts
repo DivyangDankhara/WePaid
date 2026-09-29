@@ -3,8 +3,8 @@ import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import type { MemberContext, UserContext } from "@/application/context";
-import type { PersonalContext } from "@/application/use-cases/personal";
+import type { MemberContext, UserContext } from "@wepaid/core/application/context";
+import type { PersonalContext } from "@wepaid/core/application/use-cases/personal";
 import { app } from "@/interface/app";
 import { memberOf, resolveUser } from "@/interface/context";
 

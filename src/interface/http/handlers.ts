@@ -1,9 +1,9 @@
 import "server-only";
 
 import type { z } from "zod";
-import type { MemberContext, UserContext } from "@/application/context";
-import { ApiError, noHousehold, unauthorized } from "@/application/errors";
-import type { PersonalContext } from "@/application/use-cases/personal";
+import type { MemberContext, UserContext } from "@wepaid/core/application/context";
+import { ApiError, noHousehold, unauthorized } from "@wepaid/core/application/errors";
+import type { PersonalContext } from "@wepaid/core/application/use-cases/personal";
 import { memberOf, personalOf, resolveUser } from "@/interface/context";
 
 /**

@@ -5,7 +5,7 @@ import { useUrlFilters } from "@/ui/web/components/app/use-url-filters";
 import { Button } from "@/ui/web/components/ui/button";
 import { Input } from "@/ui/web/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/ui/web/components/ui/native-select";
-import { formatMonthLong } from "@/domain/dates";
+import { formatMonthLong } from "@wepaid/core/domain/dates";
 
 /** Until the NativeSelect primitive is 16px on phones: iOS zooms into any field under 16px. */
 const SELECT = "max-md:[&>select]:text-base";

@@ -33,10 +33,10 @@ import {
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/ui/web/components/ui/field";
 import { Input } from "@/ui/web/components/ui/input";
 import { Spinner } from "@/ui/web/components/ui/spinner";
-import type { BudgetStatus } from "@/domain/budget";
-import { CATEGORY_EMOJIS } from "@/domain/constants";
-import { currencySymbol, toInputValue } from "@/domain/money";
-import { categoryInput, type CategoryInput } from "@/application/validation";
+import type { BudgetStatus } from "@wepaid/core/domain/budget";
+import { CATEGORY_EMOJIS } from "@wepaid/core/domain/constants";
+import { currencySymbol, toInputValue } from "@wepaid/core/domain/money";
+import { categoryInput, type CategoryInput } from "@wepaid/core/application/validation";
 
 export type ManagedCategory = {
   id: string;

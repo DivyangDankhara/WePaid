@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { formatMoney, minorUnitsFor, type FormatMoneyOptions } from "@/domain/money";
+import { formatMoney, minorUnitsFor, type FormatMoneyOptions } from "@wepaid/core/domain/money";
 
 type Props = FormatMoneyOptions & {
   minor: number;

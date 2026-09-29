@@ -1,6 +1,6 @@
 import { relations, sql } from "drizzle-orm";
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
-import { FRIENDSHIP_STATUSES, ITEM_CATEGORIES, MEMBER_ROLES, SPLIT_MODES } from "@/domain/constants";
+import { FRIENDSHIP_STATUSES, ITEM_CATEGORIES, MEMBER_ROLES, SPLIT_MODES } from "@wepaid/core/domain/constants";
 
 const newId = () => crypto.randomUUID();
 const now = () => new Date();
@@ -73,6 +73,23 @@ export const verification = sqliteTable(
   (t) => [index("verification_identifier_idx").on(t.identifier)],
 );
 
+/**
+ * Better Auth's rate-limit buckets (`rateLimit.storage: "database"`), so the limits hold across
+ * serverless instances and restarts. One row per client IP + path; `key` must be unique, since the
+ * limiter relies on a failed insert to detect a concurrent first request.
+ */
+export const rateLimit = sqliteTable(
+  "rate_limit",
+  {
+    id: text("id").primaryKey(),
+    key: text("key").notNull().unique(),
+    count: integer("count").notNull(),
+    /** Epoch milliseconds of the request that opened or last extended the window. */
+    lastRequest: integer("last_request").notNull(),
+  },
+  (t) => [index("rate_limit_last_request_idx").on(t.lastRequest)],
+);
+
 // ---------------------------------------------------------------------------
 // WePaid domain
 // ---------------------------------------------------------------------------
@@ -81,6 +98,11 @@ export const households = sqliteTable("households", {
   id: text("id").primaryKey().$defaultFn(newId),
   name: text("name").notNull(),
   currency: text("currency").notNull().default("INR"),
+  /**
+   * IANA zone that decides "today" and "this month" for this household. The
+   * server may run in UTC, so dates are never read off the machine's clock.
+   */
+  timeZone: text("time_zone").notNull().default("Asia/Kolkata"),
   inviteCode: text("invite_code").notNull().unique(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
 });

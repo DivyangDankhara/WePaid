@@ -7,9 +7,9 @@ import { Money } from "@/ui/web/components/app/money";
 import { PageHeader } from "@/ui/web/components/app/page-header";
 import { SectionCard } from "@/ui/web/components/app/section-card";
 import { Badge } from "@/ui/web/components/ui/badge";
-import { formatDate, formatMonthLong } from "@/domain/dates";
-import { formatMoney, minorUnitsFor } from "@/domain/money";
-import type { MemberSummary, PeopleRange } from "@/application/dto";
+import { formatDate, formatMonthLong } from "@wepaid/core/domain/dates";
+import { formatMoney, minorUnitsFor } from "@wepaid/core/domain/money";
+import type { MemberSummary, PeopleRange } from "@wepaid/core/application/dto";
 import { app } from "@/interface/app";
 import { requireMember } from "@/interface/web/session";
 

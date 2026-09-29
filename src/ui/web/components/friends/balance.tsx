@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { cn } from "cn";
-import type { CurrencyAmount, CurrencyTotals } from "@/domain/balances";
-import { formatMoney } from "@/domain/money";
+import type { CurrencyAmount, CurrencyTotals } from "@wepaid/core/domain/balances";
+import { formatMoney } from "@wepaid/core/domain/money";
 
 /**
  * Balances arrive as one signed figure per currency (positive: they owe you).

@@ -11,7 +11,7 @@ import { LeaveHousehold } from "@/ui/web/components/profile/leave-household";
 import { ProfileForm } from "@/ui/web/components/settings/settings-forms";
 import { Badge } from "@/ui/web/components/ui/badge";
 import { Button } from "@/ui/web/components/ui/button";
-import { formatDateFull, toISODate } from "@/domain/dates";
+import { formatDateFull, toISODate } from "@wepaid/core/domain/dates";
 import { app } from "@/interface/app";
 import { requireMember } from "@/interface/web/session";
 

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { cn } from "cn";
 import { ArrowLeftRightIcon } from "lucide-react";
-import { formatDate } from "@/domain/dates";
-import { formatMoney } from "@/domain/money";
+import { formatDate } from "@wepaid/core/domain/dates";
+import { formatMoney } from "@wepaid/core/domain/money";
 import { MemberAvatar } from "@/ui/web/components/app/member-avatar";
 import { DeleteSettlementButton } from "@/ui/web/components/friends/delete-settlement";
 

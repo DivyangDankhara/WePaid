@@ -1,7 +1,7 @@
 import "server-only";
 
-import type { SessionGateway } from "@/application/ports/session-gateway";
-import type { UserContext } from "@/application/context";
+import type { SessionGateway } from "@wepaid/core/application/ports/session-gateway";
+import type { UserContext } from "@wepaid/core/application/context";
 import { auth } from "@/infrastructure/auth/better-auth";
 
 /**

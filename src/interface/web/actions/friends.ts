@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { ActionResult, FriendRequestInput, GroupInput, SettlementInput, SharedExpenseInput } from "@/application/validation";
+import type { ActionResult, FriendRequestInput, GroupInput, SettlementInput, SharedExpenseInput } from "@wepaid/core/application/validation";
 import { app } from "@/interface/app";
 import { toActionResult } from "@/interface/web/action-result";
 import { requireUser } from "@/interface/web/session";

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { ActionResult, ItemInput } from "@/application/validation";
+import type { ActionResult, ItemInput } from "@wepaid/core/application/validation";
 import { app } from "@/interface/app";
 import { toActionResult } from "@/interface/web/action-result";
 import { requireMember } from "@/interface/web/session";

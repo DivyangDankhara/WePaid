@@ -1,9 +1,9 @@
 "use client";
 
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { formatMonth, formatMonthLong } from "@/domain/dates";
-import { formatMoney } from "@/domain/money";
-import type { MonthPoint } from "@/domain/stats";
+import { formatMonth, formatMonthLong } from "@wepaid/core/domain/dates";
+import { formatMoney } from "@wepaid/core/domain/money";
+import type { MonthPoint } from "@wepaid/core/domain/stats";
 
 type Props = {
   data: MonthPoint[];

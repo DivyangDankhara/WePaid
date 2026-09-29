@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { ActionResult, CategoryInput, PersonalBudgetInput, PersonalExpenseInput } from "@/application/validation";
+import type { ActionResult, CategoryInput, PersonalBudgetInput, PersonalExpenseInput } from "@wepaid/core/application/validation";
 import { app } from "@/interface/app";
 import { toActionResult } from "@/interface/web/action-result";
 import { requirePersonal } from "@/interface/web/session";

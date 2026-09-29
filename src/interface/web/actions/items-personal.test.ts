@@ -38,7 +38,7 @@ vi.mock("@/interface/web/session", async () => {
   };
 });
 
-import type { MemberContext, UserContext } from "@/application/context";
+import type { MemberContext, UserContext } from "@wepaid/core/application/context";
 import { db, schema } from "@/infrastructure/db/client";
 import { runMigrations } from "@/infrastructure/db/migrate";
 import { app } from "@/interface/app";

@@ -11,8 +11,8 @@ import { SectionCard } from "@/ui/web/components/app/section-card";
 import { StatTile } from "@/ui/web/components/app/stat-tile";
 import { ShareInvite } from "@/ui/web/components/settings/settings-forms";
 import { Button } from "@/ui/web/components/ui/button";
-import { formatMonth, formatMonthLong } from "@/domain/dates";
-import { formatMoney, minorUnitsFor } from "@/domain/money";
+import { formatMonth, formatMonthLong } from "@wepaid/core/domain/dates";
+import { formatMoney, minorUnitsFor } from "@wepaid/core/domain/money";
 import { requirePersonal } from "@/interface/web/session";
 import { app } from "@/interface/app";
 
@@ -236,6 +236,7 @@ export default async function DashboardPage() {
             labelSuggestions={labelSuggestions}
             currency={currency}
             currentMemberId={member.id}
+            timeZone={household.timeZone}
           />
         )}
       </section>

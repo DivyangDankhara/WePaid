@@ -8,8 +8,8 @@ import { ExpenseFilters } from "@/ui/web/components/app/expense-filters";
 import { ExpenseList } from "@/ui/web/components/app/expense-list";
 import { PageHeader } from "@/ui/web/components/app/page-header";
 import { Button } from "@/ui/web/components/ui/button";
-import { isValidMonthKey } from "@/domain/dates";
-import { formatMoney } from "@/domain/money";
+import { isValidMonthKey } from "@wepaid/core/domain/dates";
+import { formatMoney } from "@wepaid/core/domain/money";
 import { app } from "@/interface/app";
 import { requireMember } from "@/interface/web/session";
 
@@ -121,6 +121,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
             labelSuggestions={labelSuggestions}
             currency={household.currency}
             currentMemberId={member.id}
+            timeZone={household.timeZone}
           />
           {page > 1 || hasMore ? (
             <div className="flex items-center justify-between text-sm">

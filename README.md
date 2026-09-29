@@ -59,7 +59,7 @@ Other people need to reach the server from their phones. Options, simplest first
 1. **Home Wi-Fi** — run it on any always-on machine and share `http://<that-machine's-ip>:3000`. Add that URL to `TRUSTED_ORIGINS` in `.env` so sign-in works from it.
 2. **Tailscale / a VPN** — same as above with the tailnet hostname; works away from home.
 3. **Docker** — see below.
-4. **Vercel + Turso** — deploy the repo to Vercel, create a free Turso database, set `DATABASE_URL=libsql://…`, `DATABASE_AUTH_TOKEN`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL=https://your-app.vercel.app`. Migrations still run on boot.
+4. **Vercel + Turso** — hosted, free tier, Mumbai region. Step by step in [docs/deploy.md](docs/deploy.md); migrations run once per deploy there instead of on boot.
 
 `BETTER_AUTH_URL` must match the address people actually type (scheme, host, port). Any extra addresses go in `TRUSTED_ORIGINS`, comma-separated.
 
@@ -74,14 +74,13 @@ The database lives in the `wepaid-data` volume; migrations apply on every start.
 
 ## One backend, web *and* mobile
 
-The project follows Clean Architecture (`domain → application → infrastructure → interface → ui`). The web UI is only one client. Every capability lives once in `src/application/use-cases/` and is exposed twice: as thin Next.js server actions for the web, and as a JSON REST API under `/api/v1` for native apps and scripts. Native clients authenticate with a bearer token (`Authorization: Bearer …`, obtained from Better Auth sign-in) and get exactly the same numbers the web dashboards show — the summaries are shared read-models.
+The project follows Clean Architecture (`domain → application → infrastructure → interface → ui`). The web UI is only one client. Every capability lives once in `packages/core/src/application/use-cases/` and is exposed twice: as thin Next.js server actions for the web, and as a JSON REST API under `/api/v1` for native apps and scripts. Native clients authenticate with a bearer token (`Authorization: Bearer …`, obtained from Better Auth sign-in) and get exactly the same numbers the web dashboards show — the summaries are shared read-models.
 
 - [docs/architecture.md](docs/architecture.md) — the layers and the rules that keep them separate
 - [docs/api.md](docs/api.md) — the endpoint contract for mobile developers, with a minimal TypeScript client
 
 ```bash
-TOKEN=$(curl -s -D - -o /dev/null -H 'Content-Type: application/json'   -d '{"email":"alex@demo.local","password":"wepaid-demo"}' http://localhost:3000/api/auth/sign-in/email   | awk -F': ' 'tolower($1)=="set-auth-token"{print $2}' | tr -d '
-')
+TOKEN=$(curl -s -D - -o /dev/null -H 'Content-Type: application/json'   -d '{"email":"alex@demo.local","password":"wepaid-demo"}' http://localhost:3000/api/auth/sign-in/email   | awk -F': ' 'tolower($1)=="set-auth-token"{print $2}' | tr -d '\r')
 curl -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/v1/summary
 ```
 
@@ -94,7 +93,7 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/v1/summary
 | `npm test` | Vitest: money parsing, dates, aggregation, server actions against an in-memory DB |
 | `npx playwright test` | Browser E2E in the system Edge against a seeded DB (`npm run db:seed` first) |
 | `npm run db:generate` | Generate a migration after editing `src/infrastructure/db/schema.ts` |
-| `npm run db:migrate` | Apply migrations by hand (they also run on boot) |
+| `npm run db:migrate` | Apply migrations by hand (they also run on boot, and in `vercel-build` on Vercel) |
 | `npm run db:studio` | Drizzle Studio |
 | `npm run db:seed` | Demo data |
 
@@ -110,12 +109,14 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/v1/summary
 Clean Architecture — dependencies point inward, enforced by ESLint (see [docs/architecture.md](docs/architecture.md)).
 
 ```
-src/domain            entities + pure rules: money, dates, stats, budget, constants (unit-tested, no I/O)
-src/application       use cases (all logic + authorization), ports (repository interfaces), zod validation, ApiError, dto
+packages/core         @wepaid/core — shared by web and mobile, pure TypeScript (zod only):
+  src/domain          entities + pure rules: money, dates, stats, budget, split, balances (unit-tested, no I/O)
+  src/application     use cases (all logic + authorization), ports, zod validation, ApiError, dto
+  src/api             typed /api/v1 client for the mobile app (bearer tokens, plain fetch)
 src/infrastructure    Drizzle repositories, DB schema/client/migrations, Better Auth, container.ts (composition root)
 src/interface         transports: http/ (REST controllers + handlers), web/ (server actions, session), app.ts facade
 src/ui/web            Next.js screens, components (shadcn/Base UI), auth client, global styles
-src/ui/mobile         reserved for the native app: typed /api/v1 client + README (no server imports allowed)
+src/integration       use-case tests against the real database and migrations
 src/app               Next.js routing only — every page/layout/route is a one-line re-export
 drizzle/              generated SQL migrations
 scripts/              seed + migrate CLIs

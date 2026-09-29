@@ -7,11 +7,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { CheckIcon, UserPlusIcon, XIcon } from "lucide-react";
-import { friendRequestInput, groupInput, settlementInput, type FriendRequestInput, type GroupInput, type SettlementInput } from "@/application/validation";
-import type { CurrencyAmount } from "@/domain/balances";
-import { CURRENCIES, GROUP_EMOJI } from "@/domain/constants";
-import { formatDateFull, todayISO } from "@/domain/dates";
-import { currencySymbol, formatMoney, toInputValue, toMinor } from "@/domain/money";
+import { useToday } from "@/ui/web/lib/use-today";
+import { friendRequestInput, groupInput, settlementInput, type FriendRequestInput, type GroupInput, type SettlementInput } from "@wepaid/core/application/validation";
+import type { CurrencyAmount } from "@wepaid/core/domain/balances";
+import { CURRENCIES, GROUP_EMOJI } from "@wepaid/core/domain/constants";
+import { formatDateFull, todayISO } from "@wepaid/core/domain/dates";
+import { currencySymbol, formatMoney, toInputValue, toMinor } from "@wepaid/core/domain/money";
 import {
   createGroup,
   deleteGroup,
@@ -165,6 +166,7 @@ export function SettleUpForm({
   };
   const startCurrency = balances[0]?.currency ?? currency;
 
+  const today = useToday();
   const form = useForm<SettlementInput>({
     resolver: zodResolver(settlementInput),
     defaultValues: {
@@ -266,7 +268,7 @@ export function SettleUpForm({
         </Field>
         <Field>
           <FieldLabel htmlFor="settle-date">When</FieldLabel>
-          <Input id="settle-date" type="date" max={todayISO()} {...form.register("date")} />
+          <Input id="settle-date" type="date" max={today} {...form.register("date")} />
         </Field>
       </FieldGroup>
       {overpaid ? (

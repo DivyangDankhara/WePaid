@@ -5,6 +5,8 @@
 FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
+# Workspace manifests must be present for `npm ci` to link them.
+COPY packages/core/package.json ./packages/core/
 RUN npm ci
 
 FROM node:24-alpine AS build
@@ -19,8 +21,8 @@ RUN npm run build
 
 FROM node:24-alpine AS runner
 WORKDIR /app
-# The server's time zone decides "today" and "this month" (dashboards, date defaults). Without it
-# a UTC container shows last month as "this month" to someone in India just after midnight.
+# Only for log timestamps: "today" and "this month" follow each household's own time zone
+# (Settings → Household), whatever the container's clock says.
 # Change it at build time (--build-arg TZ=Europe/London) or at run time (-e TZ=…, as docker-compose does).
 ARG TZ=Asia/Kolkata
 ENV TZ=${TZ}

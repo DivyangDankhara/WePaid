@@ -7,7 +7,7 @@ import { MemberAvatar } from "@/ui/web/components/app/member-avatar";
 import { Money } from "@/ui/web/components/app/money";
 import { ExpenseSheet } from "@/ui/web/components/app/expense-sheet";
 import type { FormItem, FormMember } from "@/ui/web/components/app/expense-form";
-import { relativeDay } from "@/domain/dates";
+import { relativeDay } from "@wepaid/core/domain/dates";
 
 export type ListExpense = {
   id: string;
@@ -32,6 +32,8 @@ type Props = {
   currentMemberId: string;
   /** Hide the item column when the list is already scoped to one item. */
   hideItem?: boolean;
+  /** The household's zone, so "Today" means the same day on the server and in the browser. */
+  timeZone?: string;
   className?: string;
 };
 
@@ -43,6 +45,7 @@ export function ExpenseList({
   currency,
   currentMemberId,
   hideItem,
+  timeZone,
   className,
 }: Props) {
   const [editing, setEditing] = useState<ListExpense | null>(null);
@@ -65,7 +68,7 @@ export function ExpenseList({
         {groups.map((g) => (
           <section key={g.date}>
             <header className="flex items-baseline justify-between px-1 pb-1.5 text-xs text-muted-foreground">
-              <span className="font-medium">{relativeDay(g.date)}</span>
+              <span className="font-medium">{relativeDay(g.date, undefined, timeZone)}</span>
               <Money minor={g.total} currency={currency} />
             </header>
             <ul className="divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">

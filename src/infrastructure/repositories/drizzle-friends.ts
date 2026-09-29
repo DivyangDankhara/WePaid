@@ -10,10 +10,10 @@ import type {
   PendingRequest,
   SettlementWithRefs,
   SharedExpenseWithRefs,
-} from "@/application/ports/repositories";
-import { MEMBER_COLORS } from "@/domain/constants";
-import { monthRange } from "@/domain/dates";
-import type { Friend } from "@/domain/entities";
+} from "@wepaid/core/application/ports/repositories";
+import { MEMBER_COLORS } from "@wepaid/core/domain/constants";
+import { monthRange } from "@wepaid/core/domain/dates";
+import type { Friend } from "@wepaid/core/domain/entities";
 import { db, schema } from "@/infrastructure/db/client";
 
 /**

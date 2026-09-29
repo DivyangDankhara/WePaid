@@ -1,9 +1,9 @@
 import "server-only";
 
 import { and, asc, count, desc, eq, or, sql } from "drizzle-orm";
-import type { PersonalExpenseFilters, PersonalRepository } from "@/application/ports/repositories";
-import { DEFAULT_PERSONAL_CATEGORIES } from "@/domain/constants";
-import { monthRange } from "@/domain/dates";
+import type { PersonalExpenseFilters, PersonalRepository } from "@wepaid/core/application/ports/repositories";
+import { DEFAULT_PERSONAL_CATEGORIES } from "@wepaid/core/domain/constants";
+import { monthRange } from "@wepaid/core/domain/dates";
 import { db, schema } from "@/infrastructure/db/client";
 import { MIN_LABEL_USES, foldLabels } from "@/infrastructure/repositories/labels";
 import { containsText } from "@/infrastructure/repositories/like";

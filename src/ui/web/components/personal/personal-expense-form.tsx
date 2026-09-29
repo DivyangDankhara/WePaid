@@ -14,9 +14,10 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/ui/web/components/u
 import { Input } from "@/ui/web/components/ui/input";
 import { Spinner } from "@/ui/web/components/ui/spinner";
 import { Textarea } from "@/ui/web/components/ui/textarea";
-import { todayISO } from "@/domain/dates";
-import { currencySymbol, formatMoney, toInputValue, toMinor } from "@/domain/money";
-import { personalExpenseInput, type PersonalExpenseInput } from "@/application/validation";
+import { useToday } from "@/ui/web/lib/use-today";
+import { todayISO } from "@wepaid/core/domain/dates";
+import { currencySymbol, formatMoney, toInputValue, toMinor } from "@wepaid/core/domain/money";
+import { personalExpenseInput, type PersonalExpenseInput } from "@wepaid/core/application/validation";
 
 export type FormCategory = { id: string; name: string; emoji: string; isArchived: boolean };
 export type ExistingPersonalExpense = {
@@ -45,6 +46,7 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
   const [showNote, setShowNote] = useState(!!expense?.note);
   const [serverError, setServerError] = useState<string | null>(null);
 
+  const today = useToday();
   const form = useForm<PersonalExpenseInput>({
     resolver: zodResolver(personalExpenseInput),
     defaultValues: {
@@ -209,7 +211,7 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
 
         <Field data-invalid={!!form.formState.errors.date} className="@md:w-44">
           <FieldLabel htmlFor="p-date">When?</FieldLabel>
-          <Input id="p-date" type="date" max={todayISO()} {...form.register("date")} />
+          <Input id="p-date" type="date" max={today} {...form.register("date")} />
           <FieldError errors={[form.formState.errors.date]} />
         </Field>
 

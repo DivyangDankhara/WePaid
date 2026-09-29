@@ -7,8 +7,8 @@ import { Money } from "@/ui/web/components/app/money";
 import { PageHeader } from "@/ui/web/components/app/page-header";
 import { Badge } from "@/ui/web/components/ui/badge";
 import { Button } from "@/ui/web/components/ui/button";
-import { ITEM_CATEGORY_META } from "@/domain/constants";
-import { formatDate } from "@/domain/dates";
+import { ITEM_CATEGORY_META } from "@wepaid/core/domain/constants";
+import { formatDate } from "@wepaid/core/domain/dates";
 import { app } from "@/interface/app";
 import { requireMember } from "@/interface/web/session";
 

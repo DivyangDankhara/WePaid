@@ -1,7 +1,7 @@
 import "server-only";
 
 import { and, asc, eq, isNull } from "drizzle-orm";
-import type { HouseholdRepository, MemberRepository } from "@/application/ports/repositories";
+import type { HouseholdRepository, MemberRepository } from "@wepaid/core/application/ports/repositories";
 import { db, schema } from "@/infrastructure/db/client";
 
 export const drizzleHouseholds: HouseholdRepository = {

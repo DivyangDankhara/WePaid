@@ -20,9 +20,9 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/u
 import { Input } from "@/ui/web/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/ui/web/components/ui/native-select";
 import { Spinner } from "@/ui/web/components/ui/spinner";
-import { CURRENCIES } from "@/domain/constants";
-import { currencySymbol, toInputValue } from "@/domain/money";
-import { personalBudgetInput, type PersonalBudgetInput } from "@/application/validation";
+import { CURRENCIES } from "@wepaid/core/domain/constants";
+import { currencySymbol, toInputValue } from "@wepaid/core/domain/money";
+import { personalBudgetInput, type PersonalBudgetInput } from "@wepaid/core/application/validation";
 
 export function PersonalBudgetForm({
   monthlyBudgetMinor,

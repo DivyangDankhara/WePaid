@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isValidMonthKey } from "@/domain/dates";
+import { isValidMonthKey } from "@wepaid/core/domain/dates";
 import { app } from "@/interface/app";
 import { json, noContent, parseQuery, readJson, withMember } from "@/interface/http/handlers";
 

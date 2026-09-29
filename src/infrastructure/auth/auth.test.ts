@@ -16,11 +16,12 @@ vi.hoisted(() => {
 });
 vi.mock("server-only", () => ({}));
 
+import { db, schema } from "@/infrastructure/db/client";
 import { runMigrations } from "@/infrastructure/db/migrate";
 import { auth } from "@/infrastructure/auth/better-auth";
 import * as authRoute from "@/app/api/auth/[...all]/route";
 import * as me from "@/app/api/v1/me/route";
-import { createApi, memoryTokenStore, type ApiClientError } from "@/ui/mobile/api/client";
+import { createApi, memoryTokenStore, type ApiClientError } from "@wepaid/core/api/client";
 
 const BASE = "http://test.local";
 let ipSeq = 0;
@@ -120,6 +121,9 @@ describe("sessions and tokens (F-F1)", () => {
     expect(Number(blocked.headers.get("x-retry-after"))).toBeGreaterThan(0);
     // Someone else is unaffected.
     expect((await attempt(freshIp())).status).toBe(401);
+    // Counted in the database, not in this process — so it holds across serverless instances.
+    const buckets = await db.select().from(schema.rateLimit);
+    expect(buckets.find((b) => b.key === `${ip}|/sign-in/email`)?.count).toBe(10);
   });
 });
 

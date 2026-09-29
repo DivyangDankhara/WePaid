@@ -4,13 +4,14 @@ import nextTs from "eslint-config-next/typescript";
 
 /**
  * Clean-architecture dependency rule, enforced by the linter.
- * Inner layers must not import outer ones:
- *   domain → (nothing)
- *   application → domain
+ * domain, application and the API client live in packages/core (@wepaid/core),
+ * shared by the web and mobile apps. Inner layers must not import outer ones:
+ *   core/domain → (nothing)
+ *   core/application → domain
+ *   core/api (typed /api/v1 client) → domain, application (dto, validation), its own files
  *   infrastructure → application, domain
  *   interface → application, domain, infrastructure (composition only)
  *   ui/web → interface, application (dto, validation), domain, ui/web          ← allowlist
- *   ui/mobile → domain, application (dto, validation), its own files — nothing else at all  ← allowlist
  *   app (Next.js routes) → ui/web/screens, interface/http                        ← allowlist
  *     (+ the /api/auth route → infrastructure/auth/better-auth, Better Auth's own handler)
  *
@@ -40,17 +41,29 @@ const APP_MESSAGE =
 
 const layerRules = [
   {
-    files: ["src/domain/**"],
+    files: ["packages/core/src/domain/**"],
     rules: forbid(
-      [["@/application/*", "@/infrastructure/*", "@/interface/*", "@/ui/*", "@/app/*", "next", "next/*", "react", "react-dom", "drizzle-orm", "drizzle-orm/*", "better-auth", "better-auth/*"]],
-      "domain must stay pure: no application/infrastructure/UI/framework imports",
+      [["@/*", "@wepaid/core/application/*", "@wepaid/core/api/*", "next", "next/*", "react", "react-dom", "drizzle-orm", "drizzle-orm/*", "better-auth", "better-auth/*"]],
+      "domain must stay pure: no application, API client, web-app or framework imports",
     ),
   },
   {
-    files: ["src/application/**"],
+    files: ["packages/core/src/application/**"],
     rules: forbid(
-      [["@/infrastructure/*", "@/interface/*", "@/ui/*", "@/app/*", "next", "next/*", "react", "react-dom", "drizzle-orm", "drizzle-orm/*", "better-auth", "better-auth/*", "server-only"]],
-      "application depends only on domain and its own ports — implementations live in infrastructure",
+      [["@/*", "@wepaid/core/api/*", "next", "next/*", "react", "react-dom", "drizzle-orm", "drizzle-orm/*", "better-auth", "better-auth/*", "server-only"]],
+      "application depends only on domain and its own ports — implementations live in the web app's infrastructure",
+    ),
+  },
+  {
+    files: ["packages/core/src/api/**"],
+    rules: restrict(
+      {
+        // Its own files, @wepaid/core/domain/* and @wepaid/core/application/{dto,validation} — nothing else, npm packages included.
+        regex: "^(?!\\./|@wepaid/core/domain/|@wepaid/core/application/(?:dto|validation)$)",
+        message:
+          "the API client is a pure HTTP client: it may import only @wepaid/core/domain/*, @wepaid/core/application/dto, @wepaid/core/application/validation and its own files",
+      },
+      noParentPaths,
     ),
   },
   {
@@ -68,24 +81,15 @@ const layerRules = [
     files: ["src/ui/web/**"],
     rules: restrict(
       {
-        regex: "^@/(?!interface/|domain/|ui/web/|application/(?:dto|validation)$)",
-        message:
-          "web UI may import only @/interface/* (app facade, session, actions), @/application/dto, @/application/validation, @/domain/* and @/ui/web/*",
+        regex: "^@/(?!interface/|ui/web/)",
+        message: "web UI may import only @/interface/* (app facade, session, actions) and @/ui/web/* from the app",
+      },
+      {
+        regex: "^@wepaid/core/(?!domain/|application/(?:dto|validation)$)",
+        message: "web UI may use @wepaid/core/domain/*, @wepaid/core/application/dto and @wepaid/core/application/validation — use cases go through @/interface",
       },
       // (better-auth/react is fine: ui/web/lib/auth-client is the browser's sign-in client.)
       { group: ["drizzle-orm", "drizzle-orm/*"], message: "web UI never talks to the database directly — go through @/interface" },
-      noParentPaths,
-    ),
-  },
-  {
-    files: ["src/ui/mobile/**"],
-    rules: restrict(
-      {
-        // Everything except its own files (./…), @/domain/* and @/application/{dto,validation} — npm packages included.
-        regex: "^(?!\\./|@/domain/|@/application/(?:dto|validation)$)",
-        message:
-          "mobile UI is a pure client of the HTTP API: it may import only @/domain/*, @/application/dto, @/application/validation and its own files",
-      },
       noParentPaths,
     ),
   },

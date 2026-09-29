@@ -12,7 +12,7 @@ import { Input } from "@/ui/web/components/ui/input";
 import { Spinner } from "@/ui/web/components/ui/spinner";
 import { signIn, signUp } from "@/ui/web/lib/auth-client";
 import { withNext } from "@/ui/web/components/auth/next-path";
-import { signInInput, signUpInput, type SignInInput, type SignUpInput } from "@/application/validation";
+import { signInInput, signUpInput, type SignInInput, type SignUpInput } from "@wepaid/core/application/validation";
 
 const linkClass = "font-medium text-foreground underline underline-offset-4 hover:no-underline touch:py-3";
 

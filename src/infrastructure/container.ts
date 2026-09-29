@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createUseCases } from "@/application/use-cases";
+import { createUseCases } from "@wepaid/core/application/use-cases";
 import { betterAuthSessionGateway } from "@/infrastructure/auth/session-gateway";
 import { checkDatabase } from "@/infrastructure/db/health";
 import { drizzleRepositories } from "@/infrastructure/repositories";

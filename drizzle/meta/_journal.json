@@ -36,6 +36,20 @@
       "when": 1790171944485,
       "tag": "0004_member_periods",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1790659999887,
+      "tag": "0005_household_time_zone",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1790661173553,
+      "tag": "0006_rate_limit",
+      "breakpoints": true
     }
   ]
 }

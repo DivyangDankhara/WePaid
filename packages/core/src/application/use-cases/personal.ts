@@ -1,0 +1,175 @@
+import { parseAmountOrThrow, parseOptionalAmountOrThrow } from "@wepaid/core/application/amount";
+import type { UserContext } from "@wepaid/core/application/context";
+import { badRequest, conflict, notFound, parseOrThrow } from "@wepaid/core/application/errors";
+import type { PersonalExpenseFilters, Repositories } from "@wepaid/core/application/ports/repositories";
+import { categoryInput, personalBudgetInput, personalExpenseInput } from "@wepaid/core/application/validation";
+import { booleanArg, idArg } from "@wepaid/core/application/use-cases/args";
+import { CURRENCIES } from "@wepaid/core/domain/constants";
+import { isValidMonthKey } from "@wepaid/core/domain/dates";
+import type { PersonalCategory, PersonalExpense, PersonalProfile } from "@wepaid/core/domain/entities";
+import { minorUnitsFor } from "@wepaid/core/domain/money";
+
+/** A user plus their personal ledger (created on first use). */
+export type PersonalContext = UserContext & { profile: PersonalProfile };
+
+export function createPersonalUseCases(repos: Repositories) {
+  /**
+   * Money stored in the ledger's currency that a currency change would
+   * reinterpret: expenses and category budgets. The overall budget is not
+   * counted — every budget save sends it again, parsed in the new currency.
+   */
+  async function hasAmounts(userId: string) {
+    const [{ count }, categories] = await Promise.all([
+      repos.personal.aggregate(userId),
+      repos.personal.listCategories(userId, { includeArchived: true }),
+    ]);
+    return count > 0 || categories.some((c) => c.monthlyBudgetMinor !== null);
+  }
+
+  function checkFilters(filters: PersonalExpenseFilters) {
+    if (filters.month !== undefined && !isValidMonthKey(filters.month)) {
+      throw badRequest("Use a month like 2026-09", { month: ["Use a month like 2026-09"] });
+    }
+    return filters;
+  }
+
+  async function ownCategory(ctx: PersonalContext, id: string, { allowArchived = true } = {}) {
+    const category = await repos.personal.findCategory(id, ctx.userId);
+    if (!category) throw badRequest("Pick one of your categories", { categoryId: ["Pick a category"] });
+    if (!allowArchived && category.isArchived) throw badRequest("That category is archived", { categoryId: ["Category is archived"] });
+    return category;
+  }
+
+  function toCategoryRow(data: ReturnType<typeof categoryInput.parse>, currency: string) {
+    return {
+      name: data.name,
+      emoji: data.emoji,
+      monthlyBudgetMinor: parseOptionalAmountOrThrow(data.monthlyBudget, currency, "monthlyBudget"),
+    };
+  }
+
+  return {
+    /**
+     * The personal ledger hangs off the user, not a household — so it keeps
+     * working after leaving one. The household's currency seeds it when present.
+     */
+    async withProfile(user: UserContext): Promise<PersonalContext> {
+      const membership = await repos.members.findActiveByUser(user.userId);
+      const profile = await repos.personal.ensureProfile(user.userId, membership?.household.currency ?? "INR");
+      return { ...user, profile };
+    },
+
+    // --- Expenses ---
+    async listExpenses(ctx: PersonalContext, filters: PersonalExpenseFilters = {}) {
+      return repos.personal.listExpenses(ctx.userId, checkFilters(filters));
+    },
+    async aggregate(ctx: PersonalContext, filters: PersonalExpenseFilters = {}) {
+      return repos.personal.aggregate(ctx.userId, checkFilters(filters));
+    },
+    months: (ctx: PersonalContext) => repos.personal.months(ctx.userId),
+
+    async getExpense(ctx: PersonalContext, id: string) {
+      const row = await repos.personal.findExpense(idArg(id, "Expense"), ctx.userId);
+      if (!row) throw notFound("Expense");
+      return row;
+    },
+
+    async createExpense(ctx: PersonalContext, input: unknown): Promise<PersonalExpense> {
+      const { categoryId, amount, date, label, note } = parseOrThrow(personalExpenseInput, input);
+      await ownCategory(ctx, categoryId, { allowArchived: false });
+      return repos.personal.createExpense({
+        userId: ctx.userId,
+        categoryId,
+        amountMinor: parseAmountOrThrow(amount, ctx.profile.currency),
+        date,
+        label: label || null,
+        note: note || null,
+      });
+    },
+
+    async updateExpense(ctx: PersonalContext, id: string, input: unknown): Promise<PersonalExpense> {
+      const existing = await repos.personal.findExpense(idArg(id, "Expense"), ctx.userId);
+      if (!existing) throw notFound("Expense");
+      const { categoryId, amount, date, label, note } = parseOrThrow(personalExpenseInput, input);
+      // An unchanged category is fine even if archived since.
+      await ownCategory(ctx, categoryId, { allowArchived: categoryId === existing.categoryId });
+      return repos.personal.updateExpense(id, {
+        categoryId,
+        amountMinor: parseAmountOrThrow(amount, ctx.profile.currency),
+        date,
+        label: label || null,
+        note: note || null,
+      });
+    },
+
+    async deleteExpense(ctx: PersonalContext, id: string): Promise<void> {
+      if (!(await repos.personal.deleteExpense(idArg(id, "Expense"), ctx.userId))) throw notFound("Expense");
+    },
+
+    labels: (ctx: PersonalContext) => repos.personal.labelSuggestions(ctx.userId),
+
+    // --- Categories ---
+    listCategories: (ctx: PersonalContext, opts: { includeArchived?: boolean } = {}) => repos.personal.listCategories(ctx.userId, opts),
+
+    /** Active categories ordered by most recent use. */
+    async listCategoriesByRecency(ctx: PersonalContext) {
+      const [categories, recency] = await Promise.all([repos.personal.listCategories(ctx.userId), repos.personal.categoryRecency(ctx.userId)]);
+      return [...categories].sort((a, b) => (recency.get(b.id) ?? 0) - (recency.get(a.id) ?? 0) || a.sortOrder - b.sortOrder);
+    },
+
+    async createCategory(ctx: PersonalContext, input: unknown): Promise<PersonalCategory> {
+      const data = parseOrThrow(categoryInput, input);
+      const sortOrder = await repos.personal.countCategories(ctx.userId);
+      return repos.personal.createCategory({ userId: ctx.userId, sortOrder, ...toCategoryRow(data, ctx.profile.currency) });
+    },
+
+    async updateCategory(ctx: PersonalContext, id: string, input: unknown): Promise<PersonalCategory> {
+      if (!(await repos.personal.findCategory(idArg(id, "Category"), ctx.userId))) throw notFound("Category");
+      return repos.personal.updateCategory(id, toCategoryRow(parseOrThrow(categoryInput, input), ctx.profile.currency));
+    },
+
+    async setCategoryArchived(ctx: PersonalContext, id: string, archived: boolean): Promise<PersonalCategory> {
+      const isArchived = booleanArg(archived, "archived");
+      if (!(await repos.personal.findCategory(idArg(id, "Category"), ctx.userId))) throw notFound("Category");
+      return repos.personal.updateCategory(id, { isArchived });
+    },
+
+    /** Hard delete only when unused — otherwise archive. */
+    async deleteCategory(ctx: PersonalContext, id: string): Promise<void> {
+      if (!(await repos.personal.findCategory(idArg(id, "Category"), ctx.userId))) throw notFound("Category");
+      if ((await repos.personal.countCategoryExpenses(id)) > 0) throw conflict("This category has expenses — archive it instead");
+      await repos.personal.deleteCategory(id);
+    },
+
+    // --- Budget & currency ---
+    /**
+     * Overall budget and currency. Amounts are stored in minor units and are
+     * relabelled, not converted, so once spending or category budgets exist the
+     * currency may only change to one with the same number of decimals
+     * (INR → USD relabels; INR → JPY would make every amount 100× bigger).
+     */
+    async updateBudget(ctx: PersonalContext, input: unknown): Promise<PersonalProfile> {
+      const data = parseOrThrow(personalBudgetInput, input);
+      const from = ctx.profile.currency;
+      if (data.currency !== from && minorUnitsFor(data.currency) !== minorUnitsFor(from) && (await hasAmounts(ctx.userId))) {
+        const decimals = (c: string) => (minorUnitsFor(c) === 0 ? "no decimals" : `${minorUnitsFor(c)} decimals`);
+        const factor = 10 ** Math.abs(minorUnitsFor(from) - minorUnitsFor(data.currency));
+        throw conflict(
+          `Your currency can't change from ${from} to ${data.currency} once spending or category budgets are recorded: ${from} has ${decimals(from)} and ${data.currency} has ${decimals(data.currency)}, so every amount would change ${factor}×. Amounts are relabelled, not converted.`,
+        );
+      }
+      return repos.personal.updateProfile(ctx.userId, {
+        monthlyBudgetMinor: parseOptionalAmountOrThrow(data.monthlyBudget, data.currency, "monthlyBudget"),
+        currency: data.currency,
+      });
+    },
+
+    /** Currencies the ledger may switch to now: any while nothing is recorded, otherwise the same number of decimals. */
+    async allowedCurrencies(ctx: PersonalContext): Promise<string[]> {
+      const all = CURRENCIES.map((c) => c.code as string);
+      if (!(await hasAmounts(ctx.userId))) return all;
+      const decimals = minorUnitsFor(ctx.profile.currency);
+      return all.filter((c) => minorUnitsFor(c) === decimals);
+    },
+  };
+}

@@ -1,6 +1,6 @@
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import type { z } from "zod";
-import { accountNameInput, signUpInput } from "@/application/validation";
+import { accountNameInput, signUpInput } from "@wepaid/core/application/validation";
 
 /**
  * The app's account rules, enforced on Better Auth's own endpoints — the web

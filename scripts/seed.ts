@@ -15,10 +15,10 @@ import { eq, inArray, or } from "drizzle-orm";
 import { db, schema } from "../src/infrastructure/db/client";
 import { runMigrations } from "../src/infrastructure/db/migrate";
 import { auth } from "../src/infrastructure/auth/better-auth";
-import { DEFAULT_PERSONAL_CATEGORIES, MEMBER_COLORS } from "../src/domain/constants";
-import { generateInviteCode } from "../src/domain/ids";
-import { lastNMonthKeys, monthRange, todayISO } from "../src/domain/dates";
-import { splitEquallyBy } from "../src/domain/split";
+import { DEFAULT_PERSONAL_CATEGORIES, MEMBER_COLORS } from "@wepaid/core/domain/constants";
+import { generateInviteCode } from "@wepaid/core/domain/ids";
+import { lastNMonthKeys, monthRange, todayISO } from "@wepaid/core/domain/dates";
+import { splitEquallyBy } from "@wepaid/core/domain/split";
 
 const PASSWORD = "wepaid-demo";
 const USERS = [

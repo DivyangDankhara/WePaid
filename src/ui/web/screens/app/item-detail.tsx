@@ -12,9 +12,9 @@ import { SectionCard } from "@/ui/web/components/app/section-card";
 import { StatTile } from "@/ui/web/components/app/stat-tile";
 import { Badge } from "@/ui/web/components/ui/badge";
 import { Button } from "@/ui/web/components/ui/button";
-import { ITEM_CATEGORY_META } from "@/domain/constants";
-import { formatDateFull } from "@/domain/dates";
-import { formatMoney } from "@/domain/money";
+import { ITEM_CATEGORY_META } from "@wepaid/core/domain/constants";
+import { formatDateFull } from "@wepaid/core/domain/dates";
+import { formatMoney } from "@wepaid/core/domain/money";
 import { app } from "@/interface/app";
 import { requireMember } from "@/interface/web/session";
 
@@ -160,6 +160,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
             currency={currency}
             currentMemberId={member.id}
             hideItem
+            timeZone={household.timeZone}
           />
         )}
         {expenses.length >= 200 ? (

@@ -18,7 +18,7 @@ import {
 } from "@/ui/web/components/ui/alert-dialog";
 import { Button } from "@/ui/web/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/ui/web/components/ui/sheet";
-import { formatDateFull } from "@/domain/dates";
+import { formatDateFull } from "@wepaid/core/domain/dates";
 
 type Props = {
   expense: (ExistingExpense & { item: { name: string } }) | null;

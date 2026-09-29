@@ -1,7 +1,7 @@
 import "server-only";
 
 import { and, asc, count, eq, max } from "drizzle-orm";
-import type { ItemRepository } from "@/application/ports/repositories";
+import type { ItemRepository } from "@wepaid/core/application/ports/repositories";
 import { db, schema } from "@/infrastructure/db/client";
 
 export const drizzleItems: ItemRepository = {

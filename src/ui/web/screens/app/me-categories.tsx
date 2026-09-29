@@ -4,8 +4,8 @@ import { SectionCard } from "@/ui/web/components/app/section-card";
 import { PersonalBudgetForm } from "@/ui/web/components/personal/budget-form";
 import { CategoryManager } from "@/ui/web/components/personal/category-manager";
 
-import { formatMonthLong } from "@/domain/dates";
-import { formatMoney } from "@/domain/money";
+import { formatMonthLong } from "@wepaid/core/domain/dates";
+import { formatMoney } from "@wepaid/core/domain/money";
 import { app } from "@/interface/app";
 import { requirePersonal } from "@/interface/web/session";
 

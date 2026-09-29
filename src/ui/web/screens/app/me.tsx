@@ -11,8 +11,8 @@ import { BudgetMeter, paceLabel } from "@/ui/web/components/personal/budget-mete
 import { PersonalExpenseList } from "@/ui/web/components/personal/personal-expense-list";
 import { Badge } from "@/ui/web/components/ui/badge";
 import { Button } from "@/ui/web/components/ui/button";
-import { formatMonth, formatMonthLong } from "@/domain/dates";
-import { formatMoney } from "@/domain/money";
+import { formatMonth, formatMonthLong } from "@wepaid/core/domain/dates";
+import { formatMoney } from "@wepaid/core/domain/money";
 import { app } from "@/interface/app";
 import { requirePersonal } from "@/interface/web/session";
 
@@ -179,7 +179,13 @@ export default async function PersonalDashboardPage() {
                 All personal expenses →
               </Link>
             </div>
-            <PersonalExpenseList expenses={recent} categories={categories} labelSuggestions={labelSuggestions} currency={currency} />
+            <PersonalExpenseList
+              expenses={recent}
+              categories={categories}
+              labelSuggestions={labelSuggestions}
+              currency={currency}
+              timeZone={household.timeZone}
+            />
           </section>
         </>
       )}

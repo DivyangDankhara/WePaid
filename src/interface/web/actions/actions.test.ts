@@ -58,11 +58,11 @@ import { createHousehold, joinHousehold, leaveHousehold, removeMember } from "./
 import { createCategory, createPersonalExpense, deleteCategory, deletePersonalExpense, setCategoryArchived, updatePersonalBudget, updatePersonalExpense } from "./personal";
 const getPersonalCategories = drizzleRepositories.personal.listCategories;
 const getPersonalExpenseRows = drizzleRepositories.personal.rows;
-import { budgetStatus } from "@/domain/budget";
+import { budgetStatus } from "@wepaid/core/domain/budget";
 import { drizzleRepositories } from "@/infrastructure/repositories";
 const getActiveMembers = drizzleRepositories.members.listActive;
 const getExpenseRows = drizzleRepositories.expenses.rows;
-import { memberTotals } from "@/domain/stats";
+import { memberTotals } from "@wepaid/core/domain/stats";
 
 type Member = typeof schema.members.$inferSelect;
 type Household = typeof schema.households.$inferSelect;

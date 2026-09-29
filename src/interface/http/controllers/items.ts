@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { parseOrThrow } from "@/application/errors";
-import { isValidMonthKey } from "@/domain/dates";
+import { parseOrThrow } from "@wepaid/core/application/errors";
+import { isValidMonthKey } from "@wepaid/core/domain/dates";
 import { app } from "@/interface/app";
 import { json, noContent, parseQuery, query, readJson, withMember } from "@/interface/http/handlers";
 

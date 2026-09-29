@@ -16,10 +16,10 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/u
 import { Input } from "@/ui/web/components/ui/input";
 import { Spinner } from "@/ui/web/components/ui/spinner";
 import { Textarea } from "@/ui/web/components/ui/textarea";
-import { ITEM_CATEGORIES, ITEM_CATEGORY_META, ITEM_EMOJIS, type ItemCategory } from "@/domain/constants";
-import { todayISO } from "@/domain/dates";
-import { currencySymbol, toInputValue } from "@/domain/money";
-import { itemInput, type ItemInput } from "@/application/validation";
+import { useToday } from "@/ui/web/lib/use-today";
+import { ITEM_CATEGORIES, ITEM_CATEGORY_META, ITEM_EMOJIS, type ItemCategory } from "@wepaid/core/domain/constants";
+import { currencySymbol, toInputValue } from "@wepaid/core/domain/money";
+import { itemInput, type ItemInput } from "@wepaid/core/application/validation";
 
 export type ExistingItem = {
   id: string;
@@ -49,6 +49,7 @@ export function ItemForm({
   const [serverError, setServerError] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(!!(item?.purchasePriceMinor || item?.purchaseDate || item?.notes));
 
+  const today = useToday();
   const form = useForm<ItemInput>({
     resolver: zodResolver(itemInput),
     defaultValues: {
@@ -203,7 +204,7 @@ export function ItemForm({
               </Field>
               <Field data-invalid={!!form.formState.errors.purchaseDate}>
                 <FieldLabel htmlFor="purchaseDate">Bought on</FieldLabel>
-                <Input id="purchaseDate" type="date" max={todayISO()} {...form.register("purchaseDate")} />
+                <Input id="purchaseDate" type="date" max={today} {...form.register("purchaseDate")} />
                 <FieldError errors={[form.formState.errors.purchaseDate]} />
               </Field>
             </div>
