@@ -1,0 +1,2 @@
+# Vercel deploys the web app only; the Expo app builds with EAS (docs/mobile.md).
+apps/

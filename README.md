@@ -78,6 +78,7 @@ The project follows Clean Architecture (`domain → application → infrastructu
 
 - [docs/architecture.md](docs/architecture.md) — the layers and the rules that keep them separate
 - [docs/api.md](docs/api.md) — the endpoint contract for mobile developers, with a minimal TypeScript client
+- [docs/mobile.md](docs/mobile.md) — the Expo app: first-release scope, stack, how it plugs into this repo
 
 ```bash
 TOKEN=$(curl -s -D - -o /dev/null -H 'Content-Type: application/json'   -d '{"email":"alex@demo.local","password":"wepaid-demo"}' http://localhost:3000/api/auth/sign-in/email   | awk -F': ' 'tolower($1)=="set-auth-token"{print $2}' | tr -d '\r')

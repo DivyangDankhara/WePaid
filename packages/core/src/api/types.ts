@@ -29,6 +29,14 @@ import type {
   SettlementWithRefs,
   SharedExpenseWithRefs,
 } from "@wepaid/core/application/dto";
+import type {
+  CURRENCIES,
+  DEFAULT_PERSONAL_CATEGORIES,
+  ITEM_CATEGORY_META,
+  ITEM_EMOJIS,
+  MEMBER_COLORS,
+  TIME_ZONES,
+} from "@wepaid/core/domain/constants";
 
 export type Serialized<T> = T extends Date
   ? string
@@ -87,3 +95,17 @@ export type ApiErrorBody = {
 
 /** A list response plus the pagination flag from the `X-Has-More` header. */
 export type Page<T> = { data: T[]; hasMore: boolean };
+
+/**
+ * GET /meta. A client built on @wepaid/core can import these constants directly; this is for
+ * clients that cannot, and for noticing a server newer than the app (`apiVersion`).
+ */
+export type ApiMeta = {
+  apiVersion: 1;
+  currencies: typeof CURRENCIES;
+  timeZones: typeof TIME_ZONES;
+  itemCategories: typeof ITEM_CATEGORY_META;
+  itemEmojis: typeof ITEM_EMOJIS;
+  memberColors: typeof MEMBER_COLORS;
+  defaultPersonalCategories: typeof DEFAULT_PERSONAL_CATEGORIES;
+};

@@ -79,6 +79,8 @@ GET /api/v1/me
 ```
 If `membership` is `null`, show onboarding (create or join). The personal ledger works regardless.
 
+This is the only call an app needs on launch. It tells you who is signed in (a `401` means the stored token is dead, so show sign-in), whether to show onboarding, and the household's currency and time zone for formatting. Reference data (currencies, time zones, categories, emoji) ships in `@wepaid/core/domain/constants`; `/meta` serves the same for clients that can't import it.
+
 ## Household
 
 ```http
@@ -86,6 +88,7 @@ GET    /api/v1/household                          → { household, me, members }
 POST   /api/v1/household                          { name, currency, timeZone? } → 201 { household, member }   (409 if already in one)
 PATCH  /api/v1/household                          { name, currency, timeZone? } owner only (timeZone left out = unchanged)
        (409 when switching between currencies with a different number of decimals — INR ↔ JPY — once any amount exists)
+GET    /api/v1/household/allowed-currencies        → ["INR", "USD", …]  the codes PATCH accepts right now
 POST   /api/v1/household/join                     { code }                      → 201 { household, member }
        (spaces, dashes and case in the code are ignored; if nobody active owns the household, the joiner becomes owner)
 POST   /api/v1/household/invite-code              owner only                    → { code }
@@ -282,7 +285,11 @@ GET    /api/v1/me/summary?month=YYYY-MM
 
 ## Versioning
 
-Breaking changes get a new prefix (`/api/v2`); `v1` stays until clients have moved. Additive changes (new optional fields/endpoints) land in `v1` without notice.
+`v1` is frozen: a released mobile app keeps working against it for as long as people run old versions.
+
+- **Allowed in `v1`, without notice:** new endpoints, new optional input fields, new response fields, new error `code`s on existing statuses. Clients must ignore fields they don't know and treat an unknown `code` by its HTTP status.
+- **Never in `v1`:** removing or renaming a field or endpoint, changing a type or unit (amounts stay integer minor units), making an optional input required, or changing what a status code means. These go to `/api/v2`, and `v1` stays until clients have moved.
+- **Guarded by** `src/integration/mobile-client.test.ts`, which drives the real handlers through `@wepaid/core`'s client the way the app does, and `src/interface/http/api.test.ts`.
 
 ## Minimal TypeScript client
 
@@ -311,4 +318,7 @@ export const addExpense = (b: { itemId: string; paidByMemberId: string; amount: 
   api("/api/v1/expenses", { method: "POST", body: JSON.stringify(b) });
 ```
 
-The zod schemas (`@wepaid/core/application/validation`), the read-model types (`@wepaid/core/application/dto`) and the money/date helpers (`@wepaid/core/domain/*`) have no server dependencies — the mobile app imports them from the `@wepaid/core` workspace package so it validates and formats exactly like the backend. A typed client for every endpoint above is `@wepaid/core/api/client` (`createApi({ baseUrl, tokens })`).
+The zod schemas (`@wepaid/core/application/validation`), the read-model types (`@wepaid/core/application/dto`) and the money/date helpers (`@wepaid/core/domain/*`) have no server dependencies — the mobile app imports them from the `@wepaid/core` workspace package so it validates and formats exactly like the backend. A typed client for every endpoint above is `@wepaid/core/api/client` (`createApi({ baseUrl, tokens })`). It runs unchanged in React Native (no `URL`/`URLSearchParams`, Node or DOM-only APIs). It stores tokens through any sync or async `TokenStore` (back it with `expo-secure-store`). Every failure is an `ApiClientError`, with `status`, `code` and `fieldErrors` from the server, plus:
+- `isUnauthenticated` (401): sign in again;
+- `needsHousehold` (403 `no_household`): show onboarding;
+- `isNetworkError` (status 0, code `network_error`): no response at all (offline, DNS, server down), so it is safe to retry.

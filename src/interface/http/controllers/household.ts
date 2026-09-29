@@ -14,6 +14,9 @@ export const createHousehold = withUser(async (user, req) => {
 /** PATCH /household — owner: rename / change currency. */
 export const updateHousehold = withMember(async (ctx, req) => json(req, await app.household.update(ctx, await readJson(req))));
 
+/** GET /household/allowed-currencies — codes PATCH /household accepts now (same decimals once amounts exist). */
+export const allowedCurrencies = withMember(async (ctx, req) => json(req, await app.household.allowedCurrencies(ctx)));
+
 /** POST /household/join — { code } */
 export const joinHousehold = withUser(async (user, req) => json(req, await app.household.join(user, await readJson(req)), { status: 201 }));
 

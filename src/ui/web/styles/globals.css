@@ -2,6 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* The Expo app's class names are not the web's. */
+@source not "../../../../apps";
+
 @custom-variant dark (&:is(.dark *));
 
 /*

@@ -9,3 +9,6 @@ playwright-report
 !.env.example
 *.log
 .git
+
+# The Expo app is not part of the web image (docs/mobile.md).
+apps

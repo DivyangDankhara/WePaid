@@ -32,6 +32,7 @@ import type {
   ApiMe,
   ApiMember,
   ApiMemberPublic,
+  ApiMeta,
   ApiPeople,
   ApiPersonalCategory,
   ApiPersonalExpense,
@@ -84,8 +85,8 @@ export function createApi(config: HttpConfig) {
       updateName: (name: string) => http.post<{ user: ApiUser }>("/api/auth/update-user", { name }).then((r) => r.data),
     },
 
-    /** No-auth reference data: currencies, categories, emoji, colours. */
-    meta: () => http.get<Record<string, unknown>>("/api/v1/meta", undefined, true).then((r) => r.data),
+    /** No-auth reference data: currencies, time zones, categories, emoji, colours. */
+    meta: () => http.get<ApiMeta>("/api/v1/meta", undefined, true).then((r) => r.data),
     health: () => http.get<{ ok: boolean }>("/api/health", undefined, true).then((r) => r.data),
 
     /** First call after sign-in. `membership === null` ⇒ onboarding. */
@@ -97,6 +98,8 @@ export function createApi(config: HttpConfig) {
       create: (input: HouseholdInput) =>
         http.post<{ household: ApiHousehold; member: ApiMember }>("/api/v1/household", input).then((r) => r.data),
       update: (input: HouseholdInput) => http.patch<ApiHousehold>("/api/v1/household", input).then((r) => r.data),
+      /** Currency codes `update` accepts now: all of them until amounts exist, then only those with the same decimals. */
+      allowedCurrencies: () => http.get<string[]>("/api/v1/household/allowed-currencies").then((r) => r.data),
       join: (code: string) =>
         http.post<{ household: ApiHousehold; member: ApiMember }>("/api/v1/household/join", { code }).then((r) => r.data),
       regenerateInviteCode: () => http.post<{ code: string }>("/api/v1/household/invite-code").then((r) => r.data.code),

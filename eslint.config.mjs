@@ -110,7 +110,8 @@ const eslintConfig = defineConfig([
   ...layerRules,
   // Test files may reach anywhere.
   { files: ["**/*.test.ts", "**/*.test.tsx"], rules: { "no-restricted-imports": "off" } },
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+  // apps/mobile is its own Expo project with its own install and lint (docs/mobile.md).
+  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "apps/**"]),
 ]);
 
 export default eslintConfig;

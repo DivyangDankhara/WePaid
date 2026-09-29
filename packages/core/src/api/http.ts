@@ -26,13 +26,17 @@ export class ApiClientError extends Error {
   get isUnauthenticated() {
     return this.status === 401;
   }
+  /** The request never got an answer: offline, DNS, TLS, server down. Safe to retry. */
+  get isNetworkError() {
+    return this.status === 0;
+  }
   get needsHousehold() {
     return this.code === "no_household";
   }
 }
 
 export type HttpConfig = {
-  /** e.g. "https://wepaid.example.com" — no trailing slash. */
+  /** e.g. "https://wepaid.example.com" (a trailing slash is ignored). */
   baseUrl: string;
   tokens: TokenStore;
   fetch?: typeof fetch;
@@ -48,14 +52,22 @@ export type RequestOptions = {
 
 export type HttpResponse<T> = { data: T; headers: Headers };
 
+/**
+ * `baseUrl` + `path` + query string, built by hand: React Native's `URL` / `URLSearchParams`
+ * are partial (no `searchParams.set`), and this runs there unchanged.
+ */
+export function buildUrl(baseUrl: string, path: string, query: RequestOptions["query"] = {}) {
+  const params = Object.entries(query)
+    .filter(([, v]) => v !== undefined && v !== null && v !== "")
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
+  return `${baseUrl.replace(/\/+$/, "")}${path}${params.length ? `?${params.join("&")}` : ""}`;
+}
+
 export function createHttp(config: HttpConfig) {
   const doFetch = config.fetch ?? fetch;
 
   async function request<T>(path: string, opts: RequestOptions = {}): Promise<HttpResponse<T>> {
-    const url = new URL(path, config.baseUrl);
-    for (const [k, v] of Object.entries(opts.query ?? {})) {
-      if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
-    }
+    const url = buildUrl(config.baseUrl, path, opts.query);
 
     const headers: Record<string, string> = { Accept: "application/json" };
     if (opts.body !== undefined) headers["Content-Type"] = "application/json";
@@ -64,11 +76,19 @@ export function createHttp(config: HttpConfig) {
       if (token) headers.Authorization = `Bearer ${token}`;
     }
 
-    const res = await doFetch(url, {
-      method: opts.method ?? (opts.body !== undefined ? "POST" : "GET"),
-      headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-    });
+    let res: Response;
+    try {
+      res = await doFetch(url, {
+        method: opts.method ?? (opts.body !== undefined ? "POST" : "GET"),
+        headers,
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      });
+    } catch (cause) {
+      // fetch only rejects when there is no HTTP response at all (React Native: "Network request failed").
+      const err = new ApiClientError(0, "network_error", "Can't reach WePaid. Check your connection and try again.");
+      (err as Error & { cause?: unknown }).cause = cause;
+      throw err;
+    }
 
     // Better Auth's bearer plugin hands out / refreshes the token in this header.
     const issued = res.headers.get("set-auth-token");

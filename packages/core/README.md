@@ -1,6 +1,6 @@
 # `@wepaid/core`
 
-WePaid's business logic as one workspace package, shared by the web app (repo root) and the mobile app (`apps/mobile`, to come). It's pure TypeScript whose only dependency is `zod`: no database, no Next.js, no React. Consumers compile it from source; there is no build step.
+WePaid's business logic as one workspace package, shared by the web app (repo root) and the mobile app (`apps/mobile`, to come; it consumes this folder as source, see [docs/mobile.md](../../docs/mobile.md)). It's pure TypeScript whose only dependency is `zod`: no database, no Next.js, no React. Consumers compile it from source; there is no build step.
 
 ```
 packages/core/src/
