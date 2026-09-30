@@ -14,6 +14,7 @@ import type {
   PersonalExpense,
   PersonalProfile,
   Settlement,
+  SharedExpense,
 } from "@wepaid/core/domain/entities";
 import type {
   BalancesSummary,
@@ -63,6 +64,16 @@ export type ApiPersonalCategory = Serialized<PersonalCategory>;
 export type ApiPersonalExpense = Serialized<PersonalExpense> & {
   category: Pick<ApiPersonalCategory, "id" | "name" | "emoji">;
 };
+
+/**
+ * What POST and PATCH return: the stored row only. The lists (and GET of a personal or shared
+ * expense) add the joined item, payer, category or people; these do not.
+ */
+export type ApiExpenseRow = Serialized<Expense>;
+export type ApiPersonalExpenseRow = Serialized<PersonalExpense>;
+export type ApiSharedExpenseRow = Serialized<SharedExpense>;
+/** GET /expenses/:id: the row plus who it was for (empty = the whole household). */
+export type ApiExpenseDetail = ApiExpenseRow & { participantMemberIds: string[] };
 
 export type ApiMe = {
   user: ApiUser;

@@ -34,6 +34,16 @@ describe("createHttp", () => {
     expect(await tokens.get()).toBe("new.sig");
   });
 
+  it("never sends or keeps cookies: the bearer token is the only credential", async () => {
+    // React Native replays a stored sign-in cookie, with no Origin, and Better Auth then refuses
+    // the next sign-in (403 MISSING_OR_NULL_ORIGIN). `omit` switches React Native's cookie jar off.
+    const { fn, calls } = fakeFetch(() => json({ data: { ok: true } }));
+    const http = createHttp({ baseUrl: "https://w.example", tokens: memoryTokenStore("t.sig"), fetch: fn });
+    await http.post("/api/auth/sign-in/email", { email: "a@b.c", password: "x" }, true);
+    await http.get("/api/v1/me");
+    expect(calls.map((c) => c.init.credentials)).toEqual(["omit", "omit"]);
+  });
+
   it("works with an async token store (SecureStore-style)", async () => {
     let saved: string | null = "t.sig";
     const tokens = { get: async () => saved, set: async (t: string | null) => void (saved = t) };

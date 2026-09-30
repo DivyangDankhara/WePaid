@@ -5,8 +5,10 @@ import {
   categoryInput,
   changePasswordInput,
   expenseInput,
+  householdInput,
   inviteCodeInput,
   itemInput,
+  normalizeInviteCode,
   memberSinceInput,
   personalBudgetInput,
   personalExpenseInput,
@@ -208,5 +210,27 @@ describe("invite codes", () => {
     ["ＧＢ３ＲＵＹ６Ｙ", "Codes use only letters and numbers"], // full-width
   ])("rejects %j with %j", (code, message) => {
     expect(errorFor(inviteCodeInput, { code }, "code")).toBe(message);
+  });
+
+  it("cleans a code the same way outside the schema (the phone's code boxes use this)", () => {
+    expect(normalizeInviteCode(" gb3r–uy6y ")).toBe("GB3RUY6Y");
+  });
+});
+
+describe("household time zone", () => {
+  const household = (timeZone?: string) => householdInput.safeParse({ name: "Home", currency: "INR", timeZone });
+
+  it("stores the current name when a device reports an old one", () => {
+    // Chrome and Edge on Windows report India as Asia/Calcutta.
+    const r = household("Asia/Calcutta");
+    expect(r.success && r.data.timeZone).toBe("Asia/Kolkata");
+  });
+
+  it("keeps other zones, leaves it out when not sent, and rejects made-up ones", () => {
+    const london = household("Europe/London");
+    expect(london.success && london.data.timeZone).toBe("Europe/London");
+    const none = household();
+    expect(none.success && none.data.timeZone).toBeUndefined();
+    expect(errorFor(householdInput, { name: "Home", currency: "INR", timeZone: "Mars/Olympus" }, "timeZone")).toMatch(/real time zone/);
   });
 });

@@ -1,143 +1,136 @@
 # The mobile app (Expo)
 
-Where things stand before the first line of the Expo app, and how it plugs into this repo. The app will live in `apps/mobile`.
+The WePaid app for Android and iOS lives in `apps/mobile`. It is an Expo SDK 57 project that talks to the same `/api/v1` as everything else and shares the money, date and validation code with the web through `@wepaid/core`.
 
-## Ready on the backend
+## Run it
 
-- **API `v1` is frozen** ([api.md → Versioning](api.md#versioning)): additive changes only; anything breaking goes to `/api/v2`.
-- **A typed client** in `@wepaid/core/api/client`, one method per endpoint. It runs in React Native as is: no `URL`/`URLSearchParams`, Node or DOM-only APIs. Errors come back as `ApiClientError` with `isUnauthenticated`, `needsHousehold` and `isNetworkError`.
-- **A contract test**, `src/integration/mobile-client.test.ts`, drives that client against the real route handlers through the first-release flow below. Requests go out the way React Native sends them (no `Origin`). If the server drifts from what the app expects, `npm run check` fails.
-- **Shared rules and formatting**: money (`formatMoney`, lakh grouping), dates, time zones and the zod form schemas come from `@wepaid/core`, so the phone shows the web's numbers to the paisa. What the app may import is listed in [packages/core/README.md](../packages/core/README.md#what-each-consumer-may-import).
-- **Every household has a time zone** that decides its "today". Send the phone's zone when creating a household.
+```bash
+npm run dev                       # repo root: the web app and API on port 3000
+cd apps/mobile && npm install
+npx expo start                    # scan the QR code with Expo Go on your phone
+```
 
-## First release
+**Which server the app talks to.** In development there is nothing to set: the app uses port 3000 on the computer running Metro. That is `localhost` in the browser; on a phone it is the computer's Wi-Fi address, which Expo passes along (`src/lib/api.ts` → `serverUrl()`).
+- Keep the phone on the same Wi-Fi.
+- Allow Node through the Windows firewall when it asks.
+- If the phone can't connect, the "Can't reach WePaid" screen shows the address it tried.
+
+To use another server, such as the deployed one ([deploy.md](deploy.md)), copy `.env.example` to `.env.local` and set `EXPO_PUBLIC_API_URL=https://…`. Release builds need it, over HTTPS.
+
+**iPhone + Expo Go:** a physical iPhone opens a project only when Expo CLI and Expo Go are signed in to the same (free) Expo account:
+1. Sign up at expo.dev/signup.
+2. Run `npx expo login` in `apps/mobile` (`npx expo whoami` checks it).
+3. In Expo Go, tap the account icon at the top right and sign in to the same account.
+4. Tap **Try again**.
+
+Android needs no account for this.
+
+A native app sends no `Origin`, so it needs no CORS or `TRUSTED_ORIGINS` entry.
+
+**Web preview:** `npx expo start --web` runs the app in a browser, handy for quick checks. It is a browser on another origin, so start the server with `TRUSTED_ORIGINS=http://localhost:8081`. The token lives in `localStorage` there, not the Keychain, and some native pieces fall back: a plain date field, JS tabs at the bottom.
+
+Checks before committing, from `apps/mobile`:
+
+```bash
+npm run check                                            # expo lint + tsc (the app and the core code it uses)
+npx expo export --platform android --platform ios        # production bundles, compiled to Hermes bytecode
+```
+
+`npm run check` at the repo root covers the server side, including the contract test below.
+
+## What it does (first release)
 
 Deliberately small: the petrol-pump case.
 
-1. Sign up, sign in, sign out.
-2. Onboarding: create a household or join one with a code (pasted codes with spaces or dashes are fine).
-3. Home: this month's total, compared with last month, who paid and the top items (`api.summaries.dashboard()`).
-4. Add an expense: amount, item, who paid, date, label (suggestions from `api.expenses.labels()`).
-5. The expense list with edit and delete (`api.expenses.list()`, paged with `hasMore`).
-
-Items, people, personal spending, friends and settings stay on the web for now. The web app is installable on a phone meanwhile.
-
-## Stack
-
-Checked on 2026-09-29. Let `npx expo install` pick the exact patch versions.
-
-| Need | Choice | Notes |
+| Screen | File | Server |
 |---|---|---|
-| Framework | Expo SDK 57 | React Native 0.86, **React 19.2.3** (pinned by the SDK) |
-| Navigation | `expo-router` | file-based, like the web app's routes |
-| Server data | `@tanstack/react-query` 5 | wraps `api.*`; caching, retries, pull-to-refresh |
-| Token storage | `expo-secure-store` | Keychain / Keystore, as the client's `TokenStore` |
-| Forms | `react-hook-form` 7 + `@hookform/resolvers` 5 | with the zod schemas from `@wepaid/core/application/validation` |
-| Validation | `zod` 4 | same major as `packages/core` |
-| Styling | decide at setup | NativeWind if it supports SDK 57 by then, otherwise `StyleSheet` |
+| Welcome: three swipeable slides on the orange hero (what WePaid is for), "Get started" / "I already have an account" | `src/app/welcome.tsx`, `src/components/onboarding/illustrations.tsx` | none |
+| Sign in / create account, with show/hide password | `src/app/sign-in.tsx`, `sign-up.tsx` | `/api/auth/*` |
+| Household setup: choose join or start; 8-box invite code (pasting works); name + currency (the phone's time zone); a celebration that shows the new code to share before Home | `src/app/onboarding.tsx`, `src/components/onboarding/*` | `POST /household/join`, `POST /household` |
+| Home: the month's total vs last month, who paid (ahead/behind), where it went, recent | `src/app/(tabs)/index.tsx` | `GET /summary`, `GET /expenses?limit=5` |
+| Expenses, grouped by day, 50 per page as you scroll | `src/app/(tabs)/expenses.tsx` | `GET /expenses` (`X-Has-More`) |
+| Add / edit / delete an expense | `src/app/expense/new.tsx`, `expense/[id].tsx` | `POST`, `GET`, `PATCH`, `DELETE /expenses` |
+| Add an item (so a new household is never stuck) | `src/app/item/new.tsx` | `POST /items` |
+| Account: invite code with the share sheet, sign out. Home shows the same invite card while you are the only member. | `src/app/(tabs)/account.tsx` | `GET /household/members` |
+| "Can't reach WePaid", with retry | `src/app/offline.tsx` | `GET /me` |
+
+People, item details, personal spending, friends and settings stay on the web for now.
+
+**Launch.** `src/lib/session.tsx` reads the stored token and calls `GET /me`:
+- no token, or a 401: sign-in;
+- `membership === null`: onboarding;
+- otherwise: Home;
+- no answer at all: the offline screen, **not** sign-in.
+
+The root layout guards each group with `Stack.Protected`, so the router follows the session by itself. Any request that comes back 401 later signs the app out (`src/lib/query-client.ts`).
+
+## How it's built
+
+| Need | Choice |
+|---|---|
+| Framework | Expo SDK 57: React Native 0.86, **React 19.2.3** (pinned by the SDK), Hermes, React Compiler |
+| Navigation | `expo-router`: native tabs on the phone (`(tabs)/_layout.tsx`), JS tabs in the web preview (`_layout.web.tsx`) |
+| Server data | `@tanstack/react-query` 5: one hook per read in `src/lib/queries.ts`; saving an expense refreshes the lists, the totals and the label suggestions |
+| API | `createApi()` from `@wepaid/core/api/client` (`src/lib/api.ts`) |
+| Token | `expo-secure-store` (Keychain / Keystore) as the client's `TokenStore` |
+| Forms | plain state + the shared zod schemas (`src/lib/validate.ts`): the same messages as the server, shown under each field before sending |
+| Dates | `@react-native-community/datetimepicker`: Today and Yesterday one tap away, any other day in the phone's picker |
+| Styling | `StyleSheet` with the web's colour tokens converted to hex (`src/constants/theme.ts`), light and dark. NativeWind was left out: its stable release is still on Tailwind 3, and v5 was only a release candidate |
+| Polish | `react-native-svg` (the WePaid mark, `src/components/logo.tsx`), `expo-linear-gradient` (the orange hero), `react-native-reanimated` (entrances, floating tiles, page dots; off when the phone asks for reduced motion), `expo-haptics` (a buzz on join, create, save; `src/lib/haptics.ts`) |
+
+Rules the code keeps:
+- Amounts are sent as typed (`"1,500.50"`) and parsed by the server. They are always shown with `formatMoney`.
+- A new expense's date is the phone's `todayISO()`; "Today" and "Yesterday" in the list follow the household's time zone.
+- Touch targets are at least 48 pt, and every control has a screen-reader label and role.
 
 ## How it sits in the repo
 
-**`apps/mobile` is its own Expo project, not an npm workspace.** It has its own `package.json`, lockfile and `node_modules`, and it uses `packages/core` as source code. The reasons:
+**`apps/mobile` is its own Expo project, not an npm workspace.** It has its own `package.json`, lockfile and `node_modules`, and it uses `packages/core` as source code through `"@wepaid/core": "file:../../packages/core"` (a symlink). The reasons:
 
-- **React versions stay independent.** Expo pins React to the SDK's version (19.2.3), while the web app runs 19.3. In one shared install, npm would hoist React Native next to the web's React, and React Native refuses to run on a different React. The alternative, pinning the web to Expo's React, would tie every web upgrade to Expo's release schedule.
-- **Web builds stay lean.** Vercel and Docker keep installing only the web app, with no React Native or Expo.
-- **Expo's tools work better alone.** `npx expo install`, `expo-doctor` and EAS work best with a project that owns its own dependencies.
+- **React versions stay independent.** Expo pins React (19.2.3); the web runs 19.3. In one shared install, npm would put React Native next to the web's React, and React Native refuses to run on a different version.
+- **Web builds stay lean.** Vercel and Docker install only the web app.
+- **Expo's tools work better alone.** `npx expo install`, `expo-doctor` and EAS work best on a project that owns its dependencies.
 
-The root is already set up for this. `tsconfig.json`, ESLint and Tailwind ignore `apps/`, and `.dockerignore` and `.vercelignore` leave it out.
+The root `tsconfig.json`, ESLint and Tailwind ignore `apps/`, and `.dockerignore` and `.vercelignore` leave it out.
 
-### Setting it up
+The wiring, verified with a production bundle's source map (one `zod`, one `react`, core compiled from `packages/core`, nothing from the web's `node_modules`):
 
-This recipe hasn't been tried yet. Check each step when the app is created.
+- **`metro.config.js`**
+  - Metro watches `packages/core` and resolves packages only from the app's `node_modules`.
+  - Bare imports inside core (`zod`, `@wepaid/core/...`) resolve as if the app had written them.
+  - A package that would come from the web app's `node_modules` at the repo root fails with an "install it here" error, so the web's React can never sneak in.
+- **`tsconfig.json`:** core is type-checked as part of the app, and `paths` points `zod` at the app's copy.
+- **`eslint.config.js`:** the app may import only `@wepaid/core` `domain/*`, `application/{dto,validation}` and `api/client`, never use cases or ports. The server enforces every rule.
 
-```bash
-npx create-expo-app@latest apps/mobile          # SDK 57 template, TypeScript
-cd apps/mobile
-npm install ../../packages/core                  # → "@wepaid/core": "file:../../packages/core" (a symlink)
-npx expo install expo-secure-store @tanstack/react-query react-hook-form @hookform/resolvers zod
-```
+**Keep `zod` on the same major version as `packages/core`.** When core gains a dependency, add it to the app with `npx expo install`.
 
-`metro.config.js`: let Metro see `packages/core`, and resolve core's own imports (like `zod`) from the app's `node_modules`, so there is exactly one copy of each:
+## What has been checked
 
-```js
-const path = require("path");
-const { getDefaultConfig } = require("expo/metro-config");
+- **Server contract:** `src/integration/mobile-client.test.ts` drives `createApi()` against the real route handlers through the flow above, requests shaped like React Native's.
+  - It caught a real bug: the client's types for single expenses didn't match the server (fixed in core).
+- **Native bundles:** `npx expo export` for Android and iOS compiles to Hermes bytecode, so everything the app imports from core is Hermes-compatible JavaScript. That includes the invite code's Unicode regex.
+- **The whole flow in a browser:** the web preview, against a local server, in a phone-sized Edge window:
+  - sign-in, including a wrong password;
+  - Home; add, list, edit, delete;
+  - the invite code and sign-out;
+  - signing up and joining with a pasted code (lowercase, en dash);
+  - a brand-new household adding its first item and expense.
 
-const projectRoot = __dirname;
-const coreRoot = path.resolve(projectRoot, "../../packages/core");
-const config = getDefaultConfig(projectRoot);
+**Not yet checked on a real phone.** Hermes gets `Intl` from the phone's OS, so confirm these once on an Android phone and an iPhone:
 
-config.watchFolders = [coreRoot];
-config.resolver.nodeModulesPaths = [path.resolve(projectRoot, "node_modules")];
-// A bare import inside packages/core resolves as if the app had written it.
-config.resolver.resolveRequest = (context, moduleName, platform) =>
-  context.originModulePath.startsWith(coreRoot) && !moduleName.startsWith(".")
-    ? context.resolveRequest({ ...context, originModulePath: path.join(projectRoot, "package.json") }, moduleName, platform)
-    : context.resolveRequest(context, moduleName, platform);
-
-module.exports = config;
-```
-
-`tsconfig.json`: the same idea for type-checking, so core's `zod` types come from the app:
-
-```json
-{
-  "extends": "expo/tsconfig.base",
-  "compilerOptions": { "strict": true, "paths": { "zod": ["./node_modules/zod"] } }
-}
-```
-
-Keep `zod` on the same major version as `packages/core`. When core gains a dependency, add it to the app too.
-
-Lint: give the app a `no-restricted-imports` rule allowing only `@wepaid/core/domain/*`, `application/{dto,validation}` and `api/client`, never use cases or ports.
-
-## Signing in and the token
-
-```ts
-import * as SecureStore from "expo-secure-store";
-import { createApi, type TokenStore } from "@wepaid/core/api/client";
-
-const KEY = "wepaid.session";
-const tokens: TokenStore = {
-  get: () => SecureStore.getItemAsync(KEY),
-  set: (t) => (t ? SecureStore.setItemAsync(KEY, t) : SecureStore.deleteItemAsync(KEY)),
-};
-
-export const api = createApi({ baseUrl: process.env.EXPO_PUBLIC_API_URL!, tokens });
-```
-
-On launch: if a token is stored, call `api.me()`.
-
-- `isUnauthenticated`: go to sign-in.
-- `membership === null`: go to onboarding.
-- Anything else: Home.
-- `isNetworkError`: show "offline, retry", **not** sign-in.
-
-The client stores the token from sign-in or sign-up by itself; `api.auth.signOut()` clears it. A session lasts 90 days and each use extends it, so someone who opens the app every few weeks never has to sign in again.
-
-Creating a household: `timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone`.
-New expense date: `todayISO()` from `@wepaid/core/domain/dates` (the phone's own calendar).
-Amounts: send what the person typed as `amount` (e.g. `"1,500.50"`). The server parses it strictly; run `expenseInput` from the shared schemas first for instant field errors.
-
-## A server to talk to
-
-- **Easiest:** the deployed Vercel URL ([deploy.md](deploy.md)). `EXPO_PUBLIC_API_URL=https://…` works on any phone, any network.
-- **Your own PC:** run `npm run dev -- -H 0.0.0.0` and set `EXPO_PUBLIC_API_URL=http://<PC's LAN IP>:3000`, with the phone on the same Wi-Fi. Development builds allow plain HTTP; release builds need HTTPS.
-- **No CORS or `TRUSTED_ORIGINS` needed:** a native app sends no `Origin`. Only Expo *web* would need its origin listed.
-
-## Check on the first real device
-
-Hermes, React Native's JavaScript engine, gets `Intl` from the phone's OS. These all work in Node, but confirm them once on an Android phone and an iPhone:
-
-- [ ] `formatMoney(15000000, "INR")` shows `₹1,50,000` (lakh grouping), and the compact form (`notation: "compact"`) looks right.
-- [ ] `currencySymbol("INR")` gives `₹` (uses `formatToParts`).
-- [ ] `todayISO(new Date(), "Asia/Kolkata")` gives the right day just after midnight IST (uses `Intl.DateTimeFormat` with `timeZone`).
-- [ ] Joining with a code pasted as `gb3r–uy6y` (en dash) works (the schema's `\p{Pd}` regex).
-- [ ] Airplane mode gives `isNetworkError`, not a crash or the sign-in screen.
+- [ ] Amounts show lakh grouping: `₹1,50,000`.
+- [ ] The currency symbol in the amount field is `₹` (uses `formatToParts`).
+- [ ] Just after midnight IST, a new expense defaults to the new day and the list says "Today".
+- [ ] Airplane mode shows "Can't reach WePaid", not a crash or the sign-in screen.
+- [ ] The date picker, the share sheet and the native tab bar look right in light and dark mode.
 
 ## Before a store release (decide later)
 
-- Expo account (EAS Build, EAS Update).
+- Expo account (EAS Build, EAS Update): `npx eas-cli@latest build`.
 - Google Play developer account (one-off $25).
 - Apple Developer Program ($99 a year) for iOS. EAS builds without a Mac.
-- App name, bundle id (e.g. `app.wepaid`) and icon; the WePaid mark exists as an SVG.
+- Bundle id (e.g. `app.wepaid`) in `app.json`.
+- Icon and splash are done: `assets/images` holds the WePaid mark, rendered from the web's `src/app/icon.svg`:
+  - `icon.png`: 1024 px, no transparency, as iOS requires;
+  - Android adaptive foreground, background and monochrome layers;
+  - `splash-icon.png`: the white mark on orange.

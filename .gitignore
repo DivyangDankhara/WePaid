@@ -46,3 +46,7 @@ playwright-report/
 # wepaid
 /data/
 !.env.example
+# Local-only notes, e.g. test-accounts.local.md (test sign-ins): never committed.
+*.local.md
+# Screenshots and exports passed to and from the design tool (docs/mobile-design-brief.md).
+/design-reference/

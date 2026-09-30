@@ -24,6 +24,24 @@ export function todayISO(now = new Date(), timeZone?: string): string {
   return timeZone ? dateInZone(now, timeZone) : toISODate(now);
 }
 
+/**
+ * Old IANA names that devices still report. Chrome and Edge on Windows say "Asia/Calcutta" for India;
+ * storing the current name keeps one household from showing up as two different zones.
+ */
+const ZONE_ALIASES: Record<string, string> = {
+  "Asia/Calcutta": "Asia/Kolkata",
+  "Asia/Katmandu": "Asia/Kathmandu",
+  "Asia/Rangoon": "Asia/Yangon",
+  "Asia/Saigon": "Asia/Ho_Chi_Minh",
+  "Europe/Kiev": "Europe/Kyiv",
+  "America/Buenos_Aires": "America/Argentina/Buenos_Aires",
+};
+
+/** The current IANA name for `timeZone` ("Asia/Calcutta" → "Asia/Kolkata"); other names unchanged. */
+export function canonicalTimeZone(timeZone: string): string {
+  return ZONE_ALIASES[timeZone] ?? timeZone;
+}
+
 /** Whether this runtime recognises `timeZone` as an IANA zone name. */
 export function isValidTimeZone(timeZone: string): boolean {
   try {

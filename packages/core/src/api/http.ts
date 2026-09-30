@@ -82,6 +82,10 @@ export function createHttp(config: HttpConfig) {
         method: opts.method ?? (opts.body !== undefined ? "POST" : "GET"),
         headers,
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+        // Bearer token only, never cookies. React Native keeps and replays cookies by default (iOS
+        // URLSession, Android OkHttp); a sign-in cookie sent back without an Origin (native apps have
+        // none) makes Better Auth refuse the next sign-in or sign-out with 403 MISSING_OR_NULL_ORIGIN.
+        credentials: "omit",
       });
     } catch (cause) {
       // fetch only rejects when there is no HTTP response at all (React Native: "Network request failed").

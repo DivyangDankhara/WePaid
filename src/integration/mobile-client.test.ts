@@ -41,9 +41,30 @@ const routes: Route[] = Object.entries(import.meta.glob("/src/app/api/**/route.t
   })
   .sort((a, b) => b.specificity - a.specificity);
 
+/**
+ * React Native's cookie jar: unless a request says `credentials: "omit"`, the phone keeps every
+ * Set-Cookie and sends it back, with no Origin. Better Auth refuses a sign-in that carries a cookie
+ * but no Origin, so a client that let cookies through would fail the second sign-in below.
+ */
+const cookieJar = new Map<string, string>();
+
 /** What React Native's fetch does, served in-process by the matching route handler. */
 const nativeFetch: typeof fetch = async (input, init) => {
-  const req = new Request(input, init);
+  const useCookies = init?.credentials !== "omit";
+  const headers = new Headers(init?.headers);
+  if (useCookies && cookieJar.size) headers.set("cookie", [...cookieJar].map(([k, v]) => `${k}=${v}`).join("; "));
+  const res = await route(new Request(input, { ...init, headers }));
+  if (useCookies) {
+    for (const line of res.headers.getSetCookie()) {
+      const [pair] = line.split(";");
+      const [name, value] = pair.split("=");
+      cookieJar.set(name.trim(), value ?? "");
+    }
+  }
+  return res;
+};
+
+async function route(req: Request): Promise<Response> {
   const path = new URL(req.url).pathname;
   for (const route of routes) {
     const m = path.match(route.pattern);
@@ -54,7 +75,7 @@ const nativeFetch: typeof fetch = async (input, init) => {
     return handler(req, { params: Promise.resolve(params) });
   }
   throw new Error(`no route for ${path}`);
-};
+}
 
 const client = () => {
   const tokens = memoryTokenStore();
@@ -120,6 +141,9 @@ describe("mobile v1 flow through @wepaid/core's client", () => {
 
     const fuel = await asha.expenses.create({ itemId: carId, paidByMemberId: ashaMemberId, amount: "1,500.50", date: "2026-09-21", label: "Fuel" });
     expect(fuel).toMatchObject({ amountMinor: 150050, date: "2026-09-21", label: "Fuel" });
+    // POST returns the stored row only (ApiExpenseRow): the joined item and payer come with the list.
+    expect(fuel).not.toHaveProperty("item");
+    expect(fuel).not.toHaveProperty("paidBy");
     await asha.expenses.create({ itemId: carId, paidByMemberId: ashaMemberId, amount: "400", date: "2026-09-20", label: "Parking" });
 
     const first = await asha.expenses.list({ month: "2026-09", limit: 1 });
@@ -150,6 +174,10 @@ describe("mobile v1 flow through @wepaid/core's client", () => {
     expect((await asha.household.members()).map((m) => m.displayName).sort()).toEqual(["Asha", "Sam"]);
 
     const [latest] = (await sam.expenses.list({ limit: 1 })).data;
+    // GET one = the row plus who it was for (ApiExpenseDetail), not the list's joined shape.
+    const detail = await sam.expenses.get(latest.id);
+    expect(detail).toMatchObject({ id: latest.id, itemId: carId, amountMinor: latest.amountMinor, participantMemberIds: [] });
+    expect(detail).not.toHaveProperty("item");
     const edited = await sam.expenses.update(latest.id, {
       itemId: carId,
       paidByMemberId: member.id,
@@ -173,6 +201,29 @@ describe("mobile v1 flow through @wepaid/core's client", () => {
     const { api: replay, tokens } = client();
     await tokens.set(token);
     expect(await failure(replay.me())).toMatchObject({ status: 401 });
+  });
+
+  it("signs back in after signing out, because it never keeps cookies", async () => {
+    await asha.auth.signIn({ email: "asha@mobile.test", password: "password-123" });
+    expect((await asha.me()).user.email).toBe("asha@mobile.test");
+    await asha.auth.signOut();
+    await asha.auth.signIn({ email: "asha@mobile.test", password: "password-123" });
+    expect((await asha.me()).user.email).toBe("asha@mobile.test");
+    expect(cookieJar.size).toBe(0);
+
+    // The bug this guards against: a fetch that keeps cookies (React Native's default) is refused
+    // the second time, because the replayed cookie arrives without an Origin.
+    const plainSignIn = () =>
+      nativeFetch(`${BASE}/api/auth/sign-in/email`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: "asha@mobile.test", password: "password-123" }),
+      });
+    expect((await plainSignIn()).status).toBe(200);
+    const second = await plainSignIn();
+    expect(second.status).toBe(403);
+    expect(await second.json()).toMatchObject({ code: "MISSING_OR_NULL_ORIGIN" });
+    cookieJar.clear();
   });
 
   it("answers unknown API paths with the JSON error shape", async () => {

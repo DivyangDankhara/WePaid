@@ -8,7 +8,7 @@ import {
   ITEM_CATEGORIES,
   SPLIT_MODES,
 } from "@wepaid/core/domain/constants";
-import { isValidISODate, isValidTimeZone, latestEntryDateISO } from "@wepaid/core/domain/dates";
+import { canonicalTimeZone, isValidISODate, isValidTimeZone, latestEntryDateISO } from "@wepaid/core/domain/dates";
 import { parseMinor } from "@wepaid/core/domain/money";
 
 /**
@@ -105,16 +105,24 @@ export const householdInput = z.object({
    * India time (the web form sends the browser's zone); on update, leaving it
    * out keeps the current one.
    */
-  timeZone: z.string().trim().refine(isValidTimeZone, "Pick a real time zone, e.g. Asia/Kolkata").optional(),
+  // Stored under its current name: "Asia/Calcutta" (what Windows browsers report) becomes "Asia/Kolkata".
+  timeZone: z.string().trim().refine(isValidTimeZone, "Pick a real time zone, e.g. Asia/Kolkata").transform(canonicalTimeZone).optional(),
 });
 export type HouseholdInput = z.input<typeof householdInput>;
+
+/**
+ * An invite code as typed or pasted, cleaned the way the server reads it. Codes get pasted from chat:
+ * " gb3r uy6y", "GB3R-UY6Y", "GB3R–UY6Y" (a phone's en dash), stray zero-width spaces.
+ * Spacing and dashes go, letters are uppercased.
+ */
+export function normalizeInviteCode(input: string): string {
+  return input.replace(/[\s\p{Pd}−​-‍⁠﻿]/gu, "").toUpperCase();
+}
 
 export const inviteCodeInput = z.object({
   code: z
     .string()
-    // Codes get pasted from chat: " gb3r uy6y", "GB3R-UY6Y", "GB3R–UY6Y" (a phone's en dash), stray zero-width
-    // spaces. Drop spacing and dashes, then check what is left.
-    .transform((s) => s.replace(/[\s\p{Pd}−​-‍⁠﻿]/gu, "").toUpperCase())
+    .transform(normalizeInviteCode)
     .pipe(
       z
         .string()

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addDaysISO,
+  canonicalTimeZone,
   currentMonthKey,
   dateInZone,
   isValidISODate,
@@ -43,6 +44,14 @@ describe("time zones", () => {
     expect(isValidTimeZone("Asia/Kolkata")).toBe(true);
     expect(isValidTimeZone("Europe/London")).toBe(true);
     expect(isValidTimeZone("Mars/Olympus")).toBe(false);
+  });
+
+  it("uses the current name for zones devices still report under an old one", () => {
+    // Chrome and Edge on Windows report India as Asia/Calcutta.
+    expect(isValidTimeZone("Asia/Calcutta")).toBe(true);
+    expect(canonicalTimeZone("Asia/Calcutta")).toBe("Asia/Kolkata");
+    expect(canonicalTimeZone("Asia/Kolkata")).toBe("Asia/Kolkata");
+    expect(canonicalTimeZone("Europe/London")).toBe("Europe/London");
   });
 });
 

@@ -36,13 +36,26 @@ export function corsHeaders(req: Request): Record<string, string> {
     "Access-Control-Allow-Credentials": "true",
     "Access-Control-Allow-Methods": "GET,POST,PATCH,PUT,DELETE,OPTIONS",
     "Access-Control-Allow-Headers": "Authorization,Content-Type",
-    "Access-Control-Expose-Headers": "set-auth-token",
+    // Browser code can only read the headers listed here: the bearer token, paging, and rate-limit waits.
+    "Access-Control-Expose-Headers": "set-auth-token,X-Has-More,X-Retry-After",
     Vary: "Origin",
   };
 }
 
 export function preflight(req: Request) {
   return new Response(null, { status: 204, headers: corsHeaders(req) });
+}
+
+/** CORS for a response made elsewhere: Better Auth's /api/auth handler, so browser shells can sign in. */
+export function withCors(handler: (req: Request) => Response | Promise<Response>) {
+  return async (req: Request): Promise<Response> => {
+    const res = await handler(req);
+    const cors = corsHeaders(req);
+    if (Object.keys(cors).length === 0) return res;
+    const headers = new Headers(res.headers);
+    for (const [name, value] of Object.entries(cors)) headers.set(name, value);
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+  };
 }
 
 // --- Responses --------------------------------------------------------------------------

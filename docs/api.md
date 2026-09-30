@@ -34,7 +34,7 @@
   - Months are `YYYY-MM`. A `?month=` that isn't a real month (`2026-13`) returns 400.
   - Timestamps (`createdAt` etc.) are ISO 8601.
 - **Pagination**: list endpoints take `limit` (≤500, default 100) and `offset`; the response header `X-Has-More: 1|0` says whether another page exists.
-- **CORS**: only needed for browser-based shells (Capacitor, Expo web). Add their origin to `TRUSTED_ORIGINS`. Native and script clients (no `Origin` header) need nothing.
+- **CORS**: only needed for browser-based shells (Capacitor, Expo web). Add their origin to `TRUSTED_ORIGINS`; then both `/api/v1` and `/api/auth` answer preflights and expose `set-auth-token`, `X-Has-More` and `X-Retry-After` to the page. Native and script clients (no `Origin` header) need nothing.
 - **Reference data**: `GET /api/v1/meta` (no auth) returns currencies, suggested time zones (`[{ id, label }]`), item categories with starter labels, emoji sets, member colours, default personal categories.
 
 ## Authentication (Better Auth, `/api/auth`)

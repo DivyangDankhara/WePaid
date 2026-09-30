@@ -293,4 +293,31 @@ describe("sign-in from fetch clients that aren't browsers (F-F3)", () => {
     });
     expect(capacitor.status).toBe(200);
   });
+
+  it("answers CORS for trusted browser shells, so they can sign in and read the token", async () => {
+    const preflight = await authRoute.OPTIONS(
+      new Request(`${BASE}/api/auth/sign-in/email`, {
+        method: "OPTIONS",
+        headers: { origin: "capacitor://localhost", "access-control-request-method": "POST" },
+      }),
+    );
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("access-control-allow-origin")).toBe("capacitor://localhost");
+
+    const signedIn = await authPost("/sign-in/email", credentials, {
+      origin: "capacitor://localhost",
+      "sec-fetch-site": "cross-site",
+      "sec-fetch-mode": "cors",
+      "x-forwarded-for": freshIp(),
+    });
+    expect(signedIn.headers.get("access-control-allow-origin")).toBe("capacitor://localhost");
+    expect(signedIn.headers.get("access-control-expose-headers")).toContain("set-auth-token");
+    expect(signedIn.headers.get("set-auth-token")).toBeTruthy();
+
+    // An untrusted site gets no CORS headers, so its page cannot read the answer.
+    const evil = await authRoute.OPTIONS(
+      new Request(`${BASE}/api/auth/sign-in/email`, { method: "OPTIONS", headers: { origin: "https://evil.example" } }),
+    );
+    expect(evil.headers.get("access-control-allow-origin")).toBeNull();
+  });
 });

@@ -26,6 +26,10 @@ import { createHttp, type HttpConfig } from "./http";
 import type {
   ApiDashboard,
   ApiExpense,
+  ApiExpenseDetail,
+  ApiExpenseRow,
+  ApiPersonalExpenseRow,
+  ApiSharedExpenseRow,
   ApiHousehold,
   ApiItem,
   ApiItemSummary,
@@ -51,8 +55,8 @@ import type {
   Page,
 } from "./types";
 
-export type { ApiClientError, TokenStore } from "./http";
-export { memoryTokenStore } from "./http";
+export type { TokenStore } from "./http";
+export { ApiClientError, memoryTokenStore } from "./http";
 export type * from "./types";
 
 type ListQuery = { limit?: number; offset?: number };
@@ -135,9 +139,10 @@ export function createApi(config: HttpConfig) {
 
     expenses: {
       list: (query: ExpenseListQuery = {}) => page<ApiExpense>("/api/v1/expenses", query),
-      get: (id: string) => http.get<ApiExpense>(`/api/v1/expenses/${id}`).then((r) => r.data),
-      create: (input: ExpenseInput) => http.post<ApiExpense>("/api/v1/expenses", input).then((r) => r.data),
-      update: (id: string, input: ExpenseInput) => http.patch<ApiExpense>(`/api/v1/expenses/${id}`, input).then((r) => r.data),
+      /** The row and `participantMemberIds`, without the joined item/payer the list adds. */
+      get: (id: string) => http.get<ApiExpenseDetail>(`/api/v1/expenses/${id}`).then((r) => r.data),
+      create: (input: ExpenseInput) => http.post<ApiExpenseRow>("/api/v1/expenses", input).then((r) => r.data),
+      update: (id: string, input: ExpenseInput) => http.patch<ApiExpenseRow>(`/api/v1/expenses/${id}`, input).then((r) => r.data),
       delete: (id: string) => http.del(`/api/v1/expenses/${id}`),
       labels: () => http.get<{ byItem: Record<string, string[]>; all: string[] }>("/api/v1/labels").then((r) => r.data),
     },
@@ -180,8 +185,8 @@ export function createApi(config: HttpConfig) {
     shared: {
       list: (query: SharedExpenseListQuery = {}) => page<ApiSharedExpense>("/api/v1/shared", query),
       get: (id: string) => http.get<ApiSharedExpense>(`/api/v1/shared/${id}`).then((r) => r.data),
-      create: (input: SharedExpenseInput) => http.post<ApiSharedExpense>("/api/v1/shared", input).then((r) => r.data),
-      update: (id: string, input: SharedExpenseInput) => http.patch<ApiSharedExpense>(`/api/v1/shared/${id}`, input).then((r) => r.data),
+      create: (input: SharedExpenseInput) => http.post<ApiSharedExpenseRow>("/api/v1/shared", input).then((r) => r.data),
+      update: (id: string, input: SharedExpenseInput) => http.patch<ApiSharedExpenseRow>(`/api/v1/shared/${id}`, input).then((r) => r.data),
       delete: (id: string) => http.del(`/api/v1/shared/${id}`),
       settle: (input: SettlementInput) => http.post<ApiSettlement>("/api/v1/settlements", input).then((r) => r.data),
       settlements: (query: ListQuery & { with?: string; group?: string } = {}) =>
@@ -209,9 +214,9 @@ export function createApi(config: HttpConfig) {
       expenses: {
         list: (query: PersonalExpenseListQuery = {}) => page<ApiPersonalExpense>("/api/v1/me/expenses", query),
         get: (id: string) => http.get<ApiPersonalExpense>(`/api/v1/me/expenses/${id}`).then((r) => r.data),
-        create: (input: PersonalExpenseInput) => http.post<ApiPersonalExpense>("/api/v1/me/expenses", input).then((r) => r.data),
+        create: (input: PersonalExpenseInput) => http.post<ApiPersonalExpenseRow>("/api/v1/me/expenses", input).then((r) => r.data),
         update: (id: string, input: PersonalExpenseInput) =>
-          http.patch<ApiPersonalExpense>(`/api/v1/me/expenses/${id}`, input).then((r) => r.data),
+          http.patch<ApiPersonalExpenseRow>(`/api/v1/me/expenses/${id}`, input).then((r) => r.data),
         delete: (id: string) => http.del(`/api/v1/me/expenses/${id}`),
         labels: () => http.get<Record<string, string[]>>("/api/v1/me/labels").then((r) => r.data),
       },
