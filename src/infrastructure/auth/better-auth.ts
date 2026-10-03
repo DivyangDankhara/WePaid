@@ -15,6 +15,15 @@ const list = (value: string | undefined) =>
 const trustedOrigins = list(process.env.TRUSTED_ORIGINS);
 
 /**
+ * The address people open (its origin is trusted for sign-in). BETTER_AUTH_URL wins. On Vercel it
+ * defaults to the project's production domain: the custom domain once one is added, otherwise
+ * <project>.vercel.app (VERCEL_PROJECT_PRODUCTION_URL, which has no scheme).
+ */
+const baseURL =
+  process.env.BETTER_AUTH_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : undefined);
+
+/**
  * Sign-in throttling is keyed by client IP. Better Auth reads it from
  * `x-forwarded-for` and, unless proxies are listed, trusts only a single-hop
  * value (Next.js fills it from the socket when a request arrives without one).
@@ -35,7 +44,7 @@ const rateLimitEnabled = process.env.AUTH_RATE_LIMIT
 
 export const auth = betterAuth({
   appName: "WePaid",
-  baseURL: process.env.BETTER_AUTH_URL,
+  baseURL,
   secret: process.env.BETTER_AUTH_SECRET,
   trustedOrigins,
   database: drizzleAdapter(db, { provider: "sqlite", schema }),

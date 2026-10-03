@@ -1,2 +1,17 @@
-# Vercel deploys the web app only; the Expo app builds with EAS (docs/mobile.md).
-apps/
+# An allowlist: Vercel's CLI does not read .gitignore, so anything not named here stays on this
+# computer. That keeps .env, data/ (the local database), *.local.md notes, screenshots, the Expo
+# app (apps/, built with EAS) and test output out of every upload. Add a line when the build needs
+# a new top-level file or folder.
+/*
+!src
+!packages
+!public
+!drizzle
+!scripts
+!package.json
+!package-lock.json
+!next.config.ts
+!tsconfig.json
+!postcss.config.mjs
+!components.json
+!vercel.json

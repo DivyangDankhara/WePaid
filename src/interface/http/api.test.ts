@@ -167,7 +167,8 @@ describe("items & expenses", () => {
     expect(is.body.data).toMatchObject({ monthTotal: 150050, allTimeTotal: 150050 });
     expect(is.body.data.labels[0]).toMatchObject({ label: "Fuel", total: 150050 });
 
-    const ppl = await call(people.GET, "GET", "/api/v1/people?range=month", { token: sam });
+    // range=all, not month: the expense is dated 2026-09-21, and "this month" moves with the clock.
+    const ppl = await call(people.GET, "GET", "/api/v1/people?range=all", { token: sam });
     expect(ppl.status).toBe(200);
     expect(ppl.body.data.members).toHaveLength(2);
     expect(ppl.body.data.matrix.cells[carId][alexMemberId]).toBe(150050);
