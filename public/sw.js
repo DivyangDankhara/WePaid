@@ -1,7 +1,7 @@
 // WePaid's service worker. One job: an offline screen for the installed app. Pages, data and the API
 // always come from the network (money must never be shown stale); only when a page can't be reached
 // at all does the app show /offline.html instead of the browser's error page.
-const CACHE = "wepaid-offline-v2";
+const CACHE = "wepaid-offline-v3";
 const OFFLINE_URL = "/offline.html"; // self-contained: its styles and logo are inline
 
 self.addEventListener("install", (event) => {

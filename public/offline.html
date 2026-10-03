@@ -71,8 +71,19 @@
       <button type="button" onclick="location.reload()">Try again</button>
     </main>
     <script>
-      // Come back by itself as soon as the connection does.
+      // Come back by itself as soon as WePaid can be reached. The "online" event alone is unreliable
+      // (iOS, emulators), so also ask the server every few seconds and whenever the app comes back to
+      // the front. The request goes straight to the network: the service worker only handles pages.
+      const retry = async () => {
+        try {
+          if ((await fetch("/api/health", { cache: "no-store" })).ok) location.reload();
+        } catch {
+          // Still offline.
+        }
+      };
       addEventListener("online", () => location.reload());
+      document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && retry());
+      setInterval(retry, 5000);
     </script>
   </body>
 </html>
