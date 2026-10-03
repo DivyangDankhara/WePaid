@@ -55,7 +55,12 @@ export const auth = betterAuth({
     requireEmailVerification: false,
   },
   session: {
-    expiresIn: 60 * 60 * 24 * 90, // 90 days — it's a phone app you rarely re-open cold
+    // A year, renewed on use: once a day of use, the session and its cookie start a fresh year, so a
+    // home-screen app only asks to sign in after a year unopened (or after sign-out / a password
+    // change). The cookie is renewed by GET /api/auth/get-session, which the app shell calls whenever
+    // the app opens or comes back (components/app/app-lifecycle.tsx); pages read the session on the
+    // server, where the cookie cannot be rewritten.
+    expiresIn: 60 * 60 * 24 * 365,
     updateAge: 60 * 60 * 24,
     // No cookie cache: every request reads the session row, so signing out, "sign out other
     // devices" and a password change take effect at once. The cache let a signed-out cookie keep

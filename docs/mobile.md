@@ -1,5 +1,7 @@
 # The mobile app (Expo)
 
+> **Status: paused (October 2026).** On phones the household uses the web app (https://we-paid.vercel.app), installed to the home screen: iPhone → Safari → Share → *Add to Home Screen*; Android → Chrome → menu → *Install app*. The Expo app below works and stays in the repo; pick it up from here when a native-only feature is wanted (notifications, Face ID, offline).
+
 The WePaid app for Android and iOS lives in `apps/mobile`. It is an Expo SDK 57 project that talks to the same `/api/v1` as everything else and shares the money, date and validation code with the web through `@wepaid/core`.
 
 ## Run it

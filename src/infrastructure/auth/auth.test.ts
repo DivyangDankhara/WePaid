@@ -4,6 +4,7 @@
  * the account rules enforced on Better Auth's own endpoints, and sign-in from
  * non-browser `fetch` clients.
  */
+import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => {
@@ -65,6 +66,28 @@ beforeAll(async () => {
 });
 
 describe("sessions and tokens (F-F1)", () => {
+  it("keeps people signed in: a session in use, and its cookie, run for another year", async () => {
+    const YEAR = 60 * 60 * 24 * 365;
+    const signedIn = await auth.api.signInEmail({ body: { email: "asha@auth.test", password: "password-123" }, asResponse: true });
+    expect(signedIn.headers.getSetCookie().find((c) => c.includes("session_token"))).toContain(`Max-Age=${YEAR}`);
+    const token = decodeURIComponent(cookieHeader(signedIn).match(/better-auth\.session_token=([^;]+)/)![1]).split(".")[0];
+
+    // Two days later the session is due for renewal (it renews at most once a day)…
+    await db
+      .update(schema.session)
+      .set({ expiresAt: new Date(Date.now() + (YEAR - 2 * 86_400) * 1000) })
+      .where(eq(schema.session.token, token));
+
+    // …and asking for it, as the app shell does whenever the app opens, renews the session in the
+    // database *and* sends the browser a cookie good for a fresh year. Pages that read the session on
+    // the server can renew the row but not the cookie, which would then expire a year after sign-in.
+    const res = await authRoute.GET(new Request(`${BASE}/api/auth/get-session`, { headers: { cookie: cookieHeader(signedIn) } }));
+    expect(res.status).toBe(200);
+    expect(res.headers.getSetCookie().find((c) => c.includes("session_token"))).toContain(`Max-Age=${YEAR}`);
+    const [row] = await db.select().from(schema.session).where(eq(schema.session.token, token));
+    expect(row.expiresAt.getTime()).toBeGreaterThan(Date.now() + (YEAR - 3600) * 1000);
+  });
+
   it("issues a signed bearer token and accepts it", async () => {
     const res = await auth.api.signInEmail({ body: { email: "asha@auth.test", password: "password-123" }, asResponse: true });
     const token = res.headers.get("set-auth-token");

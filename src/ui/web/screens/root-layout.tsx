@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { ServiceWorkerRegistration } from "@/ui/web/components/service-worker";
 import { ThemeProvider } from "@/ui/web/components/theme-provider";
 import { Toaster } from "@/ui/web/components/ui/sonner";
 import "@/ui/web/styles/globals.css";
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {children}
           <Toaster position="top-center" />
         </ThemeProvider>
+        <ServiceWorkerRegistration />
       </body>
     </html>
   );

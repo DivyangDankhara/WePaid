@@ -48,7 +48,7 @@ POST /api/auth/change-password    { "currentPassword", "newPassword", "revokeOth
 POST /api/auth/update-user        { "name" }
 ```
 
-Store the token securely (Keychain / EncryptedSharedPreferences). Sessions last 90 days and refresh on use.
+Store the token securely (Keychain / EncryptedSharedPreferences). A session lasts a year and starts a fresh year once a day of use (any authenticated request renews it in the database; `GET /api/auth/get-session` also re-issues the web cookie). Only sign-out, a password change with `revokeOtherSessions`, or a year unused ends it.
 
 - **Send the whole token.** `Authorization: Bearer` must carry the full `set-auth-token` value (`<token>.<signature>`); a bare session token is rejected with 401.
 - **Sign-out is immediate.** Signing out, or changing the password with `revokeOtherSessions`, stops a session at once, cookie or bearer.

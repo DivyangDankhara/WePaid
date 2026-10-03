@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PlusIcon } from "lucide-react";
+import { AppLifecycle } from "@/ui/web/components/app/app-lifecycle";
 import { Logo } from "@/ui/web/components/app/logo";
 import { BottomTabs, SidebarAddButton, SidebarNav } from "@/ui/web/components/app/nav";
 import { UserMenu } from "@/ui/web/components/app/user-menu";
@@ -30,6 +31,7 @@ export function AppShell({
       >
         Skip to content
       </a>
+      <AppLifecycle />
 
       {/* Desktop sidebar: the only place the household name appears on wide screens. */}
       <div className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-sidebar px-3 py-4 lg:flex">
