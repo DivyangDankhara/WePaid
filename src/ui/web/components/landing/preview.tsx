@@ -104,20 +104,20 @@ export function LedgerPreview({ className }: { className?: string }) {
   );
 }
 
-/** People page: paid vs. an equal share, this year. */
+/** People page: what each person paid this year. Household spending is not split. */
 export function PeoplePreview({ className }: { className?: string }) {
   const year = [
-    { who: MEMBERS.sam, paid: 9460000, delta: 1630000 },
-    { who: MEMBERS.you, paid: 8120000, delta: 290000 },
-    { who: MEMBERS.priya, paid: 5910000, delta: -1920000 },
+    { who: MEMBERS.sam, paid: 9460000 },
+    { who: MEMBERS.you, paid: 8120000 },
+    { who: MEMBERS.priya, paid: 5910000 },
   ];
-  const share = 7830000;
+  const total = year.reduce((sum, p) => sum + p.paid, 0);
   const max = Math.max(...year.map((p) => p.paid));
   return (
     <div aria-hidden className={cn(frame(), className)}>
       <div className="flex items-baseline justify-between">
         <div className="text-sm font-semibold">Who paid</div>
-        <div className="text-xs text-muted-foreground">This year · share ₹78,300 each</div>
+        <div className="text-xs text-muted-foreground">This year · ₹2,34,900</div>
       </div>
       <ul className="mt-3 flex flex-col gap-3">
         {year.map((p) => (
@@ -130,16 +130,13 @@ export function PeoplePreview({ className }: { className?: string }) {
               </div>
               <div className="relative mt-1 h-2 rounded-full bg-muted">
                 <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(p.paid / max) * 100}%`, background: p.who.color }} />
-                <span className="absolute inset-y-[-3px] w-0.5 rounded bg-foreground/60" style={{ left: `${(share / max) * 100}%` }} title="Equal share" />
               </div>
             </div>
-            <Badge variant="outline" className="h-auto shrink-0 py-0 text-xs">
-              <Money minor={p.delta} currency={CUR} signed tone /> {p.delta >= 0 ? "ahead" : "behind"}
-            </Badge>
+            <span className="tnum w-9 shrink-0 text-right text-xs text-muted-foreground">{Math.round((p.paid / total) * 100)}%</span>
           </li>
         ))}
       </ul>
-      <div className="mt-3 text-xs text-muted-foreground">The notch is an equal share. The house never settles up — whoever is behind buys the next tank.</div>
+      <div className="mt-3 text-xs text-muted-foreground">Nothing is split and nobody settles up: just who paid for what.</div>
     </div>
   );
 }

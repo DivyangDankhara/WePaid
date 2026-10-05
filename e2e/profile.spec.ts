@@ -2,9 +2,31 @@ import { expect, test } from "@playwright/test";
 
 test.describe.configure({ mode: "serial" });
 
-test("the account menu opens without errors and leads to the profile", async ({ page }) => {
+test("on wide screens the sidebar's ⋯ menu holds the account: profile, settings, theme, sign-out", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/home");
+  // Only the account card is in the footer; everything else is in its menu.
+  await expect(page.getByRole("link", { name: "Your profile" })).toHaveCount(0);
+  await expect(page.getByText("alex@demo.local")).toBeVisible();
+
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await expect(page.getByRole("menuitem", { name: "Household settings" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+  await page.getByRole("menuitemradio", { name: "Dark" }).click();
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  // Picking a theme leaves the menu open, so you can see the tick move and try another.
+  await expect(page.getByRole("menuitemradio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("menuitemradio", { name: "System" }).click();
+
+  await page.getByRole("menuitem", { name: "Your profile" }).click();
+  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page.getByText("In this household")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("on phones the same things sit behind the avatar menu", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/home");
   await page.getByRole("button", { name: "Account menu" }).click();
   await expect(page.getByRole("menuitem", { name: "Your profile" })).toBeVisible();
@@ -12,8 +34,6 @@ test("the account menu opens without errors and leads to the profile", async ({ 
   await expect(page.getByRole("menuitemradio", { name: "Dark" })).toBeVisible();
   await page.getByRole("menuitem", { name: "Your profile" }).click();
   await expect(page).toHaveURL(/\/profile$/);
-  await expect(page.getByText("In this household")).toBeVisible();
-  expect(errors).toEqual([]);
 });
 
 test("display name can be changed and is reflected in the header", async ({ page }) => {

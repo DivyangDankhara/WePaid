@@ -39,7 +39,7 @@ const QUESTIONS = [
   },
   {
     q: "Who has been paying?",
-    a: "Paid against a fair share, per person and per item. An expense is split between the people it was for, and nobody is charged for months before they moved in.",
+    a: "What each person has paid, this month, this year and all time — overall and per thing. Nothing is split and nobody owes anybody: it is simply who has been carrying what.",
     preview: PeoplePreview,
   },
   {
@@ -53,8 +53,8 @@ const DETAILS = [
   { icon: BoxesIcon, title: "Things come first", body: "Every expense is tagged to a shared thing and the person who paid. “Kitchen” covers groceries and gas too." },
   {
     icon: ScaleIcon,
-    title: "Fair shares, no settling up",
-    body: "Everything is shared by the whole house, or just the people it was for. A household runs forever: WePaid shows who is ahead, and whoever is behind buys the next tank.",
+    title: "Nothing to split, nothing to settle",
+    body: "Household spending belongs to the household. Nobody owes anybody: WePaid simply shows who paid for what, so everyone can see who has been carrying the bills.",
   },
   { icon: TrendingUpIcon, title: "Cost of ownership", body: "Add what you paid for it and when: running costs become a per-month figure plus a 12-month trend." },
   { icon: SmartphoneIcon, title: "Made for the petrol pump", body: "Installs to your home screen. Amount, tap the car, tap Fuel — the thing you used last is already first." },
@@ -65,8 +65,8 @@ const DETAILS = [
 const COMPARE: { row: string; split: React.ReactNode; wepaid: React.ReactNode }[] = [
   { row: "An expense belongs to", split: "A group of people", wepaid: "A shared thing — and whoever paid" },
   { row: "The question it answers", split: "Who owes whom?", wepaid: "What did the car cost, and who paid?" },
-  { row: "Settling up at home", split: "Required, every time", wepaid: <><MinusIcon className="inline size-3.5" /> Never — whoever is behind pays next</> },
-  { row: "Only some of you used it", split: <><CheckIcon className="inline size-3.5 text-positive" /> Split it</>, wepaid: <><CheckIcon className="inline size-3.5 text-positive" /> Pick who it was for</> },
+  { row: "Settling up at home", split: "Required, every time", wepaid: <><MinusIcon className="inline size-3.5" /> Never — nobody owes anybody</> },
+  { row: "Only some of you used it", split: <><CheckIcon className="inline size-3.5 text-positive" /> Split it</>, wepaid: <><CheckIcon className="inline size-3.5 text-positive" /> Note who it was for</> },
   { row: "Per-thing history", split: <MinusIcon className="inline size-3.5" />, wepaid: <><CheckIcon className="inline size-3.5 text-positive" /> Month, year, all time, cost of ownership</> },
   { row: "Per-person totals", split: <><CheckIcon className="inline size-3.5 text-positive" /> Balances</>, wepaid: <><CheckIcon className="inline size-3.5 text-positive" /> Paid vs share, per thing</> },
   { row: "Your own spending", split: <MinusIcon className="inline size-3.5" />, wepaid: <><CheckIcon className="inline size-3.5 text-positive" /> A private ledger with budgets</> },
@@ -80,11 +80,11 @@ const COMPARE: { row: string; split: React.ReactNode; wepaid: React.ReactNode }[
 const FAQ = [
   {
     q: "So nobody ever settles up?",
-    a: "Not in the household. A household is not a trip with friends — it runs forever. WePaid shows who is ahead and who is behind, and the house evens out naturally when whoever is behind picks up the next few bills. If you ever want to square it, the numbers are right there.",
+    a: "Not in the household. A household is not a trip with friends — it runs forever, and nothing in it is split or owed. WePaid shows what each person has paid, so if someone has been carrying the bills, everyone can see it.",
   },
   {
     q: "What if only two of us use the bike?",
-    a: "Say who it was for. An expense is shared by everyone in the household that day unless you pick the people it was for — then only they split it. It still counts toward the household’s totals, and everyone else’s share stays right.",
+    a: "Add it to the bike as usual, and note who it was for if you like. It counts as household spending either way — nothing is split — and the bike’s page shows exactly what it has cost.",
   },
   {
     q: "Can I split things with friends outside the house?",
@@ -156,9 +156,8 @@ export function Landing() {
                 this year?
               </h1>
               <p className="mt-5 text-lg text-pretty text-muted-foreground">
-                WePaid tags every household expense to a shared thing and the person who paid — the car, the kitchen, the geyser. The
-                house never has to settle up: everyone sees who is ahead, and whoever is behind pays next. Just answers the whole house
-                can see.
+                WePaid tags every household expense to a shared thing and the person who paid — the car, the kitchen, the geyser. Nothing
+                is split and nobody settles up: everyone just sees who paid for what. Answers the whole house can see.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Button size="lg" render={<Link href="/signup" />}>
@@ -244,14 +243,14 @@ export function Landing() {
               <StepBadge n={3} />
               <h3 className="text-lg font-semibold tracking-tight">Read the answers together</h3>
               <p className="text-sm text-muted-foreground">
-                Everyone in the household sees the same ledger: what each thing cost, who paid for it, and who is ahead. No reconciling, no
-                awkward reminders.
+                Everyone in the household sees the same ledger: what each thing cost, who paid for it, and how much each person has put in. No
+                reconciling, no awkward reminders.
               </p>
               <ul className="mt-auto flex flex-col gap-2 rounded-2xl border bg-background p-4 text-sm shadow-lg ring-1 ring-foreground/5" aria-hidden>
                 {[
                   ["🚗", "Car this year", "₹94,292"],
                   ["🍳", "Kitchen this month", "₹8,534"],
-                  ["👥", "Sam is ahead by", "₹2,310"],
+                  ["👥", "Sam paid this month", "₹8,229"],
                   ["📈", "Geyser since purchase", "₹1,140 / month"],
                 ].map(([e, l, v]) => (
                   <li key={l} className="flex items-center gap-2.5">

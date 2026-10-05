@@ -26,6 +26,19 @@ test("dashboard renders household data", async ({ page }) => {
   await expect(page.getByText("Who paid this month")).toBeVisible();
   await expect(page.getByText("Last 12 months")).toBeVisible();
   await expect(page.getByRole("link", { name: /Car/ }).first()).toBeVisible();
+  // Household spending is not split: Home shows who paid, never ahead/behind.
+  await expect(page.getByText(/\b(ahead|behind)\b/)).toHaveCount(0);
+});
+
+test("the floating add button follows the ledger and steps aside on the form", async ({ page }) => {
+  await page.goto("/home");
+  const fab = page.getByRole("link", { name: "Add expense", exact: true });
+  await expect(fab).toBeVisible();
+  await expect(fab).toHaveAttribute("href", "/expenses/new");
+  await page.goto("/me");
+  await expect(page.getByRole("link", { name: "Add personal expense", exact: true })).toHaveAttribute("href", "/me/expenses/new");
+  await page.goto("/expenses/new");
+  await expect(page.getByRole("link", { name: "Add expense", exact: true })).toHaveCount(0);
 });
 
 test("add, edit and delete an expense; totals move by exactly that amount", async ({ page }) => {
@@ -77,8 +90,10 @@ test("validation blocks an empty amount and a missing item", async ({ page }) =>
   await expect(page).toHaveURL(/\/expenses\/new$/);
 });
 
-test("people page shows fair share and the item × member matrix", async ({ page }) => {
+test("people page shows what each person paid, unsplit, and the item × member matrix", async ({ page }) => {
   await page.goto("/people");
+  await expect(page.getByText("What each person has paid for the household.")).toBeVisible();
+  await expect(page.getByText(/\b(ahead|behind)\b|fair share/i)).toHaveCount(0);
   await expect(page.getByText("Who paid for what")).toBeVisible();
   await expect(page.getByRole("cell", { name: /Car/ }).first()).toBeVisible();
   await page.getByRole("link", { name: "This month" }).click();

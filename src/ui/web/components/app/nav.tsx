@@ -8,7 +8,6 @@ import {
   HouseIcon,
   PlusIcon,
   ReceiptTextIcon,
-  SettingsIcon,
   SlidersHorizontalIcon,
   UsersIcon,
   UsersRoundIcon,
@@ -29,8 +28,8 @@ const household: NavLink[] = [
   { href: "/expenses", label: "Expenses", icon: ReceiptTextIcon },
   { href: "/items", label: "Items", icon: BoxesIcon },
   { href: "/people", label: "People", icon: UsersIcon },
-  { href: "/settings", label: "Household", icon: SettingsIcon },
 ];
+// Your profile and Household settings sit in the account menu (user-menu.tsx), not in this list.
 
 const personal: NavLink[] = [
   { href: "/me", label: "Me", icon: WalletIcon },
@@ -216,16 +215,20 @@ export function BottomTabs({ friendRequests = 0 }: NavCounts = {}) {
   );
 }
 
-/** Desktop sidebar button that follows the current ledger. */
-export function SidebarAddButton() {
+/**
+ * Desktop: the add button floats at the bottom right, over the page, and follows the ledger you are
+ * in. Phones and tablets use the bottom bar's centre "+" instead. Hidden on the add forms themselves.
+ */
+export function AddFab() {
   const pathname = usePathname();
-  const ledger = ledgerFor(pathname);
+  const href = addHrefFor(pathname);
+  if (pathname === href) return null;
   return (
     <Link
-      href={addHrefFor(pathname)}
-      className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/80 touch:min-h-11"
+      href={href}
+      className="fixed right-[max(2rem,var(--safe-right))] bottom-[max(2rem,var(--safe-bottom))] z-40 hidden h-12 items-center gap-2 rounded-full bg-primary pr-5 pl-4 text-sm font-semibold text-primary-foreground shadow-lg shadow-foreground/15 ring-1 ring-foreground/5 transition-[transform,background-color] hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0 lg:inline-flex"
     >
-      <PlusIcon className="size-4" /> {ADD_LABEL[ledger]}
+      <PlusIcon className="size-5" strokeWidth={2.5} /> {ADD_LABEL[ledgerFor(pathname)]}
     </Link>
   );
 }

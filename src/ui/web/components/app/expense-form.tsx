@@ -363,10 +363,11 @@ export function ExpenseForm({
               );
             })}
           </div>
+          {/* A note only: household spending is not split, so this never changes anyone's totals. */}
           <p className="text-xs text-muted-foreground">
             {everyone
-              ? "Shared by the whole household."
-              : `Only these ${forWhom.length} split it — it still shows in the household ledger.`}
+              ? "For the whole household."
+              : `Noted as for ${forWhom.length === 1 ? "1 person" : `these ${forWhom.length}`}. Totals don't change; it counts as household spending.`}
           </p>
         </Field>
 

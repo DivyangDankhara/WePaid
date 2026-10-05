@@ -12,7 +12,7 @@ import { StatTile } from "@/ui/web/components/app/stat-tile";
 import { ShareInvite } from "@/ui/web/components/settings/settings-forms";
 import { Button } from "@/ui/web/components/ui/button";
 import { formatMonth, formatMonthLong } from "@wepaid/core/domain/dates";
-import { formatMoney, minorUnitsFor } from "@wepaid/core/domain/money";
+import { formatMoney } from "@wepaid/core/domain/money";
 import { requirePersonal } from "@/interface/web/session";
 import { app } from "@/interface/app";
 
@@ -37,8 +37,11 @@ export default async function DashboardPage() {
   // Headline figures are whole units (₹18,993, not ₹18,992.50); rows keep their paise.
   const money = (minor: number) => formatMoney(minor, currency, { round: true });
   const monthName = formatMonthLong(summary.month).split(" ")[0];
-  // You first, then everyone else in the order they joined.
-  const peopleRows = [...people.members.filter((p) => p.memberId === member.id), ...people.members.filter((p) => p.memberId !== member.id)];
+  // Household spending is not split: each person is just what they paid. You first, then everyone else
+  // in the order they joined; someone who has left only when they paid something this month.
+  const payers = people.members.filter((p) => !p.former || p.paid > 0);
+  const peopleRows = [...payers.filter((p) => p.memberId === member.id), ...payers.filter((p) => p.memberId !== member.id)];
+  const maxPaid = Math.max(0, ...peopleRows.map((p) => p.paid));
 
   // Until someone else joins, the most useful thing on Home is the invite code.
   const invite =
@@ -105,9 +108,7 @@ export default async function DashboardPage() {
               : `${summary.monthDeltaPct > 0 ? "+" : ""}${summary.monthDeltaPct}% vs ${formatMonth(summary.lastMonth)} (${money(summary.lastMonthTotal)})`}
           </p>
         </div>
-        <Button render={<Link href="/expenses/new" />} size="lg" className="hidden lg:inline-flex">
-          <PlusIcon data-icon="inline-start" /> Add expense
-        </Button>
+        {/* No add button here: on wide screens it floats at the bottom right (AddFab), on phones it is the tab bar's "+". */}
       </div>
 
       {invite}
@@ -152,43 +153,30 @@ export default async function DashboardPage() {
 
         <SectionCard
           title="Who paid this month"
-          description={
-            !people.total
-              ? "Ahead or behind their share of the month"
-              : people.prorated
-                ? `About ${money(people.fairShare)} each on average — split per expense`
-                : `About ${money(people.fairShare)} each`
-          }
+          description={people.total ? `What each person put in, of ${money(people.total)}` : `Nobody has paid for anything in ${monthName} yet`}
           action={
             <Button variant="ghost" size="sm" render={<Link href="/people" />}>
               People <ArrowRightIcon data-icon="inline-end" />
             </Button>
           }
         >
-          <ul className="flex flex-col divide-y">
-            {peopleRows.map((p) => (
-              <li key={p.memberId} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                <MemberAvatar name={p.displayName} color={p.color} />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">
-                    {p.memberId === member.id ? "You" : p.displayName}
-                    {p.former ? <span className="font-normal text-muted-foreground"> · left</span> : null}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    Paid {money(p.paid)}
-                    {people.total ? ` · ${Math.round(p.share * 100)}% of ${monthName}'s spend` : ""}
-                  </div>
-                </div>
-                {/* The number that matters: how far ahead or behind their share they are. */}
-                <div className="text-right">
-                  <Money minor={p.delta} currency={currency} signed tone round className="block text-base font-semibold" />
-                  <div className="text-xs text-muted-foreground">
-                    {Math.round(p.delta / 10 ** minorUnitsFor(currency)) === 0 ? "even" : p.delta > 0 ? "ahead" : "behind"}
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <BarList
+            rows={peopleRows.map((p) => ({
+              key: p.memberId,
+              leading: <MemberAvatar name={p.displayName} color={p.color} size="sm" />,
+              label: (
+                <>
+                  {p.memberId === member.id ? "You" : p.displayName}
+                  {p.former ? <span className="font-normal text-muted-foreground"> · left</span> : null}
+                </>
+              ),
+              value: <Money minor={p.paid} currency={currency} round />,
+              ratio: maxPaid ? p.paid / maxPaid : 0,
+              hint: people.total ? `${Math.round(p.share * 100)}% of ${monthName}'s spend` : "Nothing yet",
+              color: p.color,
+              href: `/expenses?member=${p.memberId}&month=${summary.month}`,
+            }))}
+          />
         </SectionCard>
       </div>
 

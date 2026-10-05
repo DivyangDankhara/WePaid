@@ -2,7 +2,8 @@ import Link from "next/link";
 import { PlusIcon } from "lucide-react";
 import { AppLifecycle } from "@/ui/web/components/app/app-lifecycle";
 import { Logo } from "@/ui/web/components/app/logo";
-import { BottomTabs, SidebarAddButton, SidebarNav } from "@/ui/web/components/app/nav";
+import { AddFab, BottomTabs, SidebarNav } from "@/ui/web/components/app/nav";
+import { SidebarFooter } from "@/ui/web/components/app/sidebar-footer";
 import { UserMenu } from "@/ui/web/components/app/user-menu";
 import { Button } from "@/ui/web/components/ui/button";
 
@@ -33,28 +34,34 @@ export function AppShell({
       </a>
       <AppLifecycle />
 
-      {/* Desktop sidebar: the only place the household name appears on wide screens. */}
-      <div className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-sidebar px-3 py-4 lg:flex">
-        <Link href="/home" className="rounded-lg px-3 py-1">
-          <Logo />
-        </Link>
-        <div className="mt-1 truncate px-3 text-xs text-muted-foreground">{householdName}</div>
-        <div className="mt-6 flex-1">
+      {/*
+        Desktop sidebar, the only place the household name appears on wide screens. Three parts: the
+        brand at the top, the nav in the middle (it scrolls by itself when the window is short), and
+        the footer (profile, settings, theme, who is signed in), which never scrolls away.
+      */}
+      <div className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r bg-sidebar px-3 py-4 lg:flex">
+        <div className="shrink-0">
+          <Link href="/home" className="inline-flex rounded-lg px-3 py-1">
+            <Logo />
+          </Link>
+          <div className="mt-1 truncate px-3 text-xs text-muted-foreground">{householdName}</div>
+        </div>
+        <div className="-mx-3 mt-6 min-h-0 flex-1 overflow-y-auto px-3 pb-4">
           <SidebarNav friendRequests={friendRequests} />
         </div>
-        <SidebarAddButton />
+        <SidebarFooter name={member.displayName} color={member.color} email={email} />
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
+        {/* Phones and tablets only: on wide screens the sidebar holds the logo and the account. */}
         {/* The header grows by the status-bar inset instead of squeezing its content into it. */}
-        <header className="sticky top-0 z-30 border-b bg-background/90 pt-(--safe-top) backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:border-b-0 lg:bg-transparent lg:backdrop-blur-none">
-          {/* Same column as <main>, so on wide screens the avatar lines up with the content's edge. */}
+        <header className="sticky top-0 z-30 border-b bg-background/90 pt-(--safe-top) backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:hidden">
           <div className={`mx-auto flex h-14 w-full max-w-5xl items-center gap-3 ${gutter}`}>
-            <Link href="/home" className="inline-flex min-h-11 items-center rounded-lg lg:hidden">
+            <Link href="/home" className="inline-flex min-h-11 items-center rounded-lg">
               <Logo />
             </Link>
             <div className="ml-auto flex items-center gap-2">
-              <Button render={<Link href="/expenses/new" />} size="sm" className="hidden md:inline-flex lg:hidden">
+              <Button render={<Link href="/expenses/new" />} size="sm" className="hidden md:inline-flex">
                 <PlusIcon data-icon="inline-start" /> Add
               </Button>
               <UserMenu name={member.displayName} color={member.color} email={email} />
@@ -62,14 +69,16 @@ export function AppShell({
           </div>
         </header>
 
+        {/* Bottom padding clears the phone tab bar, and on desktop the floating add button. */}
         <main
           id="main-content"
-          className={`mx-auto w-full max-w-5xl flex-1 pt-2 pb-[calc(5.5rem+var(--safe-bottom))] lg:pb-10 ${gutter}`}
+          className={`mx-auto w-full max-w-5xl flex-1 pt-2 pb-[calc(5.5rem+var(--safe-bottom))] lg:pt-8 lg:pb-28 ${gutter}`}
         >
           {children}
         </main>
       </div>
 
+      <AddFab />
       <BottomTabs friendRequests={friendRequests} />
     </div>
   );

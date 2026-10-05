@@ -74,9 +74,6 @@ export default async function PersonalDashboardPage() {
           <Button variant="outline" render={<Link href="/me/categories" />}>
             <SlidersHorizontalIcon data-icon="inline-start" /> Budgets
           </Button>
-          <Button render={<Link href="/me/expenses/new" />} size="lg" className="hidden lg:inline-flex">
-            <PlusIcon data-icon="inline-start" /> Add expense
-          </Button>
         </div>
       </div>
 

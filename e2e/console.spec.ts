@@ -22,8 +22,16 @@ test("no console errors or warnings across the app", async ({ page, browser }) =
   await page.waitForLoadState("networkidle");
   // open the menus/sheets that mount on interaction
   await page.goto("/home");
-  await page.getByRole("button", { name: "Account menu" }).click();
-  await page.keyboard.press("Escape");
+  // The sidebar's ⋯ menu, then the phone's avatar menu. Wait for each to open: an Escape that lands
+  // mid-animation, before focus moves into the menu, is ignored.
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: width > 1000 ? 720 : 844 });
+    await page.getByRole("button", { name: "Account menu" }).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toBeHidden();
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole("button", { name: /Groceries|Fuel|Parking|Toll|Service|Consumables/ }).first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");

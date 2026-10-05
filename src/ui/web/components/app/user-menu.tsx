@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { LogOutIcon, MonitorIcon, MoonIcon, SettingsIcon, SunIcon, UserRoundIcon } from "lucide-react";
 import { MemberAvatar } from "@/ui/web/components/app/member-avatar";
@@ -16,12 +15,50 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/ui/web/components/ui/dropdown-menu";
-import { signOut } from "@/ui/web/lib/auth-client";
+import { useSignOut } from "@/ui/web/lib/use-sign-out";
 
-export function UserMenu({ name, color, email }: { name: string; color: string; email: string }) {
-  const router = useRouter();
+/**
+ * Everything about your account, in one list: the phone's avatar menu and the desktop sidebar's
+ * "⋯" menu both render it, so the two never drift apart.
+ */
+export function AccountMenuItems() {
+  const signOut = useSignOut();
   const { theme, setTheme } = useTheme();
+  return (
+    <>
+      <DropdownMenuGroup>
+        <DropdownMenuItem render={<Link href="/profile" />}>
+          <UserRoundIcon /> Your profile
+        </DropdownMenuItem>
+        <DropdownMenuItem render={<Link href="/settings" />}>
+          <SettingsIcon /> Household settings
+        </DropdownMenuItem>
+      </DropdownMenuGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuGroup>
+        <DropdownMenuLabel>Theme</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={(v) => setTheme(String(v))}>
+          <DropdownMenuRadioItem value="light">
+            <SunIcon /> Light
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="dark">
+            <MoonIcon /> Dark
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="system">
+            <MonitorIcon /> System
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onClick={signOut}>
+        <LogOutIcon /> Sign out
+      </DropdownMenuItem>
+    </>
+  );
+}
 
+/** Phones and tablets: the account menu behind the avatar. Wide screens use the sidebar's "⋯" menu. */
+export function UserMenu({ name, color, email }: { name: string; color: string; email: string }) {
   return (
     <DropdownMenu>
       {/* 32px avatar, 44px target on touch; the negative margin keeps the header layout as it was. */}
@@ -41,39 +78,7 @@ export function UserMenu({ name, color, email }: { name: string; color: string; 
           </div>
         </div>
         <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem render={<Link href="/profile" />}>
-            <UserRoundIcon /> Your profile
-          </DropdownMenuItem>
-          <DropdownMenuItem render={<Link href="/settings" />}>
-            <SettingsIcon /> Household
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Theme</DropdownMenuLabel>
-          <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={(v) => setTheme(String(v))}>
-            <DropdownMenuRadioItem value="light">
-              <SunIcon /> Light
-            </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="dark">
-              <MoonIcon /> Dark
-            </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="system">
-              <MonitorIcon /> System
-            </DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onClick={async () => {
-            await signOut();
-            router.push("/login");
-            router.refresh();
-          }}
-        >
-          <LogOutIcon /> Sign out
-        </DropdownMenuItem>
+        <AccountMenuItems />
       </DropdownMenuContent>
     </DropdownMenu>
   );
