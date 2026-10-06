@@ -25,15 +25,18 @@ test("on wide screens the sidebar's ⋯ menu holds the account: profile, setting
   expect(errors).toEqual([]);
 });
 
-test("on phones the same things sit behind the avatar menu", async ({ page }) => {
+test("on phones the same things are on the Me tab's page, not in a menu", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/home");
-  await page.getByRole("button", { name: "Account menu" }).click();
-  await expect(page.getByRole("menuitem", { name: "Your profile" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
-  await expect(page.getByRole("menuitemradio", { name: "Dark" })).toBeVisible();
-  await page.getByRole("menuitem", { name: "Your profile" }).click();
+  await expect(page.getByRole("button", { name: "Account menu" })).toHaveCount(0);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Me", exact: true }).click();
+  const main = page.getByRole("main");
+  await expect(main.getByRole("link", { name: /^Household settings/ })).toBeVisible();
+  await expect(main.getByRole("radiogroup", { name: "Theme" })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await main.getByRole("link", { name: /^Your profile: / }).click();
   await expect(page).toHaveURL(/\/profile$/);
+  await expect(page.getByText("In this household")).toBeVisible();
 });
 
 test("display name can be changed and is reflected in the header", async ({ page }) => {

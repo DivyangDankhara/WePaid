@@ -59,11 +59,6 @@ export default async function PersonalExpensesPage({ searchParams }: { searchPar
       <PageHeader
         title="My expenses"
         description={everything.count ? `${anyFilter ? "Matching" : "All time"}: ${formatMoney(filteredTotal, profile.currency)}` : "Only you can see these."}
-        actions={
-          <Button render={<Link href="/me/expenses/new" />}>
-            <PlusIcon data-icon="inline-start" /> Add
-          </Button>
-        }
       />
       {everything.count > 0 ? (
         <Suspense>

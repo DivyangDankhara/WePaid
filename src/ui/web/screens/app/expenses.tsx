@@ -71,11 +71,6 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
             ? `${anyFilter ? "Matching" : "All time"}: ${formatMoney(filteredTotal, household.currency)}`
             : "Everything the household has spent, in one list."
         }
-        actions={
-          <Button render={<Link href="/expenses/new" />}>
-            <PlusIcon data-icon="inline-start" /> Add
-          </Button>
-        }
       />
 
       {everything.count > 0 ? (

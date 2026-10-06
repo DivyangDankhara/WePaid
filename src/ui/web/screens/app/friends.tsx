@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRightIcon, PlusIcon, UsersIcon } from "lucide-react";
+import { ArrowRightIcon, UsersIcon } from "lucide-react";
 import { app } from "@/interface/app";
 import { requireUser } from "@/interface/web/session";
 import { EmptyState } from "@/ui/web/components/app/empty-state";
@@ -26,14 +26,9 @@ export default async function FriendsPage() {
           <div className="text-sm text-muted-foreground">Friends</div>
           <h1 className="mt-0.5 text-2xl font-semibold tracking-tight sm:text-3xl">Shared with people, not the house</h1>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" render={<Link href="/friends/groups/new" />}>
-            New group
-          </Button>
-          <Button render={<Link href="/friends/new" />}>
-            <PlusIcon data-icon="inline-start" /> Add shared expense
-          </Button>
-        </div>
+        <Button variant="outline" render={<Link href="/friends/groups/new" />}>
+          New group
+        </Button>
       </div>
 
       {friends.length > 0 ? (

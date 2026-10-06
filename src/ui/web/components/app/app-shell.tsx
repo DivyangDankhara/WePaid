@@ -1,11 +1,8 @@
 import Link from "next/link";
-import { PlusIcon } from "lucide-react";
 import { AppLifecycle } from "@/ui/web/components/app/app-lifecycle";
 import { Logo } from "@/ui/web/components/app/logo";
-import { AddFab, BottomTabs, SidebarNav } from "@/ui/web/components/app/nav";
+import { AddFab, BottomTabs, SectionTabs, SidebarNav, TopBarStart } from "@/ui/web/components/app/nav";
 import { SidebarFooter } from "@/ui/web/components/app/sidebar-footer";
-import { UserMenu } from "@/ui/web/components/app/user-menu";
-import { Button } from "@/ui/web/components/ui/button";
 
 /** Horizontal padding that also clears a landscape notch (installed PWA, viewport-fit=cover). */
 const gutter = "pr-[max(1rem,var(--safe-right))] pl-[max(1rem,var(--safe-left))] lg:px-8";
@@ -53,19 +50,13 @@ export function AppShell({
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Phones and tablets only: on wide screens the sidebar holds the logo and the account. */}
-        {/* The header grows by the status-bar inset instead of squeezing its content into it. */}
+        {/*
+          Phones and tablets only: the brand and household, or a back button on deeper pages. The account
+          is the Me tab's page. The header grows by the status-bar inset instead of squeezing its content into it.
+        */}
         <header className="sticky top-0 z-30 border-b bg-background/90 pt-(--safe-top) backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:hidden">
           <div className={`mx-auto flex h-14 w-full max-w-5xl items-center gap-3 ${gutter}`}>
-            <Link href="/home" className="inline-flex min-h-11 items-center rounded-lg">
-              <Logo />
-            </Link>
-            <div className="ml-auto flex items-center gap-2">
-              <Button render={<Link href="/expenses/new" />} size="sm" className="hidden md:inline-flex">
-                <PlusIcon data-icon="inline-start" /> Add
-              </Button>
-              <UserMenu name={member.displayName} color={member.color} email={email} />
-            </div>
+            <TopBarStart householdName={householdName} />
           </div>
         </header>
 
@@ -74,12 +65,13 @@ export function AppShell({
           id="main-content"
           className={`mx-auto w-full max-w-5xl flex-1 pt-2 pb-[calc(5.5rem+var(--safe-bottom))] lg:pt-8 lg:pb-28 ${gutter}`}
         >
+          <SectionTabs />
           {children}
         </main>
       </div>
 
       <AddFab />
-      <BottomTabs friendRequests={friendRequests} />
+      <BottomTabs friendRequests={friendRequests} me={{ name: member.displayName, color: member.color }} />
     </div>
   );
 }

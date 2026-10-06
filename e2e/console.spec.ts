@@ -10,7 +10,7 @@ test("no console errors or warnings across the app", async ({ page, browser }) =
     });
   };
   hook(page);
-  for (const path of ["/home", "/expenses", "/expenses/new", "/items", "/items/new", "/people", "/settings", "/profile", "/me", "/me/expenses", "/me/expenses/new", "/me/categories"]) {
+  for (const path of ["/home", "/expenses", "/expenses/new", "/items", "/items/new", "/people", "/settings", "/profile", "/account", "/me", "/me/expenses", "/me/expenses/new", "/me/categories"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
   }
@@ -22,16 +22,12 @@ test("no console errors or warnings across the app", async ({ page, browser }) =
   await page.waitForLoadState("networkidle");
   // open the menus/sheets that mount on interaction
   await page.goto("/home");
-  // The sidebar's ⋯ menu, then the phone's avatar menu. Wait for each to open: an Escape that lands
-  // mid-animation, before focus moves into the menu, is ignored.
-  for (const width of [1280, 390]) {
-    await page.setViewportSize({ width, height: width > 1000 ? 720 : 844 });
-    await page.getByRole("button", { name: "Account menu" }).click();
-    await expect(page.getByRole("menu")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("menu")).toBeHidden();
-  }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  // The sidebar's ⋯ menu (phones have the Me tab's page instead, visited above). Wait for it to open:
+  // an Escape that lands mid-animation, before focus moves into the menu, is ignored.
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toBeHidden();
   await page.getByRole("button", { name: /Groceries|Fuel|Parking|Toll|Service|Consumables/ }).first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");

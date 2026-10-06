@@ -1,10 +1,11 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   BoxesIcon,
+  ChevronLeftIcon,
   HouseIcon,
   PlusIcon,
   ReceiptTextIcon,
@@ -14,6 +15,20 @@ import {
   WalletIcon,
 } from "lucide-react";
 import { cn } from "cn";
+import { Logo } from "@/ui/web/components/app/logo";
+import { inkOn } from "@/ui/web/components/app/member-avatar";
+import {
+  ADD_LABEL,
+  ME_PAGE,
+  activeTabFor,
+  addHrefFor,
+  backFor,
+  createVisitLog,
+  isFormPage,
+  ledgerFor,
+  sectionFor,
+  stepsBack,
+} from "@/ui/web/components/app/nav-routes";
 
 type NavLink = {
   href: string;
@@ -74,23 +89,6 @@ function isActive(pathname: string, href: string, siblings: NavLink[]) {
   if (!pathname.startsWith(href + "/")) return false;
   return !siblings.some((s) => s.href !== href && s.href.length > href.length && pathname.startsWith(s.href));
 }
-
-const inSection = (pathname: string, root: string) => pathname === root || pathname.startsWith(root + "/");
-
-/** Which of the three ledgers the current page belongs to. */
-export function ledgerFor(pathname: string): "household" | "personal" | "friends" {
-  if (inSection(pathname, "/me")) return "personal";
-  if (inSection(pathname, "/friends")) return "friends";
-  return "household";
-}
-
-/** The "+" should add to whichever ledger you are looking at. */
-export function addHrefFor(pathname: string) {
-  const ledger = ledgerFor(pathname);
-  return ledger === "personal" ? "/me/expenses/new" : ledger === "friends" ? "/friends/new" : "/expenses/new";
-}
-
-const ADD_LABEL = { household: "Add expense", personal: "Add personal expense", friends: "Add shared expense" } as const;
 
 function NavGroup({
   title,
@@ -158,20 +156,43 @@ export function SidebarNav({ friendRequests = 0 }: NavCounts = {}) {
   );
 }
 
-function TabLink({ tab, active, badge }: { tab: NavLink; active: boolean; badge: Badge | null }) {
+const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function TabLink({
+  tab,
+  pathname,
+  active,
+  badge,
+  icon,
+}: {
+  tab: NavLink;
+  pathname: string;
+  active: boolean;
+  badge: Badge | null;
+  /** Drawn instead of `tab.icon` (the Me tab shows you). */
+  icon?: React.ReactNode;
+}) {
   const Icon = tab.icon;
+  const here = pathname === tab.href;
   return (
     <Link
       href={tab.href}
-      aria-current={active ? "page" : undefined}
+      // "page" on the tab's own page; "true" on the other pages it lights up for (Items and People under Home).
+      aria-current={here ? "page" : active ? "true" : undefined}
       aria-label={tab.short ? tab.label : undefined}
+      onClick={(event) => {
+        // Tapping the tab you are on takes you back to the top, as in native apps.
+        if (!here) return;
+        event.preventDefault();
+        window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      }}
       className={cn(
         "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-2 text-xs leading-4 font-medium whitespace-nowrap",
         active ? "text-foreground" : "text-muted-foreground",
       )}
     >
       <span className="relative">
-        <Icon className={cn("size-5", active && "stroke-[2.25]")} />
+        {icon ?? <Icon className={cn("size-5", active && "stroke-[2.25]")} />}
         {badge ? <CountBadge count={badge.count} className="absolute -top-2 left-3 ring-2 ring-background" /> : null}
       </span>
       {tab.short ?? tab.label}
@@ -180,19 +201,49 @@ function TabLink({ tab, active, badge }: { tab: NavLink; active: boolean; badge:
   );
 }
 
+/** The signed-in member, drawn on the Me tab. */
+type Me = { name: string; color: string };
+
+/** The Me tab's icon: your colour and initial, the size of the other tabs' icons; ringed when it is the current tab. */
+function MeIcon({ me, active }: { me: Me; active: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "inline-flex size-5 items-center justify-center rounded-full text-xs leading-none font-semibold",
+        active && "ring-2 ring-foreground ring-offset-2 ring-offset-background",
+      )}
+      style={{ backgroundColor: me.color, color: inkOn(me.color) }}
+    >
+      {me.name.trim().charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
 /**
- * Mobile: Home · Expenses · [+] · Friends · Me — one slot per ledger. Items,
- * People and Household settings live behind Home and the menu. The bar is
- * 3.5rem tall plus the home-indicator inset (sticky form footers sit above it).
+ * Phones and tablets: Home · Expenses · [+] · Friends · Me. The Expenses slot is My expenses inside the
+ * personal section, and "+" adds to the ledger you are in. Items and People are Home's section tabs; Me
+ * opens your page (your profile, your money, Household settings, theme, sign-out). The bar is 3.5rem tall
+ * plus the home-indicator inset (sticky form footers sit above it).
  */
-export function BottomTabs({ friendRequests = 0 }: NavCounts = {}) {
+export function BottomTabs({ friendRequests = 0, me }: NavCounts & { me: Me }) {
   const pathname = usePathname();
   const ledger = ledgerFor(pathname);
+  const current = activeTabFor(pathname);
   const counts = { friendRequests };
+  const mePage: NavLink = { href: ME_PAGE, label: "Me", icon: personal[0].icon };
   const left: NavLink[] = [household[0], ledger === "personal" ? personal[1] : household[1]];
-  const right: NavLink[] = [friends[0], personal[0]];
-  const all = [...left, ...right];
-  const tab = (t: NavLink) => <TabLink key={t.href} tab={t} active={isActive(pathname, t.href, all)} badge={badgeFor(t.href, counts)} />;
+  const right: NavLink[] = [friends[0], mePage];
+  const tab = (t: NavLink) => (
+    <TabLink
+      key={t.href}
+      tab={t}
+      pathname={pathname}
+      active={current === t.href}
+      badge={badgeFor(t.href, counts)}
+      icon={t === mePage ? <MeIcon me={me} active={current === t.href} /> : undefined}
+    />
+  );
   return (
     <nav
       aria-label="Main"
@@ -215,17 +266,88 @@ export function BottomTabs({ friendRequests = 0 }: NavCounts = {}) {
   );
 }
 
+/** Phones and tablets: the pages of the section you are in, at the top of its pages (the sidebar shows them on desktop). */
+export function SectionTabs() {
+  const pathname = usePathname();
+  const section = sectionFor(pathname);
+  if (!section) return null;
+  return (
+    <nav aria-label={section.label} className="mt-2 lg:hidden">
+      <ul className={cn("grid gap-1 rounded-xl bg-muted p-1", section.links.length === 4 ? "grid-cols-4" : "grid-cols-3")}>
+        {section.links.map((link) => {
+          const active = link.href === pathname;
+          return (
+            <li key={link.href} className="min-w-0">
+              <Link
+                href={link.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex min-h-9 items-center justify-center rounded-lg px-1 text-sm font-medium whitespace-nowrap transition-colors touch:min-h-11",
+                  active ? "bg-background text-foreground shadow-sm ring-1 ring-foreground/5" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {link.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/** This browser tab's visits, so the back button knows what stepping back would land on. */
+const visits = createVisitLog();
+
+/**
+ * Phones and tablets: the start of the top bar. On top-level pages, the brand and household (as at the
+ * top of the sidebar); deeper in, a back button, because an installed iPhone app has no browser back.
+ */
+export function TopBarStart({ householdName }: { householdName: string }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  useEffect(() => visits.record(pathname), [pathname]);
+
+  const back = backFor(pathname);
+  if (!back) {
+    return (
+      <Link href="/home" className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg">
+        <Logo withText={false} />
+        <span className="min-w-0 leading-tight">
+          <span className="block font-semibold tracking-tight">WePaid</span>
+          <span className="block truncate text-xs text-muted-foreground">{householdName}</span>
+        </span>
+      </Link>
+    );
+  }
+  return (
+    <Link
+      href={back.href}
+      aria-label={back.mode === "up" ? `Back to ${back.label}` : undefined}
+      onClick={(event) => {
+        // Step back through history when that lands where the button promises, so the list keeps its scroll.
+        if (!stepsBack(back, visits.previous())) return;
+        event.preventDefault();
+        router.back();
+      }}
+      className="-ml-2 inline-flex min-h-11 items-center gap-0.5 rounded-lg pr-3 pl-1 text-sm font-medium transition-colors hover:bg-muted"
+    >
+      <ChevronLeftIcon className="size-5" />
+      {back.label}
+    </Link>
+  );
+}
+
 /**
  * Desktop: the add button floats at the bottom right, over the page, and follows the ledger you are
- * in. Phones and tablets use the bottom bar's centre "+" instead. Hidden on the add forms themselves.
+ * in. Phones and tablets have the round "+" in the middle of the tab bar instead. Form pages hide it.
  */
 export function AddFab() {
   const pathname = usePathname();
-  const href = addHrefFor(pathname);
-  if (pathname === href) return null;
+  if (isFormPage(pathname)) return null;
   return (
     <Link
-      href={href}
+      href={addHrefFor(pathname)}
       className="fixed right-[max(2rem,var(--safe-right))] bottom-[max(2rem,var(--safe-bottom))] z-40 hidden h-12 items-center gap-2 rounded-full bg-primary pr-5 pl-4 text-sm font-semibold text-primary-foreground shadow-lg shadow-foreground/15 ring-1 ring-foreground/5 transition-[transform,background-color] hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0 lg:inline-flex"
     >
       <PlusIcon className="size-5" strokeWidth={2.5} /> {ADD_LABEL[ledgerFor(pathname)]}
