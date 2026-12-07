@@ -174,6 +174,7 @@ repository, or a controller bypasses the container. Test files are exempt.
 | `ui/web` | `interface`, `application` (dto/validation), `domain`, `ui/web` — an allowlist |
 | `core/api` | `domain`, `application` (dto/validation), its own files — an allowlist; no npm packages |
 | `app` | `ui/web/screens`, `interface/http` — an allowlist; only `app/api/auth/**` may import `infrastructure/auth/better-auth` |
+| `proxy.ts` | `next/server` and `interface/web/request-path` only: it runs before routing and must not load the app, the database or auth |
 
 Relative `../` imports are banned in `ui` and `app`, so an import can't slip past these rules by path.
 

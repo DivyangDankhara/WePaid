@@ -7,6 +7,7 @@ import type { MemberContext, UserContext } from "@wepaid/core/application/contex
 import type { PersonalContext } from "@wepaid/core/application/use-cases/personal";
 import { app } from "@/interface/app";
 import { memberOf, resolveUser } from "@/interface/context";
+import { REQUEST_PATH_HEADER } from "@/interface/web/request-path";
 
 /**
  * Web-only helpers for React Server Components and server actions: resolve the
@@ -32,13 +33,6 @@ export const getMembership = cache(async () => {
   return { user, member: m?.member ?? null, household: m?.household ?? null } as const;
 });
 
-/**
- * Request header carrying the path of the page being rendered (`/items/abc?x=1`).
- * Server components can't see their own URL, so a `src/proxy.ts` sets it; the
- * sign-in page then returns the visitor there. Whatever a client sends in it is
- * only ever used as a `?next=` that /login validates as a same-site path.
- */
-export const REQUEST_PATH_HEADER = "x-wepaid-path";
 
 /** "/login", plus `?next=` when we know the page the visitor was trying to open. */
 async function loginUrl(): Promise<string> {

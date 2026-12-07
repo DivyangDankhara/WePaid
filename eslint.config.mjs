@@ -98,6 +98,15 @@ const layerRules = [
     rules: appRule(APP_ALLOWED, APP_MESSAGE),
   },
   {
+    // The proxy runs before routing: Next.js and the header it sets, nothing that loads the app.
+    files: ["src/proxy.ts"],
+    rules: restrict(
+      { regex: "^@/(?!interface/web/request-path$)", message: "the proxy may import only @/interface/web/request-path from the app" },
+      { group: ["@wepaid/core/*", "drizzle-orm", "drizzle-orm/*", "better-auth", "better-auth/*"], message: "the proxy must not load the app, the database or auth" },
+      noParentPaths,
+    ),
+  },
+  {
     // Better Auth serves /api/auth/* itself; this one route mounts its handler.
     files: ["src/app/api/auth/**"],
     rules: appRule([...APP_ALLOWED, "infrastructure/auth/better-auth$"], APP_MESSAGE),

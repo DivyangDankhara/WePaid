@@ -14,6 +14,8 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
+# The image runs the self-contained server (.next/standalone/server.js), not `next start`.
+ENV NEXT_OUTPUT=standalone
 # Build-time placeholder only; real values come from the runtime environment.
 ENV DATABASE_URL=file:/tmp/build.db
 ENV SKIP_MIGRATIONS=1

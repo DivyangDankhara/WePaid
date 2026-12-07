@@ -19,6 +19,10 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: eslint-config-next
         update-types: [version-update:semver-major]
+      # ESLint 10: eslint-config-next's react, jsx-a11y and import plugins only support ESLint <= 9
+      # (Dec 2026). Stay on the last 9.x until they do.
+      - dependency-name: eslint
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /

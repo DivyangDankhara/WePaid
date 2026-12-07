@@ -22,8 +22,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  // Self-contained server bundle for the Docker image.
-  output: "standalone",
+  // Self-contained server bundle, only for the Docker image (its Dockerfile sets NEXT_OUTPUT). Elsewhere
+  // `npm start` is `next start`, which doesn't support standalone output; Vercel doesn't use it either.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   // libsql ships a native binary; keep it out of the bundler.
   // The shared business logic ships as TypeScript source.
   transpilePackages: ["@wepaid/core"],

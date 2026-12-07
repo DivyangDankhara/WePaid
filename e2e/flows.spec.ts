@@ -13,10 +13,20 @@ test.describe.configure({ mode: "serial" });
 
 test.describe("signed out", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
-  test("unauthenticated users are sent to login", async ({ page }) => {
-    await page.goto("/items");
-    await expect(page).toHaveURL(/\/login$/);
+  test("unauthenticated users are sent to login, and back to the page after signing in", async ({ page }) => {
+    await page.goto("/items?view=all");
+    await expect(page).toHaveURL(/\/login\?next=%2Fitems%3Fview%3Dall$/);
     await expect(page.getByText("Welcome back")).toBeVisible();
+    await page.getByLabel("Email").fill("alex@demo.local");
+    await page.getByLabel("Password").fill("wepaid-demo");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL("**/items?view=all");
+  });
+
+  test("an API path with broken percent-encoding gets a JSON error", async ({ request }) => {
+    const res = await request.get("/api/v1/expenses/%E0%A4");
+    expect(res.status()).toBe(400);
+    expect(await res.json()).toEqual({ error: { code: "invalid_url", message: "The URL's percent-encoding is invalid" } });
   });
 
   test("pages and the API refuse framing and don't advertise the framework", async ({ request }) => {

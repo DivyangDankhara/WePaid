@@ -14,6 +14,7 @@
   |---|---|---|
   | 400 | `validation_error` | bad input; `fieldErrors` maps field → messages |
   | 400 | `invalid_json` | body wasn't JSON |
+  | 400 | `invalid_url` | the path's percent-encoding is broken (e.g. `%E0%A4` on its own) |
   | 401 | `unauthenticated` | missing/invalid token or session |
   | 403 | `no_household` | endpoint needs a household; join or create one first |
   | 403 | `forbidden` | owner-only action |
