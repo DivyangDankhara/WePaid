@@ -109,7 +109,7 @@ PATCH  /api/v1/household/members/:id/member-since  { memberSince: "YYYY-MM-DD" }
 
 **Currency.** Changing it relabels amounts; it does not convert them. That's why switching between currencies with different decimal places is refused once amounts exist: every figure would change 100×.
 
-**Time zone.** `household.timeZone` is an IANA zone (`"Asia/Kolkata"`, the default). It decides the household's "today": which month the summaries call current, where "this year" starts, and the start and end dates when someone joins or leaves. It does not depend on the server's clock, which may be UTC. Send the device's zone when creating a household (`Intl.DateTimeFormat().resolvedOptions().timeZone`). An unknown zone is a `validation_error`. The personal summary uses your household's zone, or the default without one.
+**Time zone.** `household.timeZone` is an IANA zone (`"Asia/Kolkata"`, the default). It decides the household's "today": which month the summaries call current, where "this year" starts, and the start and end dates when someone joins or leaves. It does not depend on the server's clock, which may be UTC. Send the device's zone when creating a household (`Intl.DateTimeFormat().resolvedOptions().timeZone`). An unknown zone is a `validation_error`. The personal summary uses your household's zone; after leaving, the zone of the last household you were in; with none, the default. It returns the zone it used as `timeZone`.
 
 ## Items (the shared things)
 
@@ -274,7 +274,7 @@ GET    /api/v1/me/labels                  → { [categoryId]: string[] }
 GET    /api/v1/me/summary?month=YYYY-MM
        → { currency, month, today, monthTotal, lastMonth, lastMonthTotal, allTimeCount,
            overall: BudgetStatus, categories: [{ id, name, emoji, isArchived, monthlyBudgetMinor, spent, count, status: BudgetStatus|null }],
-           series, paidForHousehold, householdCurrency }
+           series, paidForHousehold, householdCurrency, timeZone }
 ```
 
 `BudgetStatus = { budget, spent, remaining, ratio, daysInMonth, daysElapsed, daysLeft, perDayLeft, projected, pace: "under"|"watch"|"over" }`.

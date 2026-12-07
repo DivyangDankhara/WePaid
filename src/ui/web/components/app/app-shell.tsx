@@ -14,13 +14,15 @@ export function AppShell({
   friendRequests = 0,
   children,
 }: {
-  householdName: string;
+  /** null when you are in no household: personal and friends still work, household pages lead to onboarding. */
+  householdName: string | null;
   member: { displayName: string; color: string };
   email: string;
   /** Pending incoming friend requests, shown as a badge on Friends. */
   friendRequests?: number;
   children: React.ReactNode;
 }) {
+  const hasHousehold = householdName !== null;
   return (
     <div className="flex min-h-dvh w-full">
       <a
@@ -38,15 +40,15 @@ export function AppShell({
       */}
       <div className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r bg-sidebar px-3 py-4 lg:flex">
         <div className="shrink-0">
-          <Link href="/home" className="inline-flex rounded-lg px-3 py-1">
+          <Link href={hasHousehold ? "/home" : "/me"} className="inline-flex rounded-lg px-3 py-1">
             <Logo />
           </Link>
-          <div className="mt-1 truncate px-3 text-xs text-muted-foreground">{householdName}</div>
+          <div className="mt-1 truncate px-3 text-xs text-muted-foreground">{householdName ?? "No household"}</div>
         </div>
         <div className="-mx-3 mt-6 min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-          <SidebarNav friendRequests={friendRequests} />
+          <SidebarNav friendRequests={friendRequests} hasHousehold={hasHousehold} />
         </div>
-        <SidebarFooter name={member.displayName} color={member.color} email={email} />
+        <SidebarFooter name={member.displayName} color={member.color} email={email} hasHousehold={hasHousehold} />
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -71,7 +73,7 @@ export function AppShell({
       </div>
 
       <AddFab />
-      <BottomTabs friendRequests={friendRequests} me={{ name: member.displayName, color: member.color }} />
+      <BottomTabs friendRequests={friendRequests} hasHousehold={hasHousehold} me={{ name: member.displayName, color: member.color }} />
     </div>
   );
 }

@@ -13,11 +13,11 @@ import { ShareInvite } from "@/ui/web/components/settings/settings-forms";
 import { Button } from "@/ui/web/components/ui/button";
 import { formatMonth, formatMonthLong } from "@wepaid/core/domain/dates";
 import { formatMoney } from "@wepaid/core/domain/money";
-import { requirePersonal } from "@/interface/web/session";
+import { requireMemberWithPersonal } from "@/interface/web/session";
 import { app } from "@/interface/app";
 
 export default async function DashboardPage() {
-  const ctx = await requirePersonal();
+  const ctx = await requireMemberWithPersonal();
   const { household, member, profile } = ctx;
   const currency = household.currency;
 

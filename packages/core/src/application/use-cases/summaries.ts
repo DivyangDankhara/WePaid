@@ -1,7 +1,7 @@
 import type { MemberContext } from "@wepaid/core/application/context";
 import { badRequest, notFound } from "@wepaid/core/application/errors";
 import type { Repositories } from "@wepaid/core/application/ports/repositories";
-import type { PersonalContext } from "@wepaid/core/application/use-cases/personal";
+import { ledgerHousehold, ledgerTimeZone, type PersonalContext } from "@wepaid/core/application/use-cases/personal";
 import {
   budgetStatus,
   categorySpend,
@@ -12,7 +12,6 @@ import {
   currentMonthKey,
   isValidMonthKey,
   monthRange,
-  DEFAULT_TIME_ZONE,
   shiftMonthKey,
   startOfYearISO,
   todayISO,
@@ -257,6 +256,8 @@ export type PersonalSummary = {
    */
   paidForHousehold: number;
   householdCurrency: string | null;
+  /** The zone "today" follows: the current household's, else the last one's, else the default. */
+  timeZone: string;
 };
 
 export function createSummaryUseCases(repos: Repositories) {
@@ -460,9 +461,9 @@ export function createSummaryUseCases(repos: Repositories) {
     // current household's, else the most recent one's. That household's zone
     // also decides "today" (the default zone when you have never had one).
     const memberships = await repos.members.listByUser(ctx.userId);
-    const current = memberships.find((m) => !m.leftAt) ?? memberships.at(-1) ?? null;
+    const current = ledgerHousehold(memberships);
     const now = new Date();
-    const zone = current?.household.timeZone ?? DEFAULT_TIME_ZONE;
+    const zone = ledgerTimeZone(memberships);
     const month = resolveMonth(monthKey, now, zone);
     const today = todayISO(now, zone);
     const range = monthRange(month);
@@ -508,6 +509,7 @@ export function createSummaryUseCases(repos: Repositories) {
       series: monthlySeries(rows, 12, month),
       paidForHousehold: sumMinor(paidInHouseholds.map((a) => ({ amountMinor: a.total }))),
       householdCurrency,
+      timeZone: zone,
     };
   }
 }

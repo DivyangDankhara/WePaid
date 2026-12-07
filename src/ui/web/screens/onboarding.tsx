@@ -4,6 +4,7 @@ import { Logo } from "@/ui/web/components/app/logo";
 import { withNext } from "@/ui/web/components/auth/next-path";
 import { OnboardingForms } from "@/ui/web/components/onboarding/onboarding-forms";
 import { SignOutButton } from "@/ui/web/components/onboarding/sign-out-button";
+import Link from "next/link";
 import { getMembership } from "@/interface/web/session";
 
 export const metadata: Metadata = { title: "Set up your household" };
@@ -33,6 +34,18 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
         </p>
         <div className="mt-8">
           <OnboardingForms join={join} code={code} />
+        </div>
+        {/* Personal and friends belong to you, not a household: reachable before joining one and after leaving. */}
+        <div className="mt-6 text-center text-sm text-muted-foreground">
+          <p>Not now? These work without a household:</p>
+          <div className="mt-1 flex justify-center gap-6">
+            <Link href="/me" className="inline-flex items-center font-medium text-foreground underline-offset-4 hover:underline touch:min-h-11">
+              Your own money
+            </Link>
+            <Link href="/friends" className="inline-flex items-center font-medium text-foreground underline-offset-4 hover:underline touch:min-h-11">
+              Friends
+            </Link>
+          </div>
         </div>
       </div>
       <div className="mt-10 text-center text-xs text-muted-foreground">

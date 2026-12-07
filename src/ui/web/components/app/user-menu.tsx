@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { LogOutIcon, MonitorIcon, MoonIcon, SettingsIcon, SunIcon, UserRoundIcon } from "lucide-react";
+import { HousePlusIcon, LogOutIcon, MonitorIcon, MoonIcon, SettingsIcon, SunIcon, UserRoundIcon } from "lucide-react";
 import {
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -17,7 +17,7 @@ import { useSignOut } from "@/ui/web/lib/use-sign-out";
  * Everything about your account, in one list: the desktop sidebar's "⋯" menu renders it. Phones have
  * the same on the Me tab's page (screens/app/account.tsx), so keep the two in step.
  */
-export function AccountMenuItems() {
+export function AccountMenuItems({ hasHousehold = true }: { hasHousehold?: boolean }) {
   const signOut = useSignOut();
   const { theme, setTheme } = useTheme();
   return (
@@ -26,9 +26,15 @@ export function AccountMenuItems() {
         <DropdownMenuItem render={<Link href="/profile" />}>
           <UserRoundIcon /> Your profile
         </DropdownMenuItem>
-        <DropdownMenuItem render={<Link href="/settings" />}>
-          <SettingsIcon /> Household settings
-        </DropdownMenuItem>
+        {hasHousehold ? (
+          <DropdownMenuItem render={<Link href="/settings" />}>
+            <SettingsIcon /> Household settings
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem render={<Link href="/onboarding" />}>
+            <HousePlusIcon /> Start or join a household
+          </DropdownMenuItem>
+        )}
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
       <DropdownMenuGroup>

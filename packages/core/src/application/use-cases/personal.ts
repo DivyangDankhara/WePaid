@@ -1,16 +1,32 @@
 import { parseAmountOrThrow, parseOptionalAmountOrThrow } from "@wepaid/core/application/amount";
 import type { UserContext } from "@wepaid/core/application/context";
 import { badRequest, conflict, notFound, parseOrThrow } from "@wepaid/core/application/errors";
+import type { MemberWithHousehold } from "@wepaid/core/application/ports/household";
 import type { PersonalExpenseFilters, Repositories } from "@wepaid/core/application/ports/repositories";
 import { categoryInput, personalBudgetInput, personalExpenseInput } from "@wepaid/core/application/validation";
 import { booleanArg, idArg } from "@wepaid/core/application/use-cases/args";
 import { CURRENCIES } from "@wepaid/core/domain/constants";
-import { isValidMonthKey } from "@wepaid/core/domain/dates";
+import { DEFAULT_TIME_ZONE, isValidMonthKey } from "@wepaid/core/domain/dates";
 import type { PersonalCategory, PersonalExpense, PersonalProfile } from "@wepaid/core/domain/entities";
 import { minorUnitsFor } from "@wepaid/core/domain/money";
 
 /** A user plus their personal ledger (created on first use). */
 export type PersonalContext = UserContext & { profile: PersonalProfile };
+
+/**
+ * The household the personal ledger takes its bearings from: the one you are
+ * in, else the most recent one you were in, else none. Its zone decides
+ * "today" in the ledger, and its currency is what "paid for the household" is
+ * counted in. `memberships` oldest first, as `members.listByUser` returns them.
+ */
+export function ledgerHousehold(memberships: MemberWithHousehold[]): MemberWithHousehold | null {
+  return memberships.find((m) => !m.leftAt) ?? memberships.at(-1) ?? null;
+}
+
+/** The time zone of the personal ledger (see `ledgerHousehold`). */
+export function ledgerTimeZone(memberships: MemberWithHousehold[]): string {
+  return ledgerHousehold(memberships)?.household.timeZone ?? DEFAULT_TIME_ZONE;
+}
 
 export function createPersonalUseCases(repos: Repositories) {
   /**
@@ -57,6 +73,11 @@ export function createPersonalUseCases(repos: Repositories) {
       const membership = await repos.members.findActiveByUser(user.userId);
       const profile = await repos.personal.ensureProfile(user.userId, membership?.household.currency ?? "INR");
       return { ...user, profile };
+    },
+
+    /** The zone that decides "today" in your ledger; works with or without a household. */
+    async timeZone(user: UserContext): Promise<string> {
+      return ledgerTimeZone(await repos.members.listByUser(user.userId));
     },
 
     // --- Expenses ---

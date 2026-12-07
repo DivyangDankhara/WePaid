@@ -21,6 +21,9 @@ const getMember = cache(async (): Promise<MemberContext | null> => {
   return user ? memberOf(user) : null;
 });
 
+/** The caller's active membership, or null (no redirect): pages that work with or without a household. */
+export const currentMember = getMember;
+
 /** Signed-in user, membership or not (onboarding, landing). */
 export const getMembership = cache(async () => {
   const user = await getUser();
@@ -67,8 +70,19 @@ export async function requireUser(): Promise<UserContext> {
   return user;
 }
 
-/** Membership + the personal ledger (created on first use, in the household's currency). */
-export async function requirePersonal(): Promise<MemberContext & PersonalContext> {
+/**
+ * The personal ledger (created on first use), for pages and actions that belong to the user rather
+ * than a household: they keep working after leaving one. `household`/`member` are the active
+ * membership when there is one, for pages that also show something about it.
+ */
+export async function requirePersonal(): Promise<PersonalContext & { household: MemberContext["household"] | null; member: MemberContext["member"] | null }> {
+  const user = await requireUser();
+  const [personal, membership] = await Promise.all([app.personal.withProfile(user), getMember()]);
+  return { ...personal, household: membership?.household ?? null, member: membership?.member ?? null };
+}
+
+/** Membership + the personal ledger: household pages that also show your own money (Home). */
+export async function requireMemberWithPersonal(): Promise<MemberContext & PersonalContext> {
   const ctx = await requireMember();
   const { profile } = await app.personal.withProfile(ctx);
   return { ...ctx, profile };

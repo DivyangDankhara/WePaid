@@ -20,7 +20,7 @@ export const metadata: Metadata = { title: "Me" };
 
 export default async function PersonalDashboardPage() {
   const ctx = await requirePersonal();
-  const { household, profile } = ctx;
+  const { profile } = ctx;
   const currency = profile.currency;
 
   // Same read-model as GET /api/v1/me/summary, plus the lists this page renders.
@@ -30,9 +30,9 @@ export default async function PersonalDashboardPage() {
     app.personal.listExpenses(ctx, { limit: 8 }),
     app.personal.labels(ctx),
   ]);
-  const { month: thisMonth, lastMonth, monthTotal, lastMonthTotal, overall, paidForHousehold } = s;
+  const { month: thisMonth, lastMonth, monthTotal, lastMonthTotal, overall, paidForHousehold, householdCurrency } = s;
   const byCategory = s.categories.filter((c) => c.spent > 0 || c.status);
-  const sameCurrency = household.currency === currency;
+  const sameCurrency = householdCurrency === currency;
   const hasAny = s.allTimeCount > 0;
 
   const budgetHint = overall.budget
@@ -79,17 +79,22 @@ export default async function PersonalDashboardPage() {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatTile label="Last month" value={formatMoney(lastMonthTotal, currency)} hint={formatMonth(lastMonth)} />
-        <StatTile
-          label="Paid for the household"
-          value={formatMoney(paidForHousehold, household.currency)}
-          hint={`${formatMonth(thisMonth)} · shared things`}
-        />
-        <StatTile
-          label="Total out of pocket"
-          value={sameCurrency ? formatMoney(monthTotal + paidForHousehold, currency) : "—"}
-          hint={sameCurrency ? "personal + household this month" : "ledgers use different currencies"}
-          className="col-span-2 sm:col-span-1"
-        />
+        {/* Never in a household: nothing paid for one, so no household tiles. After leaving, the last one counts. */}
+        {householdCurrency !== null ? (
+          <>
+            <StatTile
+              label="Paid for the household"
+              value={formatMoney(paidForHousehold, householdCurrency)}
+              hint={`${formatMonth(thisMonth)} · shared things`}
+            />
+            <StatTile
+              label="Total out of pocket"
+              value={sameCurrency ? formatMoney(monthTotal + paidForHousehold, currency) : "—"}
+              hint={sameCurrency ? "personal + household this month" : "ledgers use different currencies"}
+              className="col-span-2 sm:col-span-1"
+            />
+          </>
+        ) : null}
       </div>
 
       {!hasAny ? (
@@ -181,7 +186,7 @@ export default async function PersonalDashboardPage() {
               categories={categories}
               labelSuggestions={labelSuggestions}
               currency={currency}
-              timeZone={household.timeZone}
+              timeZone={s.timeZone}
             />
           </section>
         </>

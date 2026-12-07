@@ -7,6 +7,7 @@ import {
   BoxesIcon,
   ChevronLeftIcon,
   HouseIcon,
+  HousePlusIcon,
   PlusIcon,
   ReceiptTextIcon,
   SlidersHorizontalIcon,
@@ -144,12 +145,15 @@ function NavGroup({
   );
 }
 
-export function SidebarNav({ friendRequests = 0 }: NavCounts = {}) {
+/** Where the household's place in the nav leads when you are in none: start one or join with a code. */
+const noHousehold: NavLink = { href: "/onboarding", label: "Start or join a household", short: "Household", icon: HousePlusIcon };
+
+export function SidebarNav({ friendRequests = 0, hasHousehold = true }: NavCounts & { hasHousehold?: boolean } = {}) {
   const pathname = usePathname();
   const counts = { friendRequests };
   return (
     <nav aria-label="Main" className="flex flex-col gap-6">
-      <NavGroup label="Household" links={household} pathname={pathname} counts={counts} />
+      <NavGroup label="Household" links={hasHousehold ? household : [noHousehold]} pathname={pathname} counts={counts} />
       <NavGroup title="Personal" links={personal} pathname={pathname} counts={counts} />
       <NavGroup title="Shared with friends" links={friends} pathname={pathname} counts={counts} />
     </nav>
@@ -226,13 +230,16 @@ function MeIcon({ me, active }: { me: Me; active: boolean }) {
  * opens your page (your profile, your money, Household settings, theme, sign-out). The bar is 3.5rem tall
  * plus the home-indicator inset (sticky form footers sit above it).
  */
-export function BottomTabs({ friendRequests = 0, me }: NavCounts & { me: Me }) {
+export function BottomTabs({ friendRequests = 0, me, hasHousehold = true }: NavCounts & { me: Me; hasHousehold?: boolean }) {
   const pathname = usePathname();
   const ledger = ledgerFor(pathname);
   const current = activeTabFor(pathname);
   const counts = { friendRequests };
   const mePage: NavLink = { href: ME_PAGE, label: "Me", icon: personal[0].icon };
-  const left: NavLink[] = [household[0], ledger === "personal" ? personal[1] : household[1]];
+  // In no household, Home's slot starts or joins one and the Expenses slot is always My expenses.
+  const left: NavLink[] = hasHousehold
+    ? [household[0], ledger === "personal" ? personal[1] : household[1]]
+    : [noHousehold, personal[1]];
   const right: NavLink[] = [friends[0], mePage];
   const tab = (t: NavLink) => (
     <TabLink
@@ -303,7 +310,7 @@ const visits = createVisitLog();
  * Phones and tablets: the start of the top bar. On top-level pages, the brand and household (as at the
  * top of the sidebar); deeper in, a back button, because an installed iPhone app has no browser back.
  */
-export function TopBarStart({ householdName }: { householdName: string }) {
+export function TopBarStart({ householdName }: { householdName: string | null }) {
   const pathname = usePathname();
   const router = useRouter();
   useEffect(() => visits.record(pathname), [pathname]);
@@ -311,11 +318,11 @@ export function TopBarStart({ householdName }: { householdName: string }) {
   const back = backFor(pathname);
   if (!back) {
     return (
-      <Link href="/home" className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg">
+      <Link href={householdName === null ? "/me" : "/home"} className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg">
         <Logo withText={false} />
         <span className="min-w-0 leading-tight">
           <span className="block font-semibold tracking-tight">WePaid</span>
-          <span className="block truncate text-xs text-muted-foreground">{householdName}</span>
+          <span className="block truncate text-xs text-muted-foreground">{householdName ?? "No household"}</span>
         </span>
       </Link>
     );

@@ -29,13 +29,14 @@ export default async function PersonalExpensesPage({ searchParams }: { searchPar
     q: sp.q || undefined,
   };
 
-  const [categories, months, labelSuggestions, expenses, matching, everything] = await Promise.all([
+  const [categories, months, labelSuggestions, expenses, matching, everything, timeZone] = await Promise.all([
     app.personal.listCategories(ctx, { includeArchived: true }),
     app.personal.months(ctx),
     app.personal.labels(ctx),
     app.personal.listExpenses(ctx, { ...filters, limit: PAGE + 1, offset: (page - 1) * PAGE }),
     app.personal.aggregate(ctx, filters),
     app.personal.aggregate(ctx),
+    app.personal.timeZone(ctx),
   ]);
   const active = categories.filter((c) => !c.isArchived);
   const hasMore = expenses.length > PAGE;
@@ -89,7 +90,7 @@ export default async function PersonalExpensesPage({ searchParams }: { searchPar
             categories={active}
             labelSuggestions={labelSuggestions}
             currency={profile.currency}
-            timeZone={ctx.household.timeZone}
+            timeZone={timeZone}
           />
           {page > 1 || hasMore ? (
             <div className="flex items-center justify-between text-sm">

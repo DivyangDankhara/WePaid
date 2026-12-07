@@ -164,6 +164,26 @@ describe("personal summary: paid for the household", () => {
   });
 });
 
+describe("personal ledger without a household", () => {
+  it("follows the household's zone, keeps the last one's after leaving, and uses the default with none", async () => {
+    await db.update(schema.households).set({ timeZone: "Europe/London" }).where(eq(schema.households.id, ctx.householdId));
+    const bharatPersonal = await app.personal.withProfile(bharat);
+    expect((await app.summaries.personal(bharatPersonal)).timeZone).toBe("Europe/London");
+    expect(await app.personal.timeZone(bharat)).toBe("Europe/London");
+
+    await app.household.leave((await app.household.membershipOf(bharat))!);
+    expect((await app.summaries.personal(bharatPersonal)).timeZone).toBe("Europe/London");
+    expect(await app.personal.timeZone(bharat)).toBe("Europe/London");
+
+    const loner = userOf("u-loner", "Loner");
+    await db.insert(schema.user).values({ id: loner.userId, name: loner.user.name, email: loner.user.email });
+    const lonerPersonal = await app.personal.withProfile(loner);
+    const summary = await app.summaries.personal(lonerPersonal);
+    expect(summary).toMatchObject({ timeZone: "Asia/Kolkata", householdCurrency: null, paidForHousehold: 0, currency: "INR" });
+    expect(await app.personal.timeZone(loner)).toBe("Asia/Kolkata");
+  });
+});
+
 describe("no whole-history loads", () => {
   it("the item summary reads only its item; Home reads the household's history once", async () => {
     const otherId = (await app.items.create(ctx, { name: "Car", category: "vehicle", emoji: "🚗" })).id;

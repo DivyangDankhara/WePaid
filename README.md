@@ -125,7 +125,7 @@ scripts/              seed + migrate CLIs
 e2e/                  Playwright flows (desktop + phone)
 ```
 
-Routes: `/` landing · `/login`, `/signup` · `/onboarding` create/join · `/home`, `/expenses`, `/items`, `/people`, `/profile`, `/settings` household (behind `requireMember()`) · `/me/**` personal ledger (private, by `userId`) · `/friends/**` shared with friends and groups · `/api/v1/**` REST · `/api/auth/**` Better Auth.
+Routes: `/` landing · `/login`, `/signup` · `/onboarding` create/join · `/home`, `/expenses`, `/items`, `/people`, `/profile`, `/settings` household (behind `requireMember()`) · `/me/**` personal ledger (private, by `userId`) · `/friends/**` shared with friends and groups (both work without a household) · `/api/v1/**` REST · `/api/auth/**` Better Auth.
 
 ## Review & roadmap
 

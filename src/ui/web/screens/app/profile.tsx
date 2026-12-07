@@ -13,13 +13,58 @@ import { Badge } from "@/ui/web/components/ui/badge";
 import { Button } from "@/ui/web/components/ui/button";
 import { formatDateFull, toISODate } from "@wepaid/core/domain/dates";
 import { app } from "@/interface/app";
-import { requireMember } from "@/interface/web/session";
+import { currentMember, requireUser } from "@/interface/web/session";
+import { MEMBER_COLORS } from "@wepaid/core/domain/constants";
 
 export const metadata: Metadata = { title: "Your profile" };
 
+/** Your account (name, password, session) always; your membership too when you are in a household. */
 export default async function ProfilePage() {
-  const ctx = await requireMember();
-  const { household, member, user } = ctx;
+  const { user } = await requireUser();
+  const ctx = await currentMember();
+  return (
+    <div className="flex flex-col gap-5 py-4">
+      <div className="flex items-center gap-4">
+        <MemberAvatar name={ctx?.member.displayName ?? user.name} color={ctx?.member.color ?? MEMBER_COLORS[0]} size="lg" />
+        <PageHeader title={ctx?.member.displayName ?? user.name} description={user.email} />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        {ctx ? (
+          <Membership ctx={ctx} />
+        ) : (
+          <SectionCard title="Household" description="You are not in a household right now" className="lg:col-span-2">
+            <p className="text-sm text-muted-foreground">
+              Your own money and what you share with friends are still here. Start a household, or join one with an invite code.
+            </p>
+            <div className="mt-4">
+              <Button variant="outline" render={<Link href="/onboarding" />}>
+                Start or join a household <ArrowRightIcon data-icon="inline-end" />
+              </Button>
+            </div>
+          </SectionCard>
+        )}
+
+        <SectionCard title="Account" description="How you sign in">
+          <AccountNameForm name={user.name} email={user.email} />
+        </SectionCard>
+
+        <SectionCard title="Password" description="Changing it signs out your other devices">
+          <ChangePasswordForm />
+        </SectionCard>
+
+        <SectionCard title="Session" className="lg:col-span-2">
+          <div className="text-sm text-muted-foreground">
+            Signed in as {user.email} on this device. <SignOutButton />
+          </div>
+        </SectionCard>
+      </div>
+    </div>
+  );
+}
+
+async function Membership({ ctx }: { ctx: NonNullable<Awaited<ReturnType<typeof currentMember>>> }) {
+  const { household, member } = ctx;
   const isOwner = member.role === "owner";
   const [members, mine, periods] = await Promise.all([
     app.household.listMembers(ctx),
@@ -33,13 +78,7 @@ export default async function ProfilePage() {
   const paidCount = mine.count;
 
   return (
-    <div className="flex flex-col gap-5 py-4">
-      <div className="flex items-center gap-4">
-        <MemberAvatar name={member.displayName} color={member.color} size="lg" />
-        <PageHeader title={member.displayName} description={user.email} />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
+    <>
         <SectionCard title="In this household" description="Name and colour the household sees">
           <ProfileForm displayName={member.displayName} color={member.color} />
         </SectionCard>
@@ -95,21 +134,6 @@ export default async function ProfilePage() {
             <LeaveHousehold householdName={household.name} isOwner={isOwner} othersCount={others} />
           </div>
         </SectionCard>
-
-        <SectionCard title="Account" description="How you sign in">
-          <AccountNameForm name={user.name} email={user.email} />
-        </SectionCard>
-
-        <SectionCard title="Password" description="Changing it signs out your other devices">
-          <ChangePasswordForm />
-        </SectionCard>
-
-        <SectionCard title="Session" className="lg:col-span-2">
-          <div className="text-sm text-muted-foreground">
-            Signed in as {user.email} on this device. <SignOutButton />
-          </div>
-        </SectionCard>
-      </div>
-    </div>
+    </>
   );
 }

@@ -157,6 +157,21 @@ test("a new user joins via invite code; a wrong code is rejected", async ({ brow
   await p2.waitForURL("**/onboarding");
   await expect(p2.getByText("Join with a code")).toBeVisible();
 
+  // Out of the household, their own money and friends are still theirs: onboarding leads there.
+  await p2.getByRole("link", { name: "Your own money" }).click();
+  await p2.waitForURL("**/me");
+  await expect(p2.getByText(/Your spending ·/)).toBeVisible();
+  await expect(p2.getByText("Paid for the household")).toBeVisible(); // the household they were in still counts
+  await expect(p2.getByText("No household").first()).toBeVisible();
+  await p2.goto("/friends");
+  await expect(p2.getByRole("heading", { name: "Shared with people, not the house" })).toBeVisible();
+  await p2.goto("/profile");
+  await expect(p2.getByText("You are not in a household right now")).toBeVisible();
+  await expect(p2.getByRole("heading", { name: name })).toBeVisible();
+  // Household pages still need a household.
+  await p2.goto("/expenses");
+  await p2.waitForURL("**/onboarding");
+
   // …and the owner no longer sees them as active.
   await page.goto("/settings");
   await expect(page.getByText(name)).toBeHidden(); // collapsed under "Former members"
