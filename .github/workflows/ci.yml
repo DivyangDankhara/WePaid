@@ -29,3 +29,46 @@ jobs:
         run: npm run typecheck
       - name: Unit tests
         run: npm test
+
+  e2e:
+    name: Production build and browser tests
+    runs-on: ubuntu-latest
+    env:
+      # A throwaway database and secret, only for this job.
+      DATABASE_URL: file:./data/e2e.db
+      BETTER_AUTH_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
+      BETTER_AUTH_URL: http://localhost:3000
+      NEXT_TELEMETRY_DISABLED: 1
+      E2E_BROWSER: chromium
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Seed the demo household
+        run: npm run db:seed
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser tests (desktop + phone)
+        # playwright.config.ts starts `npm run start` itself.
+        run: npx playwright test --trace off
+
+  mobile:
+    name: Mobile app lint and typecheck
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npm ci
+      - run: npm run check

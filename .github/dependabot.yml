@@ -1,0 +1,26 @@
+# Weekly update PRs for the web app's npm packages and for the CI actions.
+# apps/mobile is left out: its versions are pinned by the Expo SDK and move with
+# an SDK upgrade (docs/mobile.md), not package by package. Security alerts and
+# security-update PRs come from the repository's Code security settings.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # One PR for the routine minor/patch bumps; majors arrive one by one.
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Next and its ESLint config are pinned together; move them by hand (AGENTS.md: read the upgrade notes).
+      - dependency-name: next
+        update-types: [version-update:semver-major]
+      - dependency-name: eslint-config-next
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
