@@ -18,6 +18,18 @@ test.describe("signed out", () => {
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByText("Welcome back")).toBeVisible();
   });
+
+  test("pages and the API refuse framing and don't advertise the framework", async ({ request }) => {
+    for (const path of ["/login", "/api/v1/meta", "/offline.html"]) {
+      const res = await request.get(path);
+      const headers = res.headers();
+      expect(headers["content-security-policy"], path).toContain("frame-ancestors 'none'");
+      expect(headers["x-frame-options"], path).toBe("DENY");
+      expect(headers["x-content-type-options"], path).toBe("nosniff");
+      expect(headers["referrer-policy"], path).toBe("strict-origin-when-cross-origin");
+      expect(headers["x-powered-by"], path).toBeUndefined();
+    }
+  });
 });
 
 test("dashboard renders household data", async ({ page }) => {
