@@ -27,9 +27,9 @@ const LINES = [
 ];
 
 const MONTH = [
-  { who: MEMBERS.sam, paid: 822900, delta: 231000 },
-  { who: MEMBERS.you, paid: 626100, delta: 34200 },
-  { who: MEMBERS.priya, paid: 326800, delta: -265200 },
+  { who: MEMBERS.sam, paid: 822900 },
+  { who: MEMBERS.you, paid: 626100 },
+  { who: MEMBERS.priya, paid: 326800 },
 ];
 const MONTH_TOTAL = MONTH.reduce((s, p) => s + p.paid, 0); // 1,775,800 → ₹17,758
 
@@ -83,7 +83,7 @@ export function LedgerPreview({ className }: { className?: string }) {
           <div className="text-sm font-semibold tracking-tight">
             We paid <Money minor={MONTH_TOTAL} currency={CUR} /> this month.
           </div>
-          <div className="text-xs text-muted-foreground">Equal share ₹5,919</div>
+          <div className="text-xs text-muted-foreground">{MONTH.length} people paid</div>
         </div>
         <div className="mt-2 flex h-2 w-full gap-0.5 overflow-hidden rounded-full">
           {MONTH.map((p) => (

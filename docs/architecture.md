@@ -9,15 +9,17 @@ facade. The web app is just one client of that backend; a native mobile app
 talks to the same use cases over `/api/v1` with a bearer token.
 
 ```
-src/
-  domain/          ← entities + pure business rules (no I/O, no framework)
-  application/     ← use cases, ports (interfaces), validation, errors
-  infrastructure/  ← Drizzle repositories, Better Auth, DB client, container
-  interface/       ← adapters: HTTP controllers, web server actions/session
-  ui/
-    web/           ← Next.js screens + components (server & client)
-    mobile/        ← future native app: a pure client of the HTTP API
-  app/             ← Next.js file-system routing: one-line re-exports only
+packages/core/src/           @wepaid/core, shared by web and mobile (pure TypeScript, zod only)
+  domain/                    ← entities + pure business rules (no I/O, no framework)
+  application/               ← use cases, ports (interfaces), validation, errors
+  api/                       ← typed /api/v1 client (bearer tokens, plain fetch)
+src/                         the web app and the API server (Next.js)
+  infrastructure/            ← Drizzle repositories, Better Auth, DB client, container
+  interface/                 ← adapters: HTTP controllers, web server actions/session
+  ui/web/                    ← Next.js screens + components (server & client)
+  integration/               ← use cases against the real database and migrations
+  app/                       ← Next.js file-system routing: one-line re-exports only
+apps/mobile/                 the Expo app: a pure client of /api/v1 (not an npm workspace)
 ```
 
 ```
@@ -55,16 +57,16 @@ src/
 ### `packages/core/src/domain` — pure
 Plain TypeScript types (`entities.ts`) and pure functions: money (integer minor
 units, `toMinor`/`formatMoney`), dates (`YYYY-MM-DD`, month ranges), `stats.ts`
-(item/member totals, tenure-pro-rated fair share), `budget.ts` (pacing),
+(item/member totals; the per-expense fair share is computed for the frozen API only, the web shows who paid), `budget.ts` (pacing),
 `split.ts` (dividing an amount so the parts always sum to the total) and
-`balances.ts` (netting who-owes-whom into one figure per person). Fully
+`balances.ts` (netting who-owes-whom into one figure per person and currency). Fully
 unit-tested. Imports nothing from other layers or from Node/Next. Safe to bundle
 into a mobile app.
 
 ### `packages/core/src/application` — use cases and ports
 - `ports/repositories.ts` declares what the use cases need from persistence
   (`HouseholdRepository`, `MemberRepository`, `ItemRepository`,
-  `ExpenseRepository`, `PersonalRepository`). `ports/session-gateway.ts`
+  `ExpenseRepository`, `PersonalRepository`, `FriendRepository`). `ports/session-gateway.ts`
   declares how a caller is identified from request headers.
 - `use-cases/*.ts` are factories — `createExpenseUseCases(repos)` etc. —
   bundled by `createUseCases(repos)`. Every function takes an explicit context
@@ -120,7 +122,7 @@ changing one line here.
 `app.*` directly for reads, client components that call server actions for
 writes). `components/**` (shadcn + app components), `lib/` (`auth-client`,
 `utils`), `styles/globals.css`. Web UI may import `@/interface/*`,
-`@/application/{dto,validation}`, and `@/domain/*` — never infrastructure.
+`@wepaid/core/application/{dto,validation}`, and `@wepaid/core/domain/*` — never infrastructure.
 
 Accessibility and ergonomics are handled in `globals.css` and the primitives,
 so individual screens don't need to repeat them:
@@ -140,7 +142,7 @@ so individual screens don't need to repeat them:
 ### `packages/core/src/api` — the mobile app's client
 Contains a framework-free typed client for `/api/v1` (`api/client.ts`,
 `api/http.ts`, `api/types.ts`) and a README describing how to bootstrap the app.
-It may import only `@/domain/*` and `@/application/{dto,validation}`.
+It may import only `@wepaid/core/domain/*` and `@wepaid/core/application/{dto,validation}`, and must stay runnable in React Native.
 
 ### `src/app` — routing only
 Next.js needs files at fixed paths, so every `page.tsx`, `layout.tsx` and
