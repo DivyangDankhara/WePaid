@@ -102,14 +102,15 @@ export function QuickAdd() {
 }
 
 // "You" is Asha: the app shows your own row as "You" with your own initial.
+// Household spending is not split: the slide shows who paid and their part of the month, as Home does.
 const PEOPLE = [
-  { name: 'You', initial: 'A', color: MEMBER_COLORS[0], delta: '+₹2,310', note: 'ahead', up: true },
-  { name: 'Priya', initial: 'P', color: MEMBER_COLORS[2], delta: '−₹1,150', note: 'behind', up: false },
-  { name: 'Sam', initial: 'S', color: MEMBER_COLORS[1], delta: '−₹1,160', note: 'behind', up: false },
+  { name: 'Sam', initial: 'S', color: MEMBER_COLORS[1], paid: '₹8,229', note: '46% of it' },
+  { name: 'You', initial: 'A', color: MEMBER_COLORS[0], paid: '₹6,261', note: '35% of it' },
+  { name: 'Priya', initial: 'P', color: MEMBER_COLORS[2], paid: '₹3,268', note: '18% of it' },
 ] as const;
 
-/** Slide 3: every expense split fairly, so everyone can see who is ahead. */
-export function WhoIsAhead() {
+/** Slide 3: who paid what this month, so nobody has to keep score in their head. */
+export function WhoPaid() {
   return (
     <View style={styles.stage} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       <Animated.View entering={FadeInDown.delay(80).springify()} style={[styles.abs, styles.people, FloatShadow]}>
@@ -121,7 +122,7 @@ export function WhoIsAhead() {
             </View>
             <AppText style={[styles.personName, { color: ink.text }]}>{p.name}</AppText>
             <View style={styles.personDelta}>
-              <AppText style={[styles.deltaText, { color: p.up ? ink.positive : ink.negative }]}>{p.delta}</AppText>
+              <AppText style={[styles.deltaText, { color: ink.text }]}>{p.paid}</AppText>
               <AppText style={[styles.deltaNote, { color: ink.muted }]}>{p.note}</AppText>
             </View>
           </Animated.View>
