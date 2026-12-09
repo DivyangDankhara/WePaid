@@ -49,7 +49,16 @@ export type ManagedCategory = {
   status: BudgetStatus | null;
 };
 
-export function CategoryManager({ categories, currency }: { categories: ManagedCategory[]; currency: string }) {
+export function CategoryManager({
+  categories,
+  currency,
+  deletableIds = [],
+}: {
+  categories: ManagedCategory[];
+  currency: string;
+  /** Archived categories with no expenses: only these can be deleted; the rest stay archived for history. */
+  deletableIds?: string[];
+}) {
   const [editing, setEditing] = useState<ManagedCategory | "new" | null>(null);
   const [pending, start] = useTransition();
   // The dialog is opened from a row or the "New category" button, not a Trigger,
@@ -126,7 +135,7 @@ export function CategoryManager({ categories, currency }: { categories: ManagedC
         >
           {c.isArchived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
         </Button>
-        {c.isArchived ? (
+        {c.isArchived && deletableIds.includes(c.id) ? (
           <Button variant="ghost" size="icon-sm" aria-label={`Delete ${c.name}`} disabled={pending} onClick={() => setDeleting(c)}>
             <Trash2Icon />
           </Button>

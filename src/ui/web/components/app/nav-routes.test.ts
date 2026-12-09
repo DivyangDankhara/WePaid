@@ -47,7 +47,8 @@ describe("backFor", () => {
     expect(backFor("/items/i1")).toEqual({ href: "/items", label: "Items", mode: "up" });
     expect(backFor("/friends/u1")).toEqual({ href: "/friends", label: "Friends", mode: "up" });
     expect(backFor("/friends/groups/g1")).toEqual({ href: "/friends", label: "Friends", mode: "up" });
-    expect(backFor("/friends/expenses/e1")).toEqual({ href: "/friends", label: "Friends", mode: "up" });
+    // A shared expense steps back to the person or group it was opened from (see below).
+    expect(backFor("/friends/expenses/e1")).toEqual({ href: "/friends", label: "Back", mode: "back" });
   });
 
   it("takes your money and account pages up to your page", () => {
@@ -104,6 +105,13 @@ describe("stepping back through history", () => {
     expect(log.previous()).toBe("/items/i1/edit");
     // So "< Items" goes up to the list instead of stepping back into the saved form.
     expect(stepsBack(backFor("/items/i1")!, log.previous())).toBe(false);
+  });
+
+  it("returns from a shared expense to the person or group it was opened from", () => {
+    expect(backFor("/friends/expenses/e1")).toMatchObject({ href: "/friends", mode: "back" });
+    expect(stepsBack(backFor("/friends/expenses/e1")!, visit("/friends/groups/g1", "/friends/expenses/e1").previous())).toBe(true);
+    // Opened directly: up to Friends.
+    expect(stepsBack(backFor("/friends/expenses/e1")!, visit("/friends/expenses/e1").previous())).toBe(false);
   });
 
   it("follows the browser's own back and forth", () => {

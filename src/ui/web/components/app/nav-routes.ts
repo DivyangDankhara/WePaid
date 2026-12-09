@@ -91,6 +91,8 @@ export function backFor(pathname: string): Back | null {
     return { href, label: "Back", mode: "back" };
   }
   if (first === "items") return { href: "/items", label: "Items", mode: "up" };
+  // A shared expense is opened from a person or a group as often as from Friends: go back there.
+  if (first === "friends" && second === "expenses") return { href: "/friends", label: "Back", mode: "back" };
   if (first === "friends") return { href: "/friends", label: "Friends", mode: "up" };
   return { href: "/home", label: "Home", mode: "up" };
 }

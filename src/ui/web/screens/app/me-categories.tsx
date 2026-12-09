@@ -19,6 +19,7 @@ export default async function CategoriesPage() {
   const thisMonth = s.month;
   const overall = s.overall;
   const spend = s.categories;
+  const deletableIds = await app.personal.deletableCategoryIds(ctx);
   const budgeted = spend.filter((c) => !c.isArchived && c.monthlyBudgetMinor).reduce((sum, c) => sum + (c.monthlyBudgetMinor ?? 0), 0);
 
   return (
@@ -51,6 +52,7 @@ export default async function CategoriesPage() {
           <CategoryManager
             currency={profile.currency}
             categories={spend}
+            deletableIds={deletableIds}
           />
         </SectionCard>
       </div>

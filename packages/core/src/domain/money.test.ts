@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_AMOUNT_MINOR, formatMoney, parseMinor, toInputValue, toMinor } from "./money";
+import { MAX_AMOUNT_MINOR, currencySymbol, formatMoney, parseMinor, toInputValue, toMinor } from "./money";
 
 describe("toMinor is strict", () => {
   // [input, currency, expected minor units]
@@ -219,5 +219,17 @@ describe("amounts written the ledger's way, and only in its currency", () => {
     expect(parseMinor("Rs. 500", "INR")).toEqual({ ok: true, minor: 50000 });
     // Before the currency is known (validation), any sign passes; the use case checks it.
     expect(parseMinor("$20").ok).toBe(true);
+  });
+});
+
+describe("which dollar", () => {
+  it("never prints another dollar as a bare $", () => {
+    expect(formatMoney(150000, "USD")).toBe("$1,500");
+    expect(formatMoney(150000, "AUD")).toBe("A$1,500");
+    expect(formatMoney(150050, "CAD")).toBe("CA$1,500.50");
+    expect(formatMoney(150000, "SGD")).toBe("S$1,500");
+    expect(currencySymbol("AUD")).toBe("A$");
+    // And they still parse back in their own currency.
+    expect(toMinor(formatMoney(150050, "CAD", { trimZeros: false }), "CAD")).toBe(150050);
   });
 });

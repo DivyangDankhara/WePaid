@@ -526,6 +526,10 @@ export function createFriendUseCases(repos: Repositories) {
 
     async createGroup(ctx: UserContext, input: unknown): Promise<FriendGroup> {
       const data = parseOrThrow(groupInput, input);
+      // A group of one has nobody to split with, and its "Add expense" could never be saved.
+      if (data.memberIds.filter((id) => id !== ctx.userId).length === 0) {
+        throw badRequest("Add at least one other person", { memberIds: ["Add at least one other person"] });
+      }
       const memberIds = [...new Set(data.memberIds.filter((id) => id !== ctx.userId))];
       await assertAllowed(ctx.userId, memberIds);
       return repos.friends.createGroup(

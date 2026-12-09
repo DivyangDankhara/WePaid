@@ -263,3 +263,6 @@ export const settlementInput = z.object({
   note: optionalText(200),
 });
 export type SettlementInput = z.input<typeof settlementInput>;
+
+/** The amount error messages, for forms that check an amount against their currency before sending. */
+export { amountProblemMessage } from "@wepaid/core/application/amount";

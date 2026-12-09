@@ -22,6 +22,9 @@ export default async function SharedExpensePage({ params }: { params: Promise<{ 
    * form can only keep people it can show, and editing must never drop anyone.
    */
   const known = new Set([ctx.userId, ...participants.map((p) => p.userId)]);
+  // Where this expense lives: its group, else the one other person on it, else Friends.
+  const others = expense.shares.map((sh) => sh.userId).filter((id) => id !== ctx.userId);
+  const homeOf = expense.groupId ? `/friends/groups/${expense.groupId}` : others.length === 1 ? `/friends/${others[0]}` : "/friends";
   const extras = expense.shares.filter((s) => !known.has(s.userId)).map((s) => ({ userId: s.userId, name: s.name, color: s.color }));
   // An expense saved before the payer rule may have a payer with no share row; they still have to be shown.
   if (!known.has(expense.paidByUserId) && !extras.some((p) => p.userId === expense.paidByUserId)) {
@@ -43,7 +46,7 @@ export default async function SharedExpensePage({ params }: { params: Promise<{ 
         description={`${formatMoney(expense.amountMinor, expense.currency)} · ${formatDateFull(expense.date)} · ${
           expense.paidByUserId === ctx.userId ? "you" : expense.paidBy.name
         } paid`}
-        actions={<DeleteSharedExpenseButton id={expense.id} />}
+        actions={<DeleteSharedExpenseButton id={expense.id} then={homeOf} />}
       />
 
       <SectionCard title="Split">
@@ -69,7 +72,6 @@ export default async function SharedExpensePage({ params }: { params: Promise<{ 
             splitMode: expense.splitMode,
             shares: expense.shares.map((s) => ({ userId: s.userId, shareMinor: s.shareMinor })),
           }}
-          redirectTo="/friends"
         />
       </SectionCard>
     </div>

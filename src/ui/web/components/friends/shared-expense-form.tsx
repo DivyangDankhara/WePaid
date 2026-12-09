@@ -1,18 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { CheckIcon, UsersIcon } from "lucide-react";
 import { useToday } from "@/ui/web/lib/use-today";
-import { sharedExpenseInput, type SharedExpenseInput } from "@wepaid/core/application/validation";
+import { amountProblemMessage as amountMessage, sharedExpenseInput, type SharedExpenseInput } from "@wepaid/core/application/validation";
 import { CURRENCIES } from "@wepaid/core/domain/constants";
 import { todayISO } from "@wepaid/core/domain/dates";
-import { currencySymbol, formatMoney, toInputValue, toMinor } from "@wepaid/core/domain/money";
+import { currencySymbol, formatMoney, parseMinor, toInputValue, toMinor } from "@wepaid/core/domain/money";
 import { splitEquallyBy } from "@wepaid/core/domain/split";
 import { createSharedExpense, updateSharedExpense } from "@/interface/web/actions/friends";
+import { FormActions } from "@/ui/web/components/app/form-actions";
 import { MemberAvatar } from "@/ui/web/components/app/member-avatar";
 import { Button } from "@/ui/web/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/ui/web/components/ui/field";
@@ -177,8 +179,31 @@ export function SharedExpenseForm({
   /** Set once a save succeeded and the page is moving on: keeps the button busy until it has gone. */
   const [leaving, setLeaving] = useState(false);
 
+  /** Back where the expense belongs: its group, else the one other person on it, else Friends. */
+  function homeFor(groupIdValue: string | null | undefined, ids: string[]) {
+    if (redirectTo) return redirectTo;
+    if (groupIdValue) return `/friends/groups/${groupIdValue}`;
+    const others = ids.filter((id) => id !== me.userId);
+    return others.length === 1 ? `/friends/${others[0]}` : "/friends";
+  }
+
   async function submit(values: SharedExpenseInput) {
     setServerError(null);
+    // Say what is missing instead of greying the button out with no reason.
+    let blocked = false;
+    const parsedAmount = parseMinor(values.amount ?? "", currency);
+    if (!parsedAmount.ok || parsedAmount.minor === 0) {
+      form.setError("amount", { message: amountMessage(parsedAmount.ok ? "zero" : parsedAmount.problem, currency) });
+      blocked = true;
+    }
+    if (selectedIds.length < 2) {
+      form.setError("participants", { message: "Pick at least one other person" });
+      blocked = true;
+    } else if (splitMode === "exact" && unassigned !== 0) {
+      form.setError("participants", { message: unassigned > 0 ? "The shares don't add up to the total yet" : "The shares add up to more than the total" });
+      blocked = true;
+    }
+    if (blocked) return;
     const payload: SharedExpenseInput = {
       ...values,
       groupId: values.groupId || null,
@@ -206,13 +231,13 @@ export function SharedExpenseForm({
     toast.success(isEdit ? "Expense updated" : "Expense added");
     setLeaving(true);
     onDone?.();
-    router.push(redirectTo ?? "/friends");
+    // Replace, so Back from where you land doesn't reopen the saved form.
+    router.replace(homeFor(payload.groupId, selectedIds));
     router.refresh();
   }
 
   const symbol = currencySymbol(currency);
   const currencies = [...new Set([currency, defaultCurrency, ...CURRENCIES.map((c) => c.code)])];
-  const canSubmit = selectedIds.length >= 2 && totalMinor > 0 && (splitMode === "equal" || unassigned === 0);
 
   return (
     <form onSubmit={form.handleSubmit(submit)} className="flex flex-col gap-6">
@@ -247,7 +272,22 @@ export function SharedExpenseForm({
         </FieldLabel>
         {candidates.length <= 1 ? (
           <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
-            Add a friend first — or invite someone to your household.
+            {group ? (
+              <>
+                Nobody else is in {group.name} yet.{" "}
+                <Link href={`/friends/groups/${group.id}`} className="font-medium text-foreground underline underline-offset-4">
+                  Add people to the group
+                </Link>
+                , or pick &ldquo;No group&rdquo; below.
+              </>
+            ) : (
+              <>
+                Add a friend first, or invite someone to your household.{" "}
+                <Link href="/friends" className="font-medium text-foreground underline underline-offset-4">
+                  Add a friend
+                </Link>
+              </>
+            )}
           </p>
         ) : (
           <div className="flex flex-wrap gap-1.5">
@@ -379,7 +419,8 @@ export function SharedExpenseForm({
       <FieldGroup className="sm:grid-cols-2">
         <Field>
           <FieldLabel htmlFor="label">What for?</FieldLabel>
-          <Input id="label" placeholder="Dinner, cab, tickets…" {...form.register("label")} />
+          <Input id="label" placeholder="Dinner, cab, tickets…" maxLength={40} aria-invalid={!!form.formState.errors.label} {...form.register("label")} />
+          {form.formState.errors.label ? <FieldError>{form.formState.errors.label.message}</FieldError> : null}
         </Field>
         <Field>
           <FieldLabel htmlFor="date">When</FieldLabel>
@@ -415,7 +456,8 @@ export function SharedExpenseForm({
       {showNote ? (
         <Field>
           <FieldLabel htmlFor="note">Note</FieldLabel>
-          <Textarea id="note" rows={2} {...form.register("note")} />
+          <Textarea id="note" rows={2} maxLength={500} aria-invalid={!!form.formState.errors.note} {...form.register("note")} />
+          {form.formState.errors.note ? <FieldError>{form.formState.errors.note.message}</FieldError> : null}
         </Field>
       ) : (
         <button type="button" onClick={() => setShowNote(true)} className="self-start text-sm text-muted-foreground hover:text-foreground">
@@ -425,15 +467,21 @@ export function SharedExpenseForm({
 
       {serverError ? <p className="text-sm text-destructive">{serverError}</p> : null}
 
-      <div className="flex items-center gap-2">
-        <Button type="submit" size="lg" disabled={form.formState.isSubmitting || leaving || !canSubmit}>
+      <FormActions inSheet={!!onDone}>
+        <Button type="submit" size="lg" className="h-11 flex-1 lg:h-9 lg:flex-none" disabled={form.formState.isSubmitting || leaving}>
           {form.formState.isSubmitting || leaving ? <Spinner /> : null}
           {isEdit ? "Save changes" : "Add expense"}
         </Button>
-        <Button type="button" variant="ghost" size="lg" onClick={() => router.back()}>
+        {/* A link, not history.back(): opened directly, "back" would leave the app. */}
+        <Button
+          variant="ghost"
+          size="lg"
+          className="h-11 lg:h-9"
+          render={<Link href={homeFor(expense?.groupId ?? defaultGroupId, expense ? existingIds : defaultWithUserId ? [me.userId, defaultWithUserId] : [])} />}
+        >
           Cancel
         </Button>
-      </div>
+      </FormActions>
 
       {selectedIds.length >= 2 && totalMinor > 0 ? (
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground">

@@ -160,6 +160,22 @@ export type FormatMoneyOptions = {
   round?: boolean;
 };
 
+/**
+ * Dollars other than the US dollar print as a bare "$" in their own locales, so a balance in four
+ * currencies read "$12.50 · $20 · $5 · $50". These always get a symbol that says which dollar it is;
+ * a bare "$" then only ever means US dollars.
+ */
+const DISTINCT_SYMBOL: Record<string, string> = { AUD: "A$", CAD: "CA$", SGD: "S$" };
+
+function withDistinctSymbol(nf: Intl.NumberFormat, value: number, currency: string): string {
+  const symbol = DISTINCT_SYMBOL[currency];
+  if (!symbol) return nf.format(value);
+  return nf
+    .formatToParts(value)
+    .map((p) => (p.type === "currency" ? symbol : p.value))
+    .join("");
+}
+
 export function formatMoney(minor: number, currency = "INR", opts: FormatMoneyOptions = {}) {
   const { notation = "standard", trimZeros = true, signed = false, round = false } = opts;
   const decimals = minorUnitsFor(currency);
@@ -175,7 +191,7 @@ export function formatMoney(minor: number, currency = "INR", opts: FormatMoneyOp
     maximumFractionDigits: fractionDigits,
     signDisplay: signed ? "exceptZero" : "auto",
   });
-  return nf.format(value);
+  return withDistinctSymbol(nf, value, currency);
 }
 
 /** Plain number for inputs: 150050 → "1500.50", 150000 → "1500". */
@@ -188,6 +204,7 @@ export function toInputValue(minor: number, currency = "INR") {
 
 /** "₹", "$", "€" … for input adornments. */
 export function currencySymbol(currency = "INR") {
+  if (DISTINCT_SYMBOL[currency]) return DISTINCT_SYMBOL[currency];
   const parts = new Intl.NumberFormat(localeFor(currency), { style: "currency", currency }).formatToParts(0);
   return parts.find((p) => p.type === "currency")?.value ?? currency;
 }

@@ -77,29 +77,34 @@ export function AddFriendForm() {
 export function RequestActions({ friendshipId, incoming }: { friendshipId: string; incoming: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  // Stays busy until the refreshed list has landed (and this row is gone), so a second tap can't
+  // answer the same request again.
+  const [refreshing, startRefresh] = useTransition();
 
   async function respond(accept: boolean) {
     setBusy(true);
-    const res = incoming ? await respondToFriendRequest(friendshipId, accept) : await removeFriend(friendshipId);
-    setBusy(false);
-    if (!res.ok) return toast.error(res.error);
+    const res = await runAction(() => (incoming ? respondToFriendRequest(friendshipId, accept) : removeFriend(friendshipId)));
+    if (!res.ok) {
+      setBusy(false);
+      return toast.error(res.error);
+    }
     toast.success(incoming ? (accept ? "Friend added" : "Request declined") : "Request cancelled");
-    router.refresh();
+    startRefresh(() => router.refresh());
   }
 
   if (!incoming) {
     return (
-      <Button variant="ghost" size="sm" disabled={busy} onClick={() => respond(false)}>
+      <Button variant="ghost" size="sm" disabled={busy || refreshing} onClick={() => respond(false)}>
         Cancel
       </Button>
     );
   }
   return (
     <div className="flex gap-1.5">
-      <Button size="sm" disabled={busy} onClick={() => respond(true)}>
-        <CheckIcon data-icon="inline-start" /> Accept
+      <Button size="sm" disabled={busy || refreshing} onClick={() => respond(true)}>
+        {busy || refreshing ? <Spinner /> : <CheckIcon data-icon="inline-start" />} Accept
       </Button>
-      <Button variant="ghost" size="sm" disabled={busy} onClick={() => respond(false)} aria-label="Decline">
+      <Button variant="ghost" size="sm" disabled={busy || refreshing} onClick={() => respond(false)} aria-label="Decline" title="Decline">
         <XIcon />
       </Button>
     </div>
@@ -217,7 +222,10 @@ export function SettleUpForm({
       setConfirming(null);
       if (!res.ok) return setServerError(res.error);
       const { id } = res.data;
-      toast.success("Settled up", {
+      // Say what was recorded (it may be a part payment), and leave time to reach Undo.
+      const recorded = formatMoney(toMinor(values.amount, values.currency) ?? 0, values.currency);
+      toast.success(`${recorded} recorded`, {
+        duration: 10_000,
         action: {
           label: "Undo",
           onClick: async () => {
@@ -269,7 +277,8 @@ export function SettleUpForm({
         </Field>
         <Field>
           <FieldLabel htmlFor="settle-date">When</FieldLabel>
-          <Input id="settle-date" type="date" max={today} {...form.register("date")} />
+          <Input id="settle-date" type="date" max={today} aria-invalid={!!form.formState.errors.date} {...form.register("date")} />
+          {form.formState.errors.date ? <FieldError>{form.formState.errors.date.message}</FieldError> : null}
         </Field>
       </FieldGroup>
       {overpaid ? (

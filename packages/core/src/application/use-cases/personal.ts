@@ -46,6 +46,18 @@ export function createPersonalUseCases(repos: Repositories) {
     return count > 0 || categories.some((c) => c.monthlyBudgetMinor !== null);
   }
 
+  /** Two categories with the same name (in any case, archived ones included) look identical everywhere. */
+  async function assertNameFree(ctx: PersonalContext, name: string, exceptId?: string) {
+    const key = name.trim().toLocaleLowerCase();
+    const clash = (await repos.personal.listCategories(ctx.userId, { includeArchived: true })).find(
+      (c) => c.id !== exceptId && c.name.trim().toLocaleLowerCase() === key,
+    );
+    if (clash) {
+      const where = clash.isArchived ? " (archived: unarchive it instead)" : "";
+      throw badRequest(`You already have a category called ${clash.name}${where}`, { name: [`You already have ${clash.name}${where}`] });
+    }
+  }
+
   function checkFilters(filters: PersonalExpenseFilters) {
     if (filters.month !== undefined && !isValidMonthKey(filters.month)) {
       throw badRequest("Use a month like 2026-09", { month: ["Use a month like 2026-09"] });
@@ -151,6 +163,7 @@ export function createPersonalUseCases(repos: Repositories) {
 
     async createCategory(ctx: PersonalContext, input: unknown): Promise<PersonalCategory> {
       const data = parseOrThrow(categoryInput, input);
+      await assertNameFree(ctx, data.name);
       const sortOrder = await repos.personal.countCategories(ctx.userId);
       return repos.personal.createCategory({ userId: ctx.userId, sortOrder, ...toCategoryRow(data, ctx.profile.currency) });
     },
@@ -158,6 +171,7 @@ export function createPersonalUseCases(repos: Repositories) {
     async updateCategory(ctx: PersonalContext, id: string, input: unknown): Promise<PersonalCategory> {
       if (!(await repos.personal.findCategory(idArg(id, "Category"), ctx.userId))) throw notFound("Category");
       const data = parseOrThrow(categoryInput, input);
+      await assertNameFree(ctx, data.name, id);
       const row = toCategoryRow(data, ctx.profile.currency);
       // PATCH: a budget left out stays as it is; send null or "" to clear it.
       if (data.monthlyBudget === undefined) {
@@ -170,6 +184,13 @@ export function createPersonalUseCases(repos: Repositories) {
       const isArchived = booleanArg(archived, "archived");
       if (!(await repos.personal.findCategory(idArg(id, "Category"), ctx.userId))) throw notFound("Category");
       return repos.personal.updateCategory(id, { isArchived });
+    },
+
+    /** Archived categories with no expenses at all: the only ones Delete can remove (others stay archived for history). */
+    async deletableCategoryIds(ctx: PersonalContext): Promise<string[]> {
+      const archived = (await repos.personal.listCategories(ctx.userId, { includeArchived: true })).filter((c) => c.isArchived);
+      const counts = await Promise.all(archived.map((c) => repos.personal.countCategoryExpenses(c.id)));
+      return archived.filter((_, i) => counts[i] === 0).map((c) => c.id);
     },
 
     /** Hard delete only when unused — otherwise archive. */

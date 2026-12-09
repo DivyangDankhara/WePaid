@@ -191,3 +191,23 @@ describe("argument types", () => {
     }
   });
 });
+
+describe("categories", () => {
+  it("refuses a second category with the same name, in any case, archived ones included", async () => {
+    const books = await app.personal.createCategory(ctx, { name: "Books", emoji: "📚" });
+    await expect(app.personal.createCategory(ctx, { name: " books ", emoji: "📖" })).rejects.toMatchObject({ status: 400 });
+    await app.personal.setCategoryArchived(ctx, books.id, true);
+    await expect(app.personal.createCategory(ctx, { name: "BOOKS", emoji: "📖" })).rejects.toMatchObject({ status: 400 });
+    // Renaming to its own name is fine.
+    await app.personal.updateCategory(ctx, books.id, { name: "Books", emoji: "📕" });
+  });
+
+  it("lists only archived categories without expenses as deletable", async () => {
+    const used = await app.personal.createCategory(ctx, { name: "Used", emoji: "🧾" });
+    const unused = await app.personal.createCategory(ctx, { name: "Unused", emoji: "🗑️" });
+    await app.personal.createExpense(ctx, { categoryId: used.id, amount: "10", date: "2026-09-20" });
+    await app.personal.setCategoryArchived(ctx, used.id, true);
+    await app.personal.setCategoryArchived(ctx, unused.id, true);
+    expect(await app.personal.deletableCategoryIds(ctx)).toEqual([unused.id]);
+  });
+});

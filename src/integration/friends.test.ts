@@ -999,3 +999,10 @@ describe("group membership is re-checked inside the write", () => {
     expect((await app.friends.getGroup(alex, g.id)).group.members.map((m) => m.userId).sort()).toEqual(["u-alex", "u-priya"]);
   });
 });
+
+describe("groups need someone else", () => {
+  it("refuses a group with only you in it", async () => {
+    await expect(app.friends.createGroup(alex, { name: "Solo", emoji: "🧍", currency: "INR", memberIds: [] })).rejects.toMatchObject({ status: 400 });
+    await expect(app.friends.createGroup(alex, { name: "Solo", emoji: "🧍", currency: "INR", memberIds: ["u-alex"] })).rejects.toMatchObject({ status: 400 });
+  });
+});
