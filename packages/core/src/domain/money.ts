@@ -32,7 +32,12 @@ const CURRENCY_MARKS = [
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const MARKS = CURRENCY_MARKS.map(escapeRe).join("|");
 const LEADING_MARK = new RegExp(`^(?:${MARKS})\\s*`, "i");
-const TRAILING_MARK = new RegExp(`\\s*(?:${MARKS})$`, "i");
+// No leading `\s*`: with the pattern unanchored at the start, that made a long run of spaces
+// quadratic. The mark is stripped first, then the space before it is trimmed.
+const TRAILING_MARK = new RegExp(`(?:${MARKS})$`, "i");
+
+/** Longer than any amount anyone types (the cap is 12 digits plus separators, sign and mark). */
+export const MAX_AMOUNT_INPUT_LENGTH = 64;
 
 /**
  * The only number shapes accepted. `\d` is ASCII-only in JS, so full-width and
@@ -60,13 +65,14 @@ export function parseMinor(input: string, currency = "INR"): ParsedAmount {
   const decimals = minorUnitsFor(currency);
   let s = input.trim();
   if (!s) return { ok: false, problem: "empty" };
+  if (s.length > MAX_AMOUNT_INPUT_LENGTH) return { ok: false, problem: "format" };
 
   // A sign may sit either side of a leading mark: "-5", "₹ -1,200", "−₹3".
   const signed = (t: string) => /^[-−]/.test(t);
   let negative = signed(s);
   if (negative) s = s.slice(1).trimStart();
   const withoutMark = s.replace(LEADING_MARK, "");
-  s = withoutMark !== s ? withoutMark : s.replace(TRAILING_MARK, "");
+  s = withoutMark !== s ? withoutMark : s.replace(TRAILING_MARK, "").trimEnd();
   if (!negative && signed(s)) {
     negative = true;
     s = s.slice(1).trimStart();

@@ -374,6 +374,30 @@ describe("shared expenses", () => {
       expect((await app.friends.balances(rahul)).byUser).toEqual({ "u-alex": { INR: 100000 }, "u-priya": { INR: 100000 } });
     });
 
+    it("does not let a participant who owes take the payer (or anyone else) off it", async () => {
+      const e = await app.friends.createExpense(alex, dinner(["u-alex", "u-priya", "u-rahul"], "u-alex", "3000"));
+      await expect(app.friends.updateExpense(priya, e.id, dinner(["u-priya", "u-rahul"], "u-priya", "3000"))).rejects.toMatchObject({ status: 403 });
+      await expect(app.friends.updateExpense(priya, e.id, dinner(["u-alex", "u-priya"], "u-alex", "3000"))).rejects.toMatchObject({ status: 403 });
+      expect((await app.friends.getExpense(alex, e.id)).shares.map((s) => s.userId).sort()).toEqual(["u-alex", "u-priya", "u-rahul"]);
+      expect((await app.friends.balances(alex)).byUser).toEqual({ "u-priya": { INR: 100000 }, "u-rahul": { INR: 100000 } });
+    });
+
+    it("does not let a participant say someone else paid", async () => {
+      const e = await app.friends.createExpense(alex, dinner(["u-alex", "u-priya", "u-rahul"], "u-alex", "3000"));
+      await expect(app.friends.updateExpense(priya, e.id, dinner(["u-alex", "u-priya", "u-rahul"], "u-priya", "3000"))).rejects.toMatchObject({ status: 403 });
+      expect((await app.friends.getExpense(alex, e.id)).paidByUserId).toBe("u-alex");
+    });
+
+    it("lets whoever paid take someone off, and hand the payment to someone who may share with everyone on it", async () => {
+      const e = await app.friends.createExpense(alex, dinner(["u-alex", "u-priya", "u-rahul"], "u-alex", "3000"));
+      // Priya is not friends with Rahul, so she cannot become the person Rahul owes.
+      await expect(app.friends.updateExpense(alex, e.id, dinner(["u-alex", "u-priya", "u-rahul"], "u-priya", "3000"))).rejects.toMatchObject({ status: 400 });
+      await app.friends.updateExpense(alex, e.id, dinner(["u-alex", "u-priya"], "u-alex", "2000"));
+      expect((await app.friends.balances(alex)).byUser).toEqual({ "u-priya": { INR: 100000 } });
+      await app.friends.updateExpense(alex, e.id, dinner(["u-alex", "u-priya"], "u-priya", "2000"));
+      expect((await app.friends.balances(alex)).byUser).toEqual({ "u-priya": { INR: -100000 } });
+    });
+
     it("still needs consent for anyone newly added", async () => {
       const e = await app.friends.createExpense(alex, dinner(["u-alex", "u-priya", "u-rahul"], "u-alex", "3000"));
       await expect(

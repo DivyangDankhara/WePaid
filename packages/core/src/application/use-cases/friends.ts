@@ -288,6 +288,25 @@ export function createFriendUseCases(repos: Repositories) {
       ids.filter((id) => !already.has(id)),
     );
 
+    if (existing) {
+      // Anyone on an expense may correct its amount, date or split, but only whoever paid for it (or
+      // created it) may take other people off it or say someone else paid: otherwise someone who owes
+      // could drop the person they owe, or point the debt at a person who never agreed to share.
+      const steward = ctx.userId === existing.paidByUserId || ctx.userId === existing.createdByUserId;
+      const dropped = [...already].filter((id) => !ids.includes(id));
+      if (dropped.length > 0 && !steward) {
+        throw forbidden("Only whoever paid for this expense can take people off it");
+      }
+      if (data.paidByUserId !== existing.paidByUserId) {
+        if (!steward) throw forbidden("Only whoever paid for this expense can change who paid");
+        // The new payer is owed by everyone else on it, so they must be able to share with each of them.
+        await assertAllowed(
+          data.paidByUserId,
+          ids.filter((id) => id !== data.paidByUserId),
+        );
+      }
+    }
+
     const groupId = data.groupId || null;
     if (groupId) {
       const group = await repos.friends.findGroup(groupId);
@@ -551,9 +570,9 @@ export function createFriendUseCases(repos: Repositories) {
     },
 
     /**
-     * Any participant can correct a shared expense — the same trust model as
-     * the household ledger — under the same rules as creating one. People
-     * already on it stay even if the editor is not their friend.
+     * Any participant can correct a shared expense's amount, date, label and split, under the same
+     * rules as creating one. People already on it stay even if the editor is not their friend. Taking
+     * someone else off it, or changing who paid, is for whoever paid (or created it) only.
      */
     async updateExpense(ctx: UserContext, id: string, input: unknown): Promise<SharedExpense> {
       const existing = await readableExpense(ctx, id);

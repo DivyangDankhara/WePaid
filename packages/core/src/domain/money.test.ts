@@ -181,3 +181,19 @@ describe("toInputValue", () => {
     expect(toInputValue(150000)).toBe("1500");
   });
 });
+
+describe("parseMinor on hostile input", () => {
+  it("rejects very long input quickly instead of scanning it", () => {
+    for (const input of ["1" + " ".repeat(100_000) + "1", " ".repeat(100_000) + "₹", "1".repeat(100_000)]) {
+      const start = performance.now();
+      expect(parseMinor(input).ok).toBe(false);
+      expect(performance.now() - start).toBeLessThan(50);
+    }
+  });
+
+  it("still strips a trailing mark after spaces", () => {
+    expect(parseMinor("12,50  €", "EUR")).toEqual({ ok: true, minor: 1250 });
+    expect(parseMinor("1500 Rs.")).toEqual({ ok: true, minor: 150000 });
+    expect(parseMinor("1500₹")).toEqual({ ok: true, minor: 150000 });
+  });
+});

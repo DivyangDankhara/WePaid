@@ -232,7 +232,7 @@ POST   /api/v1/shared   { groupId?, paidByUserId, amount, currency, date, label?
                           splitMode: "equal" | "exact",
                           participants: [{ userId, amount? }] }  → 201
 GET    /api/v1/shared/:id
-PATCH  /api/v1/shared/:id    same body — any participant may edit (the same rules as creating apply)
+PATCH  /api/v1/shared/:id    same body — any participant may edit (the same rules as creating apply); only whoever paid or created it may take others off it or change who paid (else 403), and a new payer must be able to share with everyone on it
 DELETE /api/v1/shared/:id    → 204
 ```
 

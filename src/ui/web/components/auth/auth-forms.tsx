@@ -13,6 +13,7 @@ import { Spinner } from "@/ui/web/components/ui/spinner";
 import { signIn, signUp } from "@/ui/web/lib/auth-client";
 import { withNext } from "@/ui/web/components/auth/next-path";
 import { signInInput, signUpInput, type SignInInput, type SignUpInput } from "@wepaid/core/application/validation";
+import { useHydrated } from "@/ui/web/lib/use-hydrated";
 
 const linkClass = "font-medium text-foreground underline underline-offset-4 hover:no-underline touch:py-3";
 
@@ -20,6 +21,7 @@ const linkClass = "font-medium text-foreground underline underline-offset-4 hove
 export function LoginForm({ next = null }: { next?: string | null }) {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
+  const hydrated = useHydrated();
   const form = useForm<SignInInput>({
     resolver: zodResolver(signInInput),
     defaultValues: { email: "", password: "" },
@@ -43,7 +45,7 @@ export function LoginForm({ next = null }: { next?: string | null }) {
         <CardDescription>{next ? "Sign in to pick up where you left off." : "Sign in to your household."}</CardDescription>
       </CardHeader>
       <CardContent>
-        <form id="login" onSubmit={onSubmit} noValidate>
+        <form id="login" method="post" onSubmit={onSubmit} noValidate>
           <FieldGroup>
             <Field data-invalid={!!form.formState.errors.email}>
               <FieldLabel htmlFor="email">Email</FieldLabel>
@@ -60,7 +62,7 @@ export function LoginForm({ next = null }: { next?: string | null }) {
         </form>
       </CardContent>
       <CardFooter className="flex-col items-stretch gap-3">
-        <Button type="submit" form="login" disabled={form.formState.isSubmitting} className="w-full">
+        <Button type="submit" form="login" disabled={!hydrated || form.formState.isSubmitting} className="w-full">
           {form.formState.isSubmitting ? <Spinner /> : null}
           Sign in
         </Button>
@@ -83,6 +85,7 @@ export function SignupForm({ next = null, join = false, code = null }: { next?: 
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [emailTaken, setEmailTaken] = useState(false);
+  const hydrated = useHydrated();
   const form = useForm<SignUpInput>({
     resolver: zodResolver(signUpInput),
     defaultValues: { name: "", email: "", password: "" },
@@ -119,7 +122,7 @@ export function SignupForm({ next = null, join = false, code = null }: { next?: 
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form id="signup" onSubmit={onSubmit} noValidate>
+        <form id="signup" method="post" onSubmit={onSubmit} noValidate>
           <FieldGroup>
             <Field data-invalid={!!form.formState.errors.name}>
               <FieldLabel htmlFor="name">Your name</FieldLabel>
@@ -149,7 +152,7 @@ export function SignupForm({ next = null, join = false, code = null }: { next?: 
         </form>
       </CardContent>
       <CardFooter className="flex-col items-stretch gap-3">
-        <Button type="submit" form="signup" disabled={form.formState.isSubmitting} className="w-full">
+        <Button type="submit" form="signup" disabled={!hydrated || form.formState.isSubmitting} className="w-full">
           {form.formState.isSubmitting ? <Spinner /> : null}
           Create account
         </Button>

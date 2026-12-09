@@ -10,6 +10,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/u
 import { Input } from "@/ui/web/components/ui/input";
 import { Spinner } from "@/ui/web/components/ui/spinner";
 import { authClient } from "@/ui/web/lib/auth-client";
+import { useHydrated } from "@/ui/web/lib/use-hydrated";
 import {
   accountNameInput,
   changePasswordInput,
@@ -61,6 +62,7 @@ export function AccountNameForm({ name, email }: { name: string; email: string }
 
 export function ChangePasswordForm() {
   const [done, setDone] = useState(false);
+  const hydrated = useHydrated();
   const form = useForm<ChangePasswordInput>({
     resolver: zodResolver(changePasswordInput),
     defaultValues: { currentPassword: "", newPassword: "", confirm: "" },
@@ -82,7 +84,7 @@ export function ChangePasswordForm() {
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate>
+    <form method="post" onSubmit={onSubmit} noValidate>
       <FieldGroup>
         <Field data-invalid={!!form.formState.errors.currentPassword}>
           <FieldLabel htmlFor="current-password">Current password</FieldLabel>
@@ -102,7 +104,7 @@ export function ChangePasswordForm() {
           </Field>
         </div>
         <div className="flex items-center gap-3">
-          <Button type="submit" variant="outline" disabled={form.formState.isSubmitting}>
+          <Button type="submit" variant="outline" disabled={!hydrated || form.formState.isSubmitting}>
             {form.formState.isSubmitting ? <Spinner /> : null}
             Change password
           </Button>

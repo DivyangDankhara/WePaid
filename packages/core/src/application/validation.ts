@@ -9,7 +9,7 @@ import {
   SPLIT_MODES,
 } from "@wepaid/core/domain/constants";
 import { canonicalTimeZone, isValidISODate, isValidTimeZone, latestEntryDateISO } from "@wepaid/core/domain/dates";
-import { parseMinor } from "@wepaid/core/domain/money";
+import { MAX_AMOUNT_INPUT_LENGTH, parseMinor } from "@wepaid/core/domain/money";
 
 /**
  * What is wrong with a YYYY-MM-DD date, or null. The upper bound is read at
@@ -44,6 +44,7 @@ function amountIssue(v: string, { optional = false } = {}): string | null {
 /** Free-text money as typed; converted to minor units in the use case. */
 const amountString = z
   .string()
+  .max(MAX_AMOUNT_INPUT_LENGTH, "That doesn't look like an amount")
   .trim()
   .superRefine((v, ctx) => {
     const message = amountIssue(v);
@@ -53,6 +54,7 @@ const amountString = z
 /** Optional money (budgets, purchase prices): blank or missing means "none". */
 const optionalAmount = z
   .string()
+  .max(MAX_AMOUNT_INPUT_LENGTH, "That doesn't look like an amount")
   .trim()
   .nullish()
   .superRefine((v, ctx) => {
@@ -232,7 +234,7 @@ export type GroupInput = z.input<typeof groupInput>;
  */
 export const participantInput = z.object({
   userId: z.string().min(1),
-  amount: z.string().trim().nullish(),
+  amount: z.string().max(MAX_AMOUNT_INPUT_LENGTH, "That doesn't look like an amount").trim().nullish(),
 });
 
 export const sharedExpenseInput = z.object({

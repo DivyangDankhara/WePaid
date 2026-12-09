@@ -23,6 +23,19 @@ test.describe("signed out", () => {
     await page.waitForURL("**/items?view=all");
   });
 
+  test("before the page is interactive, a sign-in submit never puts the password in the URL", async ({ browser }) => {
+    const ctx = await browser.newContext({ javaScriptEnabled: false, storageState: { cookies: [], origins: [] } });
+    const p = await ctx.newPage();
+    await p.goto("/login");
+    await p.getByLabel("Email").fill("alex@demo.local");
+    await p.getByLabel("Password").fill("wepaid-demo");
+    await p.getByLabel("Password").press("Enter");
+    await p.waitForTimeout(500);
+    expect(p.url()).not.toContain("password");
+    await expect(p.getByRole("button", { name: "Sign in" })).toBeDisabled();
+    await ctx.close();
+  });
+
   test("an API path with broken percent-encoding gets a JSON error", async ({ request }) => {
     const res = await request.get("/api/v1/expenses/%E0%A4");
     expect(res.status()).toBe(400);
