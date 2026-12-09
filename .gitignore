@@ -50,3 +50,7 @@ playwright-report/
 *.local.md
 # Screenshots and exports passed to and from the design tool (docs/mobile-design-brief.md).
 /design-reference/
+
+# Temporary probe tests written by review agents (docs/hammer); never committed.
+/src/hammer/
+/docs/hammer/private/
