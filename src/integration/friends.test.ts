@@ -941,3 +941,32 @@ describe("money paid outside a group counts in the group too", () => {
     expect(after.balances.find((m) => m.userId === "u-rahul")?.balances).toEqual([{ currency: "INR", amountMinor: 80000 }]);
   });
 });
+
+describe("settling with someone you can't share with only pays down what is owed", () => {
+  it("lets a group co-member who isn't a friend settle a real debt, but not invent one", async () => {
+    await befriend(alex, priya);
+    await befriend(alex, rahul);
+    // Priya and Rahul are not friends; they share a group through Alex.
+    const g = await app.friends.createGroup(alex, { name: "Trip", emoji: "✈️", currency: "INR", memberIds: ["u-priya", "u-rahul"] });
+    await app.friends.createExpense(alex, { ...dinner(["u-alex", "u-priya", "u-rahul"], "u-rahul", "3000"), groupId: g.id }); // Priya owes Rahul ₹1,000
+    const settle = (who: UserContext, other: string, direction: "iPaidThem" | "theyPaidMe", amount: string, currency = "INR") =>
+      app.friends.settle(who, { otherUserId: other, direction, amount, currency, date: "2026-09-21" });
+
+    // Inventing a debt: Rahul "pays" Priya, or Priya says Rahul paid her. Refused.
+    await expect(settle(rahul, "u-priya", "iPaidThem", "5000")).rejects.toMatchObject({ status: 400 });
+    await expect(settle(priya, "u-rahul", "theyPaidMe", "500")).rejects.toMatchObject({ status: 400 });
+    // Another currency, or more than is owed. Refused.
+    await expect(settle(priya, "u-rahul", "iPaidThem", "100", "USD")).rejects.toMatchObject({ status: 400 });
+    await expect(settle(priya, "u-rahul", "iPaidThem", "1500")).rejects.toMatchObject({ status: 400 });
+    // Paying down what is really owed works, in parts.
+    await settle(priya, "u-rahul", "iPaidThem", "600");
+    await settle(rahul, "u-priya", "theyPaidMe", "400");
+    expect((await app.friends.balances(priya)).byUser["u-rahul"]).toBeUndefined();
+  });
+
+  it("still lets friends overpay (the form warns), as before", async () => {
+    await befriend(alex, priya);
+    await app.friends.settle(alex, { otherUserId: "u-priya", direction: "iPaidThem", amount: "500", currency: "INR", date: "2026-09-21" });
+    expect((await app.friends.balances(alex)).byUser["u-priya"]).toEqual({ INR: 50000 });
+  });
+});

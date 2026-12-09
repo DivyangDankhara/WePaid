@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies, toNextJsHandler } from "better-auth/next-js";
 import { bearer } from "better-auth/plugins";
-import { accountRules } from "@/infrastructure/auth/account-rules";
+import { accountRulesFor } from "@/infrastructure/auth/account-rules";
 import { forNonBrowserClients } from "@/infrastructure/auth/non-browser-clients";
 import { db, schema } from "@/infrastructure/db/client";
 
@@ -69,7 +69,10 @@ export const auth = betterAuth({
     cookieCache: { enabled: false },
   },
   // Name and password rules on sign-up, update-user and change-password (./account-rules).
-  hooks: { before: accountRules },
+  hooks: { before: accountRulesFor(rateLimitEnabled) },
+  // Endpoints the app never uses. verify-password would answer "right/wrong" per guess to anyone
+  // holding a session, under only the generous default rate limit.
+  disabledPaths: ["/verify-password"],
   rateLimit: {
     enabled: rateLimitEnabled,
     // In the rate_limit table, not memory: on Vercel every request may hit a different instance,

@@ -137,7 +137,8 @@ describe("sessions and tokens (F-F1)", () => {
 
   it("rate-limits sign-in per client IP", async () => {
     const ip = freshIp();
-    const attempt = (from: string) => authPost("/sign-in/email", { email: "asha@auth.test", password: "wrong-password" }, { "x-forwarded-for": from });
+    // Its own address, so the per-account limit (below) doesn't use up asha's attempts for later tests.
+    const attempt = (from: string) => authPost("/sign-in/email", { email: "per-ip@auth.test", password: "wrong-password" }, { "x-forwarded-for": from });
     for (let i = 0; i < 10; i++) expect((await attempt(ip)).status).toBe(401);
     const blocked = await attempt(ip);
     expect(blocked.status).toBe(429);
@@ -147,6 +148,22 @@ describe("sessions and tokens (F-F1)", () => {
     // Counted in the database, not in this process — so it holds across serverless instances.
     const buckets = await db.select().from(schema.rateLimit);
     expect(buckets.find((b) => b.key === `${ip}|/sign-in/email`)?.count).toBe(10);
+  });
+
+  it("also limits sign-in per account, so changing the client IP doesn't buy more guesses", async () => {
+    // A server reached directly trusts whatever X-Forwarded-For the client sends: a new "IP" every try.
+    const attempt = () => authPost("/sign-in/email", { email: "Target@Auth.test", password: "wrong-password" }, { "x-forwarded-for": freshIp() });
+    for (let i = 0; i < 20; i++) expect((await attempt()).status).toBe(401);
+    const blocked = await attempt();
+    expect(blocked.status).toBe(429);
+    expect(blocked.body?.code).toBe("TOO_MANY_ATTEMPTS");
+    // Keyed on the address case-insensitively; another account is unaffected.
+    expect((await authPost("/sign-in/email", { email: "target@auth.test", password: "x-password" }, { "x-forwarded-for": freshIp() })).status).toBe(429);
+    expect((await authPost("/sign-in/email", { email: "other@auth.test", password: "x-password" }, { "x-forwarded-for": freshIp() })).status).toBe(401);
+  });
+
+  it("does not serve endpoints the app never uses, such as verify-password", async () => {
+    expect((await authPost("/verify-password", { password: "anything" }, { "x-forwarded-for": freshIp() })).status).toBe(404);
   });
 });
 

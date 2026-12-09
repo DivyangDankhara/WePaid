@@ -638,7 +638,8 @@ export function createFriendUseCases(repos: Repositories) {
       const data = parseOrThrow(settlementInput, input);
       if (data.otherUserId === ctx.userId) throw badRequest("Pick the other person");
       // Anyone you share history with — settling needs no fresh consent, only new expenses do.
-      if (!(await counterpartyOf(ctx.userId, data.otherUserId))) {
+      const counterparty = await counterpartyOf(ctx.userId, data.otherUserId);
+      if (!counterparty) {
         throw badRequest("You can only settle up with people you share expenses with", { otherUserId: ["Not someone you share expenses with"] });
       }
 
@@ -653,6 +654,28 @@ export function createFriendUseCases(repos: Repositories) {
 
       const amountMinor = parseAmountOrThrow(data.amount, data.currency);
       const iPaid = data.direction === "iPaidThem";
+
+      /**
+       * A settlement is money changing hands, so with someone you could not put on a new expense (an
+       * ex-friend, a friend-of-a-friend from a group) it may only pay down what is really outstanding:
+       * the right currency, the right direction, and no more than is owed. Otherwise "I paid them"
+       * would put them in debt to you with no expense they agreed to. With a friend or housemate an
+       * overpayment stays possible (the form warns), as it was.
+       */
+      if (!counterparty.canShare) {
+        const owed = (await balancesFor(ctx.userId)).get(data.otherUserId)?.get(data.currency) ?? 0; // > 0: they owe you
+        const outstanding = iPaid ? -owed : owed;
+        if (outstanding <= 0) {
+          throw badRequest(
+            iPaid ? "You don't owe them anything in this currency" : "They don't owe you anything in this currency",
+            { amount: ["Nothing to settle in this currency"] },
+          );
+        }
+        if (amountMinor > outstanding) {
+          throw badRequest("That is more than is owed", { amount: ["At most what is owed"] });
+        }
+      }
+
       return repos.friends.createSettlement({
         groupId,
         fromUserId: iPaid ? ctx.userId : data.otherUserId,
