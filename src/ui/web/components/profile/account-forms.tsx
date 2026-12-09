@@ -91,7 +91,7 @@ export function ChangePasswordForm() {
           <Input id="current-password" type="password" autoComplete="current-password" {...form.register("currentPassword")} />
           <FieldError errors={[form.formState.errors.currentPassword]} />
         </Field>
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field data-invalid={!!form.formState.errors.newPassword}>
             <FieldLabel htmlFor="new-password">New password</FieldLabel>
             <Input id="new-password" type="password" autoComplete="new-password" {...form.register("newPassword")} />

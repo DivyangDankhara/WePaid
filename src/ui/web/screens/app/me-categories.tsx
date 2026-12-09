@@ -24,7 +24,7 @@ export default async function CategoriesPage() {
   return (
     <div className="flex flex-col gap-5 py-4">
       <PageHeader title="Categories & budgets" description="How your personal spending is grouped, and what you allow yourself per month." />
-      <div className="grid gap-4 lg:grid-cols-[1fr_1.6fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_1.6fr]">
         <SectionCard
           title="Monthly budget"
           description={

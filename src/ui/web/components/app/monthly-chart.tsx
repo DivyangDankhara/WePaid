@@ -27,6 +27,9 @@ export function MonthlyChart({ data, currency, currentMonth, className }: Props)
   const max = Math.max(0, ...data.map((d) => d.total));
   const ticks = niceTicks(max);
   const compact = (v: number) => (v === 0 ? "0" : formatMoney(v, currency, { notation: "compact" }));
+  // Wide enough for the longest tick label at 12px (~7.5px a character, plus the gap to the bars):
+  // a fixed width cut the currency off ("000 €", "ED 15K") for anything but short rupee labels.
+  const axisWidth = Math.min(96, Math.max(32, Math.ceil(Math.max(...ticks.map((t) => compact(t).length)) * 7.5) + 8));
 
   if (max === 0) {
     return (
@@ -60,7 +63,7 @@ export function MonthlyChart({ data, currency, currentMonth, className }: Props)
               tickFormatter={compact}
               tickLine={false}
               axisLine={false}
-              width={44}
+              width={axisWidth}
               tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
             />
             <Tooltip

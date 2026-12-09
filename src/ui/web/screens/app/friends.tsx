@@ -54,7 +54,7 @@ export default async function FriendsPage() {
         </SectionCard>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.4fr_1fr]">
         <SectionCard
           title="People"
           description={friends.length > 0 ? "Tap someone to see what you have shared" : undefined}

@@ -146,7 +146,7 @@ export function Landing() {
                 "radial-gradient(56rem 26rem at 78% -8%, var(--brand-soft), transparent 70%), radial-gradient(36rem 18rem at 8% 12%, color-mix(in oklch, var(--brand-soft) 55%, transparent), transparent 70%)",
             }}
           />
-          <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 pt-14 pb-20 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:pt-24 lg:pb-28">
+          <div className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-12 px-5 pt-14 pb-20 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:pt-24 lg:pb-28">
             <div className="max-w-xl">
               <span className="inline-flex items-center gap-2 rounded-full border bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground">
                 <span className="size-1.5 rounded-full bg-brand" /> The household ledger where things come first
@@ -192,7 +192,7 @@ export function Landing() {
                 actually think about it.
               </p>
             </div>
-            <ol className="mt-12 grid gap-6 lg:grid-cols-3">
+            <ol className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-3">
               {QUESTIONS.map(({ q, a, preview: Preview }, i) => (
                 <li key={q} className="flex flex-col gap-4">
                   <div>
@@ -214,7 +214,7 @@ export function Landing() {
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Three taps at the pump. Real answers at the end of the month.</h2>
             <p className="mt-3 text-muted-foreground">Setting up takes two minutes; recording spend takes less than the UPI payment did.</p>
           </div>
-          <ol className="mt-12 grid gap-10 lg:grid-cols-3 lg:gap-8">
+          <ol className="mt-12 grid grid-cols-1 gap-10 lg:grid-cols-3 lg:gap-8">
             <li className="flex flex-col gap-4">
               <StepBadge n={1} />
               <h3 className="text-lg font-semibold tracking-tight">Add the things you share</h3>
@@ -266,7 +266,7 @@ export function Landing() {
 
         {/* Personal ledger */}
         <section className="border-y bg-muted/30">
-          <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:py-28">
+          <div className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:py-28">
             <div className="max-w-xl">
               <p className="text-sm font-medium text-brand">And your own money</p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Your own spending, privately. Beside the shared one.</h2>
@@ -297,7 +297,7 @@ export function Landing() {
         </section>
 
         {/* Friends ledger */}
-        <section id="friends" className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:py-28">
+        <section id="friends" className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:py-28">
           <div className="max-w-xl lg:order-2">
             <p className="text-sm font-medium text-brand">And the money between friends</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Trips and dinners: split, then settled.</h2>
@@ -333,7 +333,7 @@ export function Landing() {
             <p className="text-sm font-medium text-brand">The details</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Small on purpose. Built for one household at a time.</h2>
           </div>
-          <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {DETAILS.map(({ icon: Icon, title, body }) => (
               <li key={title} className="flex flex-col gap-3 rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
                 <span className="inline-flex size-9 items-center justify-center rounded-lg bg-brand-soft text-brand">
@@ -386,7 +386,7 @@ export function Landing() {
         </section>
 
         {/* FAQ */}
-        <section id="faq" className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_2fr] lg:py-28">
+        <section id="faq" className="mx-auto grid grid-cols-1 w-full max-w-6xl gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_2fr] lg:py-28">
           <div>
             <p className="text-sm font-medium text-brand">FAQ</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Questions</h2>

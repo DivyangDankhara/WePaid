@@ -43,7 +43,7 @@ export function ExpenseSheet({ expense, onOpenChange, items, members, labelSugge
 
   return (
     <Sheet open={!!expense} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md" initialFocus={titleRef}>
+      <SheetContent side="right" className="w-full scroll-pb-24 overflow-y-auto sm:max-w-md" initialFocus={titleRef}>
         {expense ? (
           <>
             <SheetHeader className="pr-12">

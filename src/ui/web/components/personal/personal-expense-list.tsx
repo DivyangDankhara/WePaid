@@ -99,7 +99,7 @@ export function PersonalExpenseList({ expenses, categories, labelSuggestions, cu
       </div>
 
       <Sheet open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
-        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md" initialFocus={titleRef}>
+        <SheetContent side="right" className="w-full scroll-pb-24 overflow-y-auto sm:max-w-md" initialFocus={titleRef}>
           {editing ? (
             <>
               <SheetHeader className="pr-12">

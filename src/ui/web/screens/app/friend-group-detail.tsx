@@ -58,7 +58,7 @@ export default async function GroupDetailPage({
         <p className="mt-2 text-xs text-muted-foreground">In this group only.</p>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.5fr_1fr]">
         <SectionCard title="Activity" description="Everything shared in this group">
           <SharedActivityList
             expenses={expenses}

@@ -29,7 +29,7 @@ export default async function ProfilePage() {
         <PageHeader title={ctx?.member.displayName ?? user.name} description={user.email} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {ctx ? (
           <Membership ctx={ctx} />
         ) : (

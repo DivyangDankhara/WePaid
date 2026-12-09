@@ -208,6 +208,17 @@
 @layer base {
   html {
     color-scheme: light;
+    /* Keep a focused (or scrolled-to) control clear of the fixed chrome, WCAG 2.4.11. On phones and
+       tablets that is the sticky header above, and the tab bar plus a form's sticky submit row below. */
+    scroll-padding-top: calc(3.5rem + var(--safe-top) + 0.5rem);
+    scroll-padding-bottom: calc(3.5rem + var(--safe-bottom) + 4.5rem);
+  }
+  @media (width >= 64rem) {
+    /* Desktop: no header or tab bar, but the floating Add button sits over the bottom-right corner. */
+    html {
+      scroll-padding-top: 1rem;
+      scroll-padding-bottom: 6rem;
+    }
   }
   .dark {
     color-scheme: dark;

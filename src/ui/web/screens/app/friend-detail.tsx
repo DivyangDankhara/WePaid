@@ -59,7 +59,7 @@ export default async function FriendDetailPage({
         <BalanceSentence balances={balances} name={friend.name} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.5fr_1fr]">
         <SectionCard title="Shared history" description="Expenses and settlements between the two of you">
           <SharedActivityList
             expenses={expenses}

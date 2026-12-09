@@ -100,7 +100,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         <MonthlyChart data={series} currency={currency} currentMonth={thisMonth} />
       </SectionCard>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <SectionCard title="By label" description="All time">
           {labels.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">Nothing to break down yet.</p>

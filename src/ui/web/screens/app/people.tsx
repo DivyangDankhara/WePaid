@@ -106,7 +106,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{current.map(card)}</div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{current.map(card)}</div>
 
       {former.length ? (
         <section aria-labelledby="former-title" className="flex flex-col gap-3">
@@ -116,7 +116,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
             </h2>
             <p className="text-sm text-muted-foreground">What they paid while they were part of the household.</p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{former.map(card)}</div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{former.map(card)}</div>
         </section>
       ) : null}
 
