@@ -162,11 +162,12 @@ export function createHouseholdUseCases(repos: Repositories) {
       await activeOther(ctx, memberId);
       const code = await uniqueInviteCode();
       const now = new Date();
-      await repos.members.end(memberId, {
+      const ended = await repos.members.end(memberId, {
         leftAt: now,
         endDate: todayISO(now, ctx.household.timeZone),
         rotateInviteCode: { code, when: "always" },
       });
+      if (ended.ownerless) throw conflict("They own the household now: they have to hand it over before they can be removed");
       return { inviteCode: code };
     },
 
@@ -191,11 +192,13 @@ export function createHouseholdUseCases(repos: Repositories) {
         if (others.length > 0) throw conflict("Transfer ownership to another member before leaving");
       }
       const now = new Date();
-      const { inviteCode } = await repos.members.end(ctx.member.id, {
+      const { inviteCode, ownerless } = await repos.members.end(ctx.member.id, {
         leftAt: now,
         endDate: todayISO(now, ctx.household.timeZone),
         rotateInviteCode: { code: await uniqueInviteCode(), when: "ifEmpty" },
       });
+      // Someone joined, or ownership came to you, since the check above: nothing was written.
+      if (ownerless) throw conflict("Transfer ownership to another member before leaving");
       return { inviteCode };
     },
 

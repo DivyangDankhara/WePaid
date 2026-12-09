@@ -190,6 +190,27 @@ describe("ownership and the invite code", () => {
     expect(asha2.member.role).toBe("member");
   });
 
+  it("a leave that races a transfer of ownership can't leave the household without an owner", async () => {
+    await app.household.join(bharat, { code });
+    await app.household.join(chitra, { code });
+    // Bharat's request was authorised as a plain member…
+    const bharatStale = await refresh(bharat);
+    // …but ownership comes to him before his leave is written.
+    await app.household.transferOwnership(ctx, bharatStale.member.id);
+    await expect(app.household.leave(bharatStale)).rejects.toMatchObject({ status: 409 });
+    const members = await app.household.listMembers(ctx);
+    expect(members.filter((m) => m.role === "owner").map((m) => m.userId)).toEqual(["u-bharat"]);
+    expect(members.map((m) => m.userId).sort()).toEqual(["u-asha", "u-bharat", "u-chitra"]);
+  });
+
+  it("an owner can't leave behind members with no owner, even when the check above it was passed", async () => {
+    // The repository re-checks inside the write: a join may land after the use case's check.
+    await app.household.join(bharat, { code });
+    const result = await drizzleRepositories.members.end(ctx.member.id, { leftAt: new Date(), endDate: "2026-09-23" });
+    expect(result.ownerless).toBe(true);
+    expect((await refresh(asha)).member.role).toBe("owner");
+  });
+
   it("a stale transfer can't create a second owner", async () => {
     const b = await app.household.join(bharat, { code });
     const c = await app.household.join(chitra, { code });

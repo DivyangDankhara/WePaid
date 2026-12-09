@@ -78,6 +78,20 @@ describe("amounts and budgets", () => {
     expect(cleared.monthlyBudgetMinor).toBeNull();
     await expect(app.personal.createCategory(ctx, { name: "Games", emoji: "🎮", monthlyBudget: "0" })).rejects.toMatchObject({ status: 400 });
   });
+
+  it("keeps a budget that a PATCH leaves out, and clears it only when sent empty", async () => {
+    const category = await app.personal.createCategory(ctx, { name: "Books", emoji: "📚", monthlyBudget: "1500" });
+    const renamed = await app.personal.updateCategory(ctx, category.id, { name: "Novels", emoji: "📚" });
+    expect(renamed).toMatchObject({ name: "Novels", monthlyBudgetMinor: 150000 });
+    expect((await app.personal.updateCategory(ctx, category.id, { name: "Novels", emoji: "📚", monthlyBudget: null })).monthlyBudgetMinor).toBeNull();
+
+    const withBudget = await inCurrency("INR", "25000");
+    const changed = await app.personal.updateBudget(withBudget, { currency: "USD" });
+    expect(changed).toMatchObject({ currency: "USD", monthlyBudgetMinor: 2500000 });
+    // To a currency without decimals, the budget keeps its face value: 25,000 stays 25,000.
+    const yen = await app.personal.updateBudget(await app.personal.withProfile(me), { currency: "JPY" });
+    expect(yen).toMatchObject({ currency: "JPY", monthlyBudgetMinor: 25000 });
+  });
 });
 
 describe("first use", () => {

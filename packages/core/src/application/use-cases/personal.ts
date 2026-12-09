@@ -146,7 +146,13 @@ export function createPersonalUseCases(repos: Repositories) {
 
     async updateCategory(ctx: PersonalContext, id: string, input: unknown): Promise<PersonalCategory> {
       if (!(await repos.personal.findCategory(idArg(id, "Category"), ctx.userId))) throw notFound("Category");
-      return repos.personal.updateCategory(id, toCategoryRow(parseOrThrow(categoryInput, input), ctx.profile.currency));
+      const data = parseOrThrow(categoryInput, input);
+      const row = toCategoryRow(data, ctx.profile.currency);
+      // PATCH: a budget left out stays as it is; send null or "" to clear it.
+      if (data.monthlyBudget === undefined) {
+        return repos.personal.updateCategory(id, { name: row.name, emoji: row.emoji });
+      }
+      return repos.personal.updateCategory(id, row);
     },
 
     async setCategoryArchived(ctx: PersonalContext, id: string, archived: boolean): Promise<PersonalCategory> {
@@ -179,10 +185,15 @@ export function createPersonalUseCases(repos: Repositories) {
           `Your currency can't change from ${from} to ${data.currency} once spending or category budgets are recorded: ${from} has ${decimals(from)} and ${data.currency} has ${decimals(data.currency)}, so every amount would change ${factor}×. Amounts are relabelled, not converted.`,
         );
       }
-      return repos.personal.updateProfile(ctx.userId, {
-        monthlyBudgetMinor: parseOptionalAmountOrThrow(data.monthlyBudget, data.currency, "monthlyBudget"),
-        currency: data.currency,
-      });
+      // A budget left out stays as it is (at the same face value if the currency's decimals change:
+      // ₹1,000 stays 1,000); send null or "" to clear it.
+      const monthlyBudgetMinor =
+        data.monthlyBudget === undefined
+          ? ctx.profile.monthlyBudgetMinor === null
+            ? null
+            : Math.round(ctx.profile.monthlyBudgetMinor * 10 ** (minorUnitsFor(data.currency) - minorUnitsFor(from)))
+          : parseOptionalAmountOrThrow(data.monthlyBudget, data.currency, "monthlyBudget");
+      return repos.personal.updateProfile(ctx.userId, { monthlyBudgetMinor, currency: data.currency });
     },
 
     /** Currencies the ledger may switch to now: any while nothing is recorded, otherwise the same number of decimals. */
