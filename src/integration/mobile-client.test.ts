@@ -99,7 +99,7 @@ beforeAll(async () => {
 
 describe("mobile v1 flow through @wepaid/core's client", () => {
   it("serves health and typed reference data without signing in", async () => {
-    expect(await asha.health()).toMatchObject({ ok: true });
+    expect(await asha.health()).toMatchObject({ ok: true, database: true, schema: true, config: true });
     const meta = await asha.meta();
     expect(meta.apiVersion).toBe(1);
     expect(meta.currencies.map((c) => c.code)).toContain("INR");

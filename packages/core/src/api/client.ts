@@ -91,7 +91,7 @@ export function createApi(config: HttpConfig) {
 
     /** No-auth reference data: currencies, time zones, categories, emoji, colours. */
     meta: () => http.get<ApiMeta>("/api/v1/meta", undefined, true).then((r) => r.data),
-    health: () => http.get<{ ok: boolean }>("/api/health", undefined, true).then((r) => r.data),
+    health: () => http.get<{ ok: boolean; database?: boolean; schema?: boolean; config?: boolean }>("/api/health", undefined, true).then((r) => r.data),
 
     /** First call after sign-in. `membership === null` ⇒ onboarding. */
     me: () => http.get<ApiMe>("/api/v1/me").then((r) => r.data),

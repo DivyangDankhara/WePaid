@@ -970,3 +970,32 @@ describe("settling with someone you can't share with only pays down what is owed
     expect((await app.friends.balances(alex)).byUser["u-priya"]).toEqual({ INR: 50000 });
   });
 });
+
+describe("group membership is re-checked inside the write", () => {
+  it("a group expense naming someone removed from the group meanwhile is not saved", async () => {
+    await befriend(alex, priya);
+    await befriend(alex, rahul);
+    const g = await app.friends.createGroup(alex, { name: "Trip", emoji: "✈️", currency: "INR", memberIds: ["u-priya", "u-rahul"] });
+    // The use case checked Rahul was in the group; then he is removed before the write runs.
+    await app.friends.updateGroup(alex, g.id, { name: "Trip", emoji: "✈️", currency: "INR", memberIds: ["u-priya"] });
+    const before = (await app.friends.listExpenses(alex)).length;
+    await expect(
+      drizzleRepositories.friends.createExpense(
+        { groupId: g.id, paidByUserId: "u-alex", amountMinor: 30000, currency: "INR", date: "2026-09-21", label: null, note: null, splitMode: "equal", createdByUserId: "u-alex" },
+        [{ userId: "u-alex", shareMinor: 15000 }, { userId: "u-rahul", shareMinor: 15000 }],
+        (members) => {
+          if (!members.includes("u-rahul")) throw new Error("Rahul is no longer in the group");
+        },
+      ),
+    ).rejects.toThrow("no longer in the group");
+    expect((await app.friends.listExpenses(alex)).length).toBe(before);
+  });
+
+  it("removing a member checks their balance as it is at the moment of removal", async () => {
+    await befriend(alex, priya);
+    const g = await app.friends.createGroup(alex, { name: "Trip", emoji: "✈️", currency: "INR", memberIds: ["u-priya"] });
+    await app.friends.createExpense(alex, { ...dinner(["u-alex", "u-priya"], "u-alex", "1000"), groupId: g.id });
+    await expect(app.friends.updateGroup(alex, g.id, { name: "Trip", emoji: "✈️", currency: "INR", memberIds: [] })).rejects.toMatchObject({ status: 409 });
+    expect((await app.friends.getGroup(alex, g.id)).group.members.map((m) => m.userId).sort()).toEqual(["u-alex", "u-priya"]);
+  });
+});

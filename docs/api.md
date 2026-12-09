@@ -283,7 +283,7 @@ GET    /api/v1/me/summary?month=YYYY-MM
 
 ## Health
 
-`GET /api/health` → `{ ok: true }` (503 if the database is unreachable). Use for Docker `HEALTHCHECK` and uptime monitors.
+`GET /api/health` → `{ ok, database, schema, config }`: 200 when the database answers, every migration this build expects is applied and the required settings (`BETTER_AUTH_SECRET`) are present; 503 otherwise, with the failing part `false`. Use for Docker `HEALTHCHECK` and uptime monitors.
 
 ## Versioning
 

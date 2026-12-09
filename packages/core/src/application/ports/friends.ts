@@ -91,7 +91,16 @@ export interface FriendRepository {
   findGroup(id: string): Promise<GroupWithMembers | null>;
   createGroup(data: { name: string; emoji: string; currency: string; createdByUserId: string }, memberIds: string[]): Promise<FriendGroup>;
   /** Rename and, when `memberIds` is given, replace the member list — all in one transaction. */
-  updateGroup(id: string, patch: Partial<Pick<FriendGroup, "name" | "emoji" | "currency">>, memberIds?: string[]): Promise<FriendGroup>;
+  /**
+   * `guard` runs inside the write with the group's balances as they are at that moment; throwing
+   * from it cancels the update (a concurrent expense can't slip in between a check and the removal).
+   */
+  updateGroup(
+    id: string,
+    patch: Partial<Pick<FriendGroup, "name" | "emoji" | "currency">>,
+    memberIds?: string[],
+    guard?: (source: BalanceSource) => void,
+  ): Promise<FriendGroup>;
   /**
    * Delete a group only if no expense or settlement points at it, checked in
    * the same statement so nothing can slip in between. False when it has history.
@@ -100,14 +109,17 @@ export interface FriendRepository {
 
   listExpenses(userId: string, filters?: SharedExpenseFilters): Promise<SharedExpenseWithRefs[]>;
   findExpense(id: string): Promise<SharedExpenseWithRefs | null>;
+  /** `guard`, for a group expense, runs inside the write with the group's current member ids; throwing cancels it. */
   createExpense(
     data: Omit<SharedExpense, "id" | "createdAt" | "updatedAt">,
     shares: { userId: string; shareMinor: number }[],
+    guard?: (groupMemberIds: string[]) => void,
   ): Promise<SharedExpense>;
   updateExpense(
     id: string,
     patch: Partial<Pick<SharedExpense, "groupId" | "paidByUserId" | "amountMinor" | "currency" | "date" | "label" | "note" | "splitMode">>,
     shares: { userId: string; shareMinor: number }[],
+    guard?: (groupMemberIds: string[]) => void,
   ): Promise<SharedExpense>;
   deleteExpense(id: string): Promise<boolean>;
 

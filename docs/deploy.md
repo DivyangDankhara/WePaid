@@ -46,7 +46,7 @@ Done in the browser. The Turso CLI needs WSL on Windows, so the dashboard is sim
 
 4. **Deploy.** The build log shows `✓ migrations applied to libsql://…` before `next build`. The first deploy creates every table.
 
-It is live when `https://<your-app>/api/health` answers and you can sign up. The database starts empty: sign up and create your household there. The demo accounts (`npm run db:seed`) refuse to run in production because their password is public.
+It is live when `https://<your-app>/api/health` answers and you can sign up. The database starts empty: sign up and create your household there. The demo accounts (`npm run db:seed`) refuse to run against a remote database or in production, because their password is public.
 
 From then on, **every push to `master` deploys by itself.**
 

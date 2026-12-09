@@ -337,8 +337,17 @@ export function createFriendUseCases(repos: Repositories) {
       if (!group || (!unchanged && !inGroup(ctx.userId))) throw notFound("Group");
       const outsider = ids.find((id) => !inGroup(id) && !(unchanged && already.has(id)));
       if (outsider) throw badRequest("Everyone on a group expense must be in the group", { participants: ["Not in this group"] });
+      // Checked again inside the write: someone may be removed from the group meanwhile.
+      const mustBeMembers = ids.filter((id) => !(unchanged && already.has(id)));
+      return { groupId, guard: (members: string[]) => assertStillInGroup(members, mustBeMembers) };
     }
-    return { groupId };
+    return { groupId, guard: undefined };
+  }
+
+  function assertStillInGroup(members: string[], ids: string[]) {
+    if (ids.some((id) => !members.includes(id))) {
+      throw conflict("Someone left the group while this was being saved. Check who is on it and try again");
+    }
   }
 
   return {
@@ -543,14 +552,15 @@ export function createFriendUseCases(repos: Repositories) {
        */
       const keeping = new Set([ctx.userId, ...memberIds]);
       const leaving = group.members.filter((m) => !keeping.has(m.userId));
-      if (leaving.length > 0) {
-        const source = await repos.friends.groupBalanceSource(id);
+      // Checked inside the write, against the balances as they are then: an expense with someone
+      // being removed can't land between the check and the removal.
+      const guard = (source: BalanceSource) => {
         const edges = edgesFor(source.expenses, source.settlements);
         const unsettled = leaving.find((m) => netByCounterparty(edges, m.userId).size > 0);
         if (unsettled) throw conflict(`${unsettled.name} still has a balance in this group — settle it before removing them`);
-      }
+      };
 
-      return repos.friends.updateGroup(id, { name: data.name, emoji: data.emoji, currency: data.currency }, [ctx.userId, ...memberIds]);
+      return repos.friends.updateGroup(id, { name: data.name, emoji: data.emoji, currency: data.currency }, [ctx.userId, ...memberIds], leaving.length > 0 ? guard : undefined);
     },
 
     async deleteGroup(ctx: UserContext, id: string): Promise<void> {
@@ -574,7 +584,7 @@ export function createFriendUseCases(repos: Repositories) {
 
     async createExpense(ctx: UserContext, input: unknown): Promise<SharedExpense> {
       const data = parseOrThrow(sharedExpenseInput, input);
-      const { groupId } = await validateExpense(ctx, data);
+      const { groupId, guard } = await validateExpense(ctx, data);
       const amountMinor = parseAmountOrThrow(data.amount, data.currency);
       return repos.friends.createExpense(
         {
@@ -589,6 +599,7 @@ export function createFriendUseCases(repos: Repositories) {
           createdByUserId: ctx.userId,
         },
         sharesFor(data, amountMinor),
+        guard,
       );
     },
 
@@ -600,7 +611,7 @@ export function createFriendUseCases(repos: Repositories) {
     async updateExpense(ctx: UserContext, id: string, input: unknown): Promise<SharedExpense> {
       const existing = await readableExpense(ctx, id);
       const data = parseOrThrow(sharedExpenseInput, input);
-      const { groupId } = await validateExpense(ctx, data, existing);
+      const { groupId, guard } = await validateExpense(ctx, data, existing);
       const amountMinor = parseAmountOrThrow(data.amount, data.currency);
       return repos.friends.updateExpense(
         id,
@@ -615,6 +626,7 @@ export function createFriendUseCases(repos: Repositories) {
           splitMode: data.splitMode,
         },
         sharesFor(data, amountMinor),
+        guard,
       );
     },
 
