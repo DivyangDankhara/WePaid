@@ -63,6 +63,21 @@ export function createHouseholdUseCases(repos: Repositories) {
     return { ...user, member, household, householdId: household.id };
   }
 
+  /**
+   * A personal ledger opened before any household (the money page works without one) starts in the
+   * default currency. While it holds no money, it follows the household you then create or join.
+   */
+  async function adoptHouseholdCurrency(userId: string, currency: string) {
+    const profile = await repos.personal.ensureProfile(userId, currency);
+    if (profile.currency === currency || profile.monthlyBudgetMinor !== null) return;
+    const [{ count }, categories] = await Promise.all([
+      repos.personal.aggregate(userId),
+      repos.personal.listCategories(userId, { includeArchived: true }),
+    ]);
+    if (count > 0 || categories.some((c) => c.monthlyBudgetMinor !== null)) return;
+    await repos.personal.updateProfile(userId, { currency });
+  }
+
   return {
     membershipOf,
 
@@ -78,6 +93,7 @@ export function createHouseholdUseCases(repos: Repositories) {
       );
       // Lost a race with a second create (a double click): the first one won.
       if (!created) throw conflict("You are already in a household");
+      await adoptHouseholdCurrency(user.userId, created.household.currency);
       return created;
     },
 
@@ -100,6 +116,7 @@ export function createHouseholdUseCases(repos: Repositories) {
         startDate: todayISO(new Date(), household.timeZone),
       });
       if (!member) throw conflict("You are already in a household");
+      await adoptHouseholdCurrency(user.userId, household.currency);
       return { household, member };
     },
 

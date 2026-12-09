@@ -114,5 +114,5 @@ const handlers = toNextJsHandler(auth);
 /** The Next.js route handlers for /api/auth/*. Scripts using `fetch` can sign in without an Origin (./non-browser-clients). */
 export const authRoute = {
   GET: handlers.GET,
-  POST: (req: Request) => handlers.POST(forNonBrowserClients(req)),
+  POST: async (req: Request) => handlers.POST(await forNonBrowserClients(req)),
 };

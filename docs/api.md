@@ -28,7 +28,7 @@
   - Indian or western comma grouping (`"1,50,000"`, `"150,000.50"`);
   - a decimal comma (`"12,50"` = 12.50). This is unambiguous because grouping commas are always followed by exactly three digits.
 
-  One currency mark before or after the number is fine (`"₹1,500"`). Anything else is a `validation_error` and is never silently reinterpreted: `"1e3"`, `"12abc34"`, `"10/2"`, or more decimals than the currency has. The maximum is **1e11 minor units** (₹100 crore / $1bn / ¥100bn). For optional money (budgets, purchase prices), send blank or `null` for "none"; `"0"` is rejected. Never send floats.
+  One mark of the ledger's own currency before or after the number is fine (`"₹1,500"`; `$` for any dollar currency); another currency's mark is a `validation_error` (`"€12"` on an INR expense is not ₹12). Euros may also be written the way the app shows them (`"1.234,56"`, `"45.000"`). Anything else is a `validation_error` and is never silently reinterpreted: `"1e3"`, `"12abc34"`, `"10/2"`, or more decimals than the currency has. The maximum is **1e11 minor units** (₹100 crore / $1bn / ¥100bn). For optional money (budgets, purchase prices), send blank or `null` for "none"; `"0"` is rejected. Never send floats.
 - **Dates**: `YYYY-MM-DD` strings.
   - Expense, personal-expense, shared-expense and settlement dates must fall between `2000-01-01` and tomorrow on the server's calendar; the extra day absorbs time zones.
   - Item purchase dates can go back to `1950-01-01`.

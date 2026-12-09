@@ -79,6 +79,19 @@ describe("amounts and budgets", () => {
     await expect(app.personal.createCategory(ctx, { name: "Games", emoji: "🎮", monthlyBudget: "0" })).rejects.toMatchObject({ status: 400 });
   });
 
+  it("a ledger opened before any household follows the household's currency while it is empty", async () => {
+    expect(ctx.profile.currency).toBe("INR"); // opened with no household: the default
+    await app.household.create(me, { name: "Flat", currency: "EUR" });
+    expect((await app.personal.withProfile(me)).profile.currency).toBe("EUR");
+  });
+
+  it("a ledger with money in it keeps its currency when a household is created", async () => {
+    const [category] = await app.personal.listCategories(ctx);
+    await app.personal.createExpense(ctx, { categoryId: category.id, amount: "100", date: "2026-09-20" });
+    await app.household.create(me, { name: "Flat", currency: "EUR" });
+    expect((await app.personal.withProfile(me)).profile.currency).toBe("INR");
+  });
+
   it("keeps a budget that a PATCH leaves out, and clears it only when sent empty", async () => {
     const category = await app.personal.createCategory(ctx, { name: "Books", emoji: "📚", monthlyBudget: "1500" });
     const renamed = await app.personal.updateCategory(ctx, category.id, { name: "Novels", emoji: "📚" });

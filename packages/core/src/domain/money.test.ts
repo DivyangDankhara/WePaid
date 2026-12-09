@@ -64,9 +64,9 @@ describe("toMinor is strict", () => {
     ["1,5,000", "INR", "format"],
     ["123,45,678", "INR", "format"],
     ["1,234,56", "EUR", "format"], // only a single comma can be a decimal comma
-    ["1.234,56", "EUR", "format"], // dotted grouping is not accepted
+    ["1.234,56", "USD", "format"], // dotted grouping only where the currency is written that way
     ["12,50.5", "EUR", "format"],
-    ["12,", "EUR", "format"],
+    ["12,", "INR", "format"],
     [",50", "EUR", "format"],
     ["--5", "INR", "format"],
     ["+5", "INR", "format"],
@@ -195,5 +195,29 @@ describe("parseMinor on hostile input", () => {
     expect(parseMinor("12,50  €", "EUR")).toEqual({ ok: true, minor: 1250 });
     expect(parseMinor("1500 Rs.")).toEqual({ ok: true, minor: 150000 });
     expect(parseMinor("1500₹")).toEqual({ ok: true, minor: 150000 });
+  });
+});
+
+describe("amounts written the ledger's way, and only in its currency", () => {
+  it("takes euros as they are shown: 1.234,56 and 45.000", () => {
+    expect(parseMinor("1.234,56", "EUR")).toEqual({ ok: true, minor: 123456 });
+    expect(parseMinor("1.234,56 €", "EUR")).toEqual({ ok: true, minor: 123456 });
+    expect(parseMinor("45.000", "EUR")).toEqual({ ok: true, minor: 4500000 });
+    expect(parseMinor("12,", "EUR")).toEqual({ ok: true, minor: 1200 });
+    // The international way still works where it is unambiguous.
+    expect(parseMinor("12.50", "EUR")).toEqual({ ok: true, minor: 1250 });
+    // Round trip: anything WePaid prints in euros can be typed back in.
+    for (const minor of [1, 99, 123456, 4500000, 66229417579]) expect(toMinor(formatMoney(minor, "EUR", { trimZeros: false }), "EUR")).toBe(minor);
+  });
+
+  it("refuses another currency's sign instead of relabelling it", () => {
+    expect(parseMinor("$20", "INR")).toEqual({ ok: false, problem: "currency" });
+    expect(parseMinor("€12", "USD")).toEqual({ ok: false, problem: "currency" });
+    expect(parseMinor("1500円", "USD")).toEqual({ ok: false, problem: "currency" });
+    expect(parseMinor("JPY 7", "EUR")).toEqual({ ok: false, problem: "currency" });
+    expect(parseMinor("$20", "AUD")).toEqual({ ok: true, minor: 2000 }); // "$" is any dollar
+    expect(parseMinor("Rs. 500", "INR")).toEqual({ ok: true, minor: 50000 });
+    // Before the currency is known (validation), any sign passes; the use case checks it.
+    expect(parseMinor("$20").ok).toBe(true);
   });
 });

@@ -40,18 +40,42 @@ const TRAILING_MARK = new RegExp(`(?:${MARKS})$`, "i");
 export const MAX_AMOUNT_INPUT_LENGTH = 64;
 
 /**
- * The only number shapes accepted. `\d` is ASCII-only in JS, so full-width and
- * other-script digits fall through to "format". Each yields [whole, fraction].
+ * Which currencies a typed mark can mean. A code means itself; "$" is any dollar; the rest are the
+ * usual local marks. A mark for another currency is refused rather than silently relabelled:
+ * "€45" on a rupee expense is not ₹45.
  */
-const NUMBER_SHAPES: RegExp[] = [
-  /^(\d*)(?:\.(\d*))?$/, // 1500 · 1500.5 · .5 · 5.
-  /^(\d{1,3}(?:,\d{3})+)(?:\.(\d*))?$/, // 150,000.50 (western grouping)
-  /^(\d{1,2}(?:,\d{2})+,\d{3})(?:\.(\d*))?$/, // 1,50,000.50 (Indian grouping)
+const MARK_CURRENCIES: Record<string, readonly string[]> = {
+  ...Object.fromEntries(CURRENCIES.map((c) => [c.code.toLowerCase(), [c.code]])),
+  "₹": ["INR"], "₨": ["INR"], "rs.": ["INR"], "rs": ["INR"],
+  $: ["USD", "AUD", "CAD", "SGD"], "us$": ["USD"], "au$": ["AUD"], "a$": ["AUD"], "ca$": ["CAD"], "c$": ["CAD"], "sg$": ["SGD"], "s$": ["SGD"],
+  "€": ["EUR"], "£": ["GBP"], "¥": ["JPY"], "￥": ["JPY"], "円": ["JPY"],
+  "dhs": ["AED"], "dh": ["AED"], "د.إ": ["AED"],
+};
+
+/** True for currencies shown with "." grouping and "," decimals (EUR in de-DE: 1.234,56 €). */
+function usesCommaDecimal(currency: string) {
+  return new Intl.NumberFormat(localeFor(currency)).formatToParts(1.5).find((p) => p.type === "decimal")?.value === ",";
+}
+
+/**
+ * The only number shapes accepted. `\d` is ASCII-only in JS, so full-width and other-script digits
+ * fall through to "format". Each yields [whole, fraction] and says which grouping mark to drop.
+ */
+type Shape = { re: RegExp; group: string };
+const WESTERN: Shape[] = [
+  { re: /^(\d*)(?:\.(\d*))?$/, group: "," }, // 1500 · 1500.5 · .5 · 5.
+  { re: /^(\d{1,3}(?:,\d{3})+)(?:\.(\d*))?$/, group: "," }, // 150,000.50 (western grouping)
+  { re: /^(\d{1,2}(?:,\d{2})+,\d{3})(?:\.(\d*))?$/, group: "," }, // 1,50,000.50 (Indian grouping)
   // 12,50 → 12.50. Unambiguous: a grouping comma is always followed by exactly 3 digits.
-  /^(\d+),(\d{1,2})$/,
+  { re: /^(\d+),(\d{1,2})$/, group: "," },
+];
+/** The European way: 1.234,56 and 45.000. A grouping dot is always followed by exactly 3 digits. */
+const DOTTED: Shape[] = [
+  { re: /^(\d{1,3}(?:\.\d{3})+)(?:,(\d*))?$/, group: "." },
+  { re: /^(\d+),(\d*)$/, group: "." },
 ];
 
-export type AmountProblem = "empty" | "format" | "negative" | "precision" | "tooLarge";
+export type AmountProblem = "empty" | "format" | "negative" | "precision" | "tooLarge" | "currency";
 export type ParsedAmount = { ok: true; minor: number } | { ok: false; problem: AmountProblem };
 
 /**
@@ -60,9 +84,14 @@ export type ParsedAmount = { ok: true; minor: number } | { ok: false; problem: A
  * decoration removed — "1e3", "12abc34", "10/2" and "100 200" are rejected rather
  * than silently becoming a different amount. String arithmetic only, so no float
  * rounding surprises; anything above MAX_AMOUNT_MINOR is "tooLarge".
+ *
+ * With a `currency`, the number must be written the way that currency is (EUR also takes
+ * 1.234,56) and any mark must be that currency's ("currency" otherwise). Without one (the zod
+ * schemas, which run before the ledger's currency is known) any accepted shape and mark pass and
+ * the real check happens in the use case.
  */
-export function parseMinor(input: string, currency = "INR"): ParsedAmount {
-  const decimals = minorUnitsFor(currency);
+export function parseMinor(input: string, currency?: string): ParsedAmount {
+  const decimals = minorUnitsFor(currency ?? "INR");
   let s = input.trim();
   if (!s) return { ok: false, problem: "empty" };
   if (s.length > MAX_AMOUNT_INPUT_LENGTH) return { ok: false, problem: "format" };
@@ -71,27 +100,40 @@ export function parseMinor(input: string, currency = "INR"): ParsedAmount {
   const signed = (t: string) => /^[-−]/.test(t);
   let negative = signed(s);
   if (negative) s = s.slice(1).trimStart();
-  const withoutMark = s.replace(LEADING_MARK, "");
-  s = withoutMark !== s ? withoutMark : s.replace(TRAILING_MARK, "").trimEnd();
+  const leading = LEADING_MARK.exec(s);
+  const trailing = leading ? null : TRAILING_MARK.exec(s);
+  const mark = (leading ?? trailing)?.[0].trim().toLowerCase() ?? null;
+  s = leading ? s.slice(leading[0].length) : trailing ? s.slice(0, trailing.index).trimEnd() : s;
   if (!negative && signed(s)) {
     negative = true;
     s = s.slice(1).trimStart();
   }
 
-  let match: RegExpExecArray | null = null;
-  for (const shape of NUMBER_SHAPES) if ((match = shape.exec(s))) break;
-  if (!match || !/\d/.test(s)) return { ok: false, problem: "format" };
-  if (negative) return { ok: false, problem: "negative" }; // never silently turn "-5" into 5
-
-  const whole = match[1].replace(/,/g, "").replace(/^0+/, "");
-  const frac = match[2] ?? "";
-  if (frac.length > decimals) return { ok: false, problem: "precision" };
-  // 12 whole digits already exceed the cap in every currency — and past ~15 the
-  // Number() below would stop being exact.
-  if (whole.length > 12) return { ok: false, problem: "tooLarge" };
-  const minor = Number(whole || "0") * 10 ** decimals + Number(frac.padEnd(decimals, "0") || "0");
-  if (minor > MAX_AMOUNT_MINOR) return { ok: false, problem: "tooLarge" };
-  return { ok: true, minor };
+  const shapes = currency === undefined ? [...WESTERN, ...DOTTED] : usesCommaDecimal(currency) ? [...DOTTED, ...WESTERN] : WESTERN;
+  let firstProblem: AmountProblem | null = null;
+  for (const { re, group } of shapes) {
+    const match = re.exec(s);
+    if (!match || !/\d/.test(s)) continue;
+    if (negative) return { ok: false, problem: "negative" }; // never silently turn "-5" into 5
+    const whole = match[1].split(group).join("").replace(/^0+/, "");
+    const frac = match[2] ?? "";
+    let problem: AmountProblem | null = null;
+    // 12 whole digits already exceed the cap in every currency — and past ~15 the
+    // Number() below would stop being exact.
+    if (frac.length > decimals) problem = "precision";
+    else if (whole.length > 12) problem = "tooLarge";
+    const minor = problem ? 0 : Number(whole || "0") * 10 ** decimals + Number(frac.padEnd(decimals, "0") || "0");
+    if (!problem && minor > MAX_AMOUNT_MINOR) problem = "tooLarge";
+    if (problem) {
+      firstProblem ??= problem;
+      continue;
+    }
+    if (currency !== undefined && mark !== null && !(MARK_CURRENCIES[mark] ?? [currency]).includes(currency)) {
+      return { ok: false, problem: "currency" };
+    }
+    return { ok: true, minor };
+  }
+  return { ok: false, problem: firstProblem ?? "format" };
 }
 
 /**

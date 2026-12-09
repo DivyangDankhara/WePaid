@@ -36,6 +36,17 @@ test.describe("signed out", () => {
     await ctx.close();
   });
 
+  test("a Node fetch client can sign in and gets a bearer token", async ({ baseURL }) => {
+    // Node's fetch sends Sec-Fetch-Mode but no Origin; this only failed against the production server.
+    const res = await fetch(`${baseURL}/api/auth/sign-in/email`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "sam@demo.local", password: "wepaid-demo" }),
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("set-auth-token")).toBeTruthy();
+  });
+
   test("an API path with broken percent-encoding gets a JSON error", async ({ request }) => {
     const res = await request.get("/api/v1/expenses/%E0%A4");
     expect(res.status()).toBe(400);
