@@ -10,7 +10,7 @@ import { createCategory, deleteCategory, setCategoryArchived, updateCategory } f
 import { EmojiInput } from "@/ui/web/components/app/emoji-input";
 import { ItemEmoji } from "@/ui/web/components/app/item-emoji";
 import { Money } from "@/ui/web/components/app/money";
-import { BudgetMeter } from "@/ui/web/components/personal/budget-meter";
+import { BudgetMeter, paceLabel } from "@/ui/web/components/personal/budget-meter";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,7 +35,7 @@ import { Input } from "@/ui/web/components/ui/input";
 import { Spinner } from "@/ui/web/components/ui/spinner";
 import type { BudgetStatus } from "@wepaid/core/domain/budget";
 import { CATEGORY_EMOJIS } from "@wepaid/core/domain/constants";
-import { currencySymbol, toInputValue } from "@wepaid/core/domain/money";
+import { currencySymbol, formatMoney, toInputValue } from "@wepaid/core/domain/money";
 import { categoryInput, type CategoryInput } from "@wepaid/core/application/validation";
 
 export type ManagedCategory = {
@@ -84,7 +84,18 @@ export function CategoryManager({ categories, currency }: { categories: ManagedC
           </span>
         </div>
         {c.status ? (
-          <BudgetMeter status={c.status} size="sm" className="mt-1.5" />
+          <>
+            <BudgetMeter status={c.status} currency={currency} label={`${c.name} budget`} size="sm" className="mt-1.5" />
+            {/* The pace in words too, so being over budget is never shown by colour alone. */}
+            <div className="mt-1 flex justify-between text-xs text-muted-foreground">
+              <span className={c.status.pace === "over" ? "font-medium text-negative" : undefined}>{paceLabel(c.status)}</span>
+              <span>
+                {c.status.remaining >= 0
+                  ? `${formatMoney(c.status.remaining, currency)} left`
+                  : `${formatMoney(-c.status.remaining, currency)} over`}
+              </span>
+            </div>
+          </>
         ) : (
           <div className="mt-1 text-xs text-muted-foreground">
             {c.count} expense{c.count === 1 ? "" : "s"} this month · no budget

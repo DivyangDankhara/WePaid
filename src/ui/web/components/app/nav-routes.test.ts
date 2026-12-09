@@ -67,7 +67,7 @@ describe("backFor", () => {
 describe("stepping back through history", () => {
   const visit = (...pages: string[]) => {
     const log = createVisitLog();
-    pages.forEach(log.record);
+    pages.forEach((page) => log.record(page));
     return log;
   };
 
@@ -98,9 +98,17 @@ describe("stepping back through history", () => {
     expect(stepsBack(backFor("/settings")!, visit("/profile", "/settings").previous())).toBe(false);
   });
 
+  it("treats a save that pushes the page you came from as a new visit, not a step back", () => {
+    // Items → an item → Edit → Save pushes the item again: history is /items, item, edit, item.
+    const log = visit("/items", "/items/i1", "/items/i1/edit", "/items/i1");
+    expect(log.previous()).toBe("/items/i1/edit");
+    // So "< Items" goes up to the list instead of stepping back into the saved form.
+    expect(stepsBack(backFor("/items/i1")!, log.previous())).toBe(false);
+  });
+
   it("follows the browser's own back and forth", () => {
     const log = visit("/home", "/items", "/items/i1");
-    log.record("/items"); // back
+    log.record("/items", { back: true }); // the browser's back
     expect(log.previous()).toBe("/home");
     log.record("/items/i2"); // on to another item
     expect(log.previous()).toBe("/items");

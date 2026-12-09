@@ -306,6 +306,10 @@ export function SectionTabs() {
 /** This browser tab's visits, so the back button knows what stepping back would land on. */
 const visits = createVisitLog();
 
+/** Set by the browser's back/forward (popstate), read by the next recorded visit. */
+let poppedHistory = false;
+if (typeof window !== "undefined") window.addEventListener("popstate", () => (poppedHistory = true));
+
 /**
  * Phones and tablets: the start of the top bar. On top-level pages, the brand and household (as at the
  * top of the sidebar); deeper in, a back button, because an installed iPhone app has no browser back.
@@ -313,7 +317,10 @@ const visits = createVisitLog();
 export function TopBarStart({ householdName }: { householdName: string | null }) {
   const pathname = usePathname();
   const router = useRouter();
-  useEffect(() => visits.record(pathname), [pathname]);
+  useEffect(() => {
+    visits.record(pathname, { back: poppedHistory });
+    poppedHistory = false;
+  }, [pathname]);
 
   const back = backFor(pathname);
   if (!back) {

@@ -107,9 +107,15 @@ export const stepsBack = (back: Back, previous: string | undefined) =>
 export function createVisitLog() {
   const visited: string[] = [];
   return {
-    record(pathname: string) {
+    /**
+     * `back` is true only for a real step back through history (a `popstate`). Every other
+     * navigation is a new visit, even to a page already in the log: a form that saves *pushes* the
+     * page it came from, and treating that as a step back would make "previous" skip the form that
+     * is really the entry behind it in the browser's history.
+     */
+    record(pathname: string, { back = false }: { back?: boolean } = {}) {
       if (visited.at(-1) === pathname) return;
-      if (visited.at(-2) === pathname) visited.pop();
+      if (back && visited.at(-2) === pathname) visited.pop();
       else visited.push(pathname);
     },
     previous: () => visited.at(-2),

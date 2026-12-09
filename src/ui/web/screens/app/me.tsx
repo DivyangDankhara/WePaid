@@ -52,7 +52,7 @@ export default async function PersonalDashboardPage() {
           </h1>
           {overall.budget ? (
             <div className="mt-3 max-w-md">
-              <BudgetMeter status={overall} />
+              <BudgetMeter status={overall} currency={currency} label="Monthly budget" />
               <div className="mt-1.5 flex flex-col items-start gap-1.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <span className="text-muted-foreground">{budgetHint}</span>
                 <Badge variant={overall.pace === "over" ? "destructive" : "outline"} className="shrink-0">
@@ -144,7 +144,7 @@ export default async function PersonalDashboardPage() {
                         </div>
                         {status ? (
                           <>
-                            <BudgetMeter status={status} size="sm" className="mt-1.5" />
+                            <BudgetMeter status={status} currency={currency} label={`${name} budget`} size="sm" className="mt-1.5" />
                             <div className="mt-1 flex justify-between text-xs text-muted-foreground">
                               <span>{paceLabel(status)}</span>
                               <span>
