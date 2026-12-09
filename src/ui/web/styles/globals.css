@@ -168,6 +168,8 @@
   /* Ink for marks on a --brand fill. White is 3.1:1 here: fine for the logo mark and
      large text, not for small text (use text-foreground on bg-brand-soft instead). */
   --brand-foreground: oklch(1 0 0);
+  /* Brand-coloured small text (eyebrows): --brand itself is 3.1:1 on white, this is 4.7:1. */
+  --brand-ink: oklch(0.55 0.17 45);
   /* Money colours are read at 12–14px, so they need 4.5:1:
      positive 5.1:1 on white, 4.7:1 on --muted; negative 5.4:1 / 4.9:1. */
   --positive: oklch(0.52 0.14 155);
@@ -190,6 +192,7 @@
   --brand-soft: oklch(0.74 0.16 50 / 22%);
   /* The lightened brand needs dark ink: 7.5:1 (white would be 2.4:1). */
   --brand-foreground: oklch(0.2 0 0);
+  --brand-ink: oklch(0.74 0.16 50);
   --positive: oklch(0.75 0.14 155);
   --negative: oklch(0.72 0.17 25);
   --warning: oklch(0.8 0.15 85);
@@ -204,6 +207,7 @@
   --color-brand: var(--brand);
   --color-brand-soft: var(--brand-soft);
   --color-brand-foreground: var(--brand-foreground);
+  --color-brand-ink: var(--brand-ink);
   --color-positive: var(--positive);
   --color-negative: var(--negative);
   --color-warning: var(--warning);

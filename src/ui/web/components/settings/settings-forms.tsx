@@ -6,7 +6,7 @@ import { registerWithDefault } from "@/ui/web/lib/register-with-default";
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CalendarIcon, CheckIcon, CopyIcon, CrownIcon, RefreshCwIcon, Share2Icon, UserMinusIcon } from "lucide-react";
+import { CalendarIcon, CheckIcon, CopyIcon, CrownIcon, LinkIcon, RefreshCwIcon, Share2Icon, UserMinusIcon } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import {
@@ -177,7 +177,7 @@ export function ShareInvite({
   householdName: string;
   size?: "default" | "lg";
 }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"code" | "link" | null>(null);
   // False on the server and in browsers without a share sheet; no hydration mismatch.
   const canShare = useSyncExternalStore(
     noSubscription,
@@ -185,24 +185,26 @@ export function ShareInvite({
     () => false,
   );
 
-  const message = () =>
-    `Join ${householdName} on WePaid: create an account at ${window.location.origin} and enter the invite code ${code}`;
+  // The invite link opens sign-up on the Join path with the code filled in (and, for someone already
+  // signed in, onboarding's Join tab), so nobody has to find the right door and retype the code.
+  const link = () => `${window.location.origin}/signup?code=${encodeURIComponent(code)}`;
+  const message = () => `Join ${householdName} on WePaid: ${link()} (invite code ${code})`;
 
-  const copy = async () => {
+  const copy = async (what: "code" | "link") => {
     try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+      await navigator.clipboard.writeText(what === "code" ? code : link());
+      setCopied(what);
+      setTimeout(() => setCopied(null), 1500);
     } catch {
-      toast.error("Could not copy — select the code and copy it manually");
+      toast.error(`Could not copy — select the ${what} and copy it manually`);
     }
   };
   const share = async () => {
     try {
-      await navigator.share({ title: `Join ${householdName}`, text: message() });
+      await navigator.share({ title: `Join ${householdName}`, text: message(), url: link() });
     } catch (err) {
       // Dismissing the share sheet is not an error.
-      if ((err as Error).name !== "AbortError") await copy();
+      if ((err as Error).name !== "AbortError") await copy("link");
     }
   };
 
@@ -217,9 +219,14 @@ export function ShareInvite({
       >
         {code}
       </code>
-      <Button variant="outline" onClick={copy}>
-        {copied ? <CheckIcon data-icon="inline-start" /> : <CopyIcon data-icon="inline-start" />}
-        {copied ? "Copied" : "Copy"}
+      <Button variant="outline" onClick={() => copy("link")}>
+        {copied === "link" ? <CheckIcon data-icon="inline-start" /> : <LinkIcon data-icon="inline-start" />}
+        {copied === "link" ? "Copied" : "Copy link"}
+      </Button>
+      {/* The code alone, for reading out or typing on another device. */}
+      <Button variant="outline" onClick={() => copy("code")}>
+        {copied === "code" ? <CheckIcon data-icon="inline-start" /> : <CopyIcon data-icon="inline-start" />}
+        {copied === "code" ? "Copied" : "Copy code"}
       </Button>
       {canShare ? (
         <Button variant="outline" onClick={share}>
