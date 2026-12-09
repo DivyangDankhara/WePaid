@@ -7,6 +7,7 @@ import { PageHeader } from "@/ui/web/components/app/page-header";
 import { SectionCard } from "@/ui/web/components/app/section-card";
 import { SignOutButton } from "@/ui/web/components/onboarding/sign-out-button";
 import { AccountNameForm, ChangePasswordForm } from "@/ui/web/components/profile/account-forms";
+import { DeleteAccount } from "@/ui/web/components/profile/delete-account";
 import { LeaveHousehold } from "@/ui/web/components/profile/leave-household";
 import { ProfileForm } from "@/ui/web/components/settings/settings-forms";
 import { Badge } from "@/ui/web/components/ui/badge";
@@ -22,6 +23,7 @@ export const metadata: Metadata = { title: "Your profile" };
 export default async function ProfilePage() {
   const { user } = await requireUser();
   const ctx = await currentMember();
+  const ownerWithMembers = ctx?.member.role === "owner" && (await app.household.listMembers(ctx)).length > 1;
   return (
     <div className="flex flex-col gap-5 py-4">
       <div className="flex items-center gap-4">
@@ -57,6 +59,10 @@ export default async function ProfilePage() {
           <div className="text-sm text-muted-foreground">
             Signed in as {user.email} on this device. <SignOutButton />
           </div>
+        </SectionCard>
+
+        <SectionCard title="Delete account" className="lg:col-span-2">
+          <DeleteAccount email={user.email} ownerWithMembers={ownerWithMembers} />
         </SectionCard>
       </div>
     </div>

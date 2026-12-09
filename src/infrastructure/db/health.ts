@@ -1,6 +1,8 @@
 import "server-only";
 
 import { sql } from "drizzle-orm";
+// The migrations folder sits beside src/, outside every alias: the one path the layer rules can't name.
+// eslint-disable-next-line no-restricted-imports
 import journal from "../../../drizzle/meta/_journal.json";
 import { db } from "./client";
 

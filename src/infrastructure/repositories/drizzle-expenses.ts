@@ -1,9 +1,10 @@
 import "server-only";
 
-import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
 import type { ExpenseFilters, ExpenseRepository } from "@wepaid/core/application/ports/repositories";
 import { ITEM_CATEGORY_META } from "@wepaid/core/domain/constants";
 import { monthRange } from "@wepaid/core/domain/dates";
+import type { DateRange } from "@wepaid/core/domain/stats";
 import { db, schema } from "@/infrastructure/db/client";
 import { MIN_LABEL_USES, foldLabels } from "@/infrastructure/repositories/labels";
 import { containsText } from "@/infrastructure/repositories/like";
@@ -22,6 +23,12 @@ function conditions(householdId: string, f: ExpenseFilters) {
   if (f.q) conds.push(or(containsText(schema.expenses.label, f.q), containsText(schema.expenses.note, f.q))!);
   return and(...conds);
 }
+
+/** A date range as conditions (both ends inclusive, either may be open). */
+const dateRange = (range?: DateRange) => [
+  ...(range?.from ? [gte(schema.expenses.date, range.from)] : []),
+  ...(range?.to ? [lte(schema.expenses.date, range.to)] : []),
+];
 
 /** Participant rows for an expense. An empty list stores nothing — "everyone". */
 const participantRows = (expenseId: string, memberIds: string[]) => memberIds.map((memberId) => ({ expenseId, memberId }));
@@ -76,7 +83,8 @@ export const drizzleExpenses: ExpenseRepository = {
     const { participants, ...expense } = row;
     return { ...expense, participantMemberIds: participants.map((p) => p.memberId) };
   },
-  async rows(householdId) {
+  async rows(householdId, range) {
+    const where = and(eq(schema.expenses.householdId, householdId), ...dateRange(range));
     const rows = await db
       .select({
         id: schema.expenses.id,
@@ -87,7 +95,7 @@ export const drizzleExpenses: ExpenseRepository = {
         label: schema.expenses.label,
       })
       .from(schema.expenses)
-      .where(eq(schema.expenses.householdId, householdId));
+      .where(where);
 
     // One extra query rather than a join: most expenses have no participant
     // rows at all, and the aggregation needs them grouped by expense anyway.
@@ -95,11 +103,24 @@ export const drizzleExpenses: ExpenseRepository = {
       .select({ expenseId: schema.expenseParticipants.expenseId, memberId: schema.expenseParticipants.memberId })
       .from(schema.expenseParticipants)
       .innerJoin(schema.expenses, eq(schema.expenses.id, schema.expenseParticipants.expenseId))
-      .where(eq(schema.expenses.householdId, householdId));
+      .where(where);
 
     const byExpense = new Map<string, string[]>();
     for (const l of links) byExpense.set(l.expenseId, [...(byExpense.get(l.expenseId) ?? []), l.memberId]);
     return rows.map((r) => ({ ...r, participantIds: byExpense.get(r.id) ?? null }));
+  },
+  async itemTotals(householdId, range) {
+    const rows = await db
+      .select({
+        itemId: schema.expenses.itemId,
+        total: sql<number>`coalesce(sum(${schema.expenses.amountMinor}), 0)`,
+        count: sql<number>`count(*)`,
+        lastDate: sql<string>`max(${schema.expenses.date})`,
+      })
+      .from(schema.expenses)
+      .where(and(eq(schema.expenses.householdId, householdId), ...dateRange(range)))
+      .groupBy(schema.expenses.itemId);
+    return new Map(rows.map((r) => [r.itemId, { itemId: r.itemId, total: Number(r.total), count: Number(r.count), lastDate: r.lastDate }]));
   },
   // The expense row and its participant rows are written in one batch: libSQL
   // runs a batch as a single transaction, so a failure leaves neither behind and

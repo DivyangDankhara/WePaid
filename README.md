@@ -72,6 +72,28 @@ docker compose up -d --build
 
 The database lives in the `wepaid-data` volume; migrations apply on every start.
 
+> **`docker compose down -v` deletes that volume, and with it every expense.** Take a backup first.
+
+## Backups (self-hosted)
+
+The database is one SQLite file, but don't copy `wepaid.db` by hand while the app runs: recent writes sit in `wepaid.db-wal` until a checkpoint, so a plain copy can miss them or come out torn. Use the backup script, which takes a consistent snapshot through SQLite (`VACUUM INTO`) without stopping the app:
+
+```bash
+docker compose exec wepaid node scripts/backup.mjs                              # → /data/backups/wepaid-YYYYMMDD-HHMM.db
+docker compose cp wepaid:/data/backups ./backups                                # copy them off the volume
+```
+
+Outside Docker, `npm run db:backup` does the same for the `DATABASE_URL` in `.env` (pass a path after `--` to choose where). Keep copies off the machine, e.g. a nightly cron job that runs the two commands above.
+
+**Restore:** stop the app (`docker compose stop wepaid`), copy the backup over the database and remove the stale WAL files, then start it again:
+
+```bash
+docker compose run --rm --entrypoint sh -v "$PWD/backups:/backups" wepaid -c 'cp /backups/wepaid-YYYYMMDD-HHMM.db /data/wepaid.db && rm -f /data/wepaid.db-wal /data/wepaid.db-shm'
+docker compose start wepaid
+```
+
+On Vercel + Turso, backups are Turso's: see [docs/deploy.md](docs/deploy.md).
+
 ## One backend, web *and* mobile
 
 The project follows Clean Architecture (`domain → application → infrastructure → interface → ui`). The web UI is only one client. Every capability lives once in `packages/core/src/application/use-cases/` and is exposed twice: as thin Next.js server actions for the web, and as a JSON REST API under `/api/v1` for native apps and scripts. Native clients authenticate with a bearer token (`Authorization: Bearer …`, obtained from Better Auth sign-in) and get exactly the same numbers the web dashboards show — the summaries are shared read-models.
@@ -97,6 +119,7 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/v1/summary
 | `npm run db:migrate` | Apply migrations by hand (they also run on boot, and in `vercel-build` on Vercel) |
 | `npm run db:studio` | Drizzle Studio |
 | `npm run db:seed` | Demo data |
+| `npm run db:backup` | A consistent snapshot of a local SQLite database (see Backups) |
 
 ## How the numbers work
 

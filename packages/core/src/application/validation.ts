@@ -145,6 +145,10 @@ export const profileInput = z.object({
 });
 export type ProfileInput = z.input<typeof profileInput>;
 
+/** Deleting your account: typing your email is the confirmation. */
+export const deleteAccountInput = z.object({ confirmEmail: z.string().trim().toLowerCase().max(320) });
+export type DeleteAccountInput = z.input<typeof deleteAccountInput>;
+
 /** When a member started sharing the household's costs (owner-editable). Same window as an expense date. */
 export const memberSinceInput = z.object({ memberSince: entryDate });
 export type MemberSinceInput = z.input<typeof memberSinceInput>;

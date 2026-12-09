@@ -162,7 +162,7 @@ async function wipeDemo(demoIds: string[]): Promise<string[]> {
     const groups = await db.select().from(schema.friendGroups).where(inArray(schema.friendGroups.id, groupIds));
     const groupMembers = await db.select().from(schema.friendGroupMembers).where(inArray(schema.friendGroupMembers.groupId, groupIds));
     for (const g of groups) {
-      if (real([g.createdByUserId, ...groupMembers.filter((m) => m.groupId === g.id).map((m) => m.userId)])) {
+      if (real([...(g.createdByUserId ? [g.createdByUserId] : []), ...groupMembers.filter((m) => m.groupId === g.id).map((m) => m.userId)])) {
         problems.push(`group ${g.id} ("${g.name}") has non-demo members`);
       }
     }

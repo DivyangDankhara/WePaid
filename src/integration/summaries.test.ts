@@ -231,6 +231,17 @@ describe("no whole-history loads", () => {
       const personalCtx = await app.personal.withProfile(asha);
       await Promise.all([app.summaries.dashboard(ctx), app.summaries.personal(personalCtx)]);
       expect(rows).toHaveBeenCalledTimes(1);
+      // …and only the 12 months the chart draws; all-time figures are summed in the database.
+      expect(rows).toHaveBeenCalledWith(ctx.householdId, { from: "2025-10-01", to: "2026-09-30" });
+
+      // People reads only the range it shows; Items reads no rows at all.
+      rows.mockClear();
+      await app.summaries.people(ctx, "month");
+      expect(rows).toHaveBeenCalledWith(ctx.householdId, { from: "2026-09-01", to: "2026-09-30" });
+      rows.mockClear();
+      const overview = await app.summaries.items(ctx);
+      expect(rows).not.toHaveBeenCalled();
+      expect(overview.items.find((i) => i.item.id === otherId)).toMatchObject({ allTimeTotal: 90000, yearTotal: 90000 });
     } finally {
       rows.mockRestore();
     }

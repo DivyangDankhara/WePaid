@@ -132,7 +132,8 @@ export type FriendGroup = {
   name: string;
   emoji: string;
   currency: string;
-  createdByUserId: string;
+  /** null once the creator's account is gone; nothing depends on it. */
+  createdByUserId: string | null;
   createdAt: Date;
 };
 

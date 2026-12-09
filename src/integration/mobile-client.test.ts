@@ -226,6 +226,16 @@ describe("mobile v1 flow through @wepaid/core's client", () => {
     cookieJar.clear();
   });
 
+  it("deletes an account: a wrong confirmation is refused, then the token and the sign-in stop working", async () => {
+    const { api: temp, tokens } = client();
+    await temp.auth.signUp({ name: "Short Stay", email: "short-stay@mobile.test", password: "password-123" });
+    expect(await failure(temp.deleteAccount("someone@else.test"))).toMatchObject({ status: 400 });
+    await temp.deleteAccount("Short-Stay@mobile.test");
+    expect(await failure(temp.me())).toMatchObject({ status: 401 });
+    await tokens.set(null);
+    expect(await failure(temp.auth.signIn({ email: "short-stay@mobile.test", password: "password-123" }))).toMatchObject({ status: 401 });
+  });
+
   it("answers unknown API paths with the JSON error shape", async () => {
     const res = await nativeFetch(`${BASE}/api/v1/nope`, {});
     expect(res.status).toBe(404);

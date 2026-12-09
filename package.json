@@ -16,11 +16,13 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx scripts/seed.ts",
+    "db:backup": "node --env-file-if-exists=.env scripts/backup.mjs",
     "check": "npm run lint && npm run typecheck && npm test"
   },
   "dependencies": {
@@ -50,6 +52,7 @@
     "@types/node": "^24.13.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitest/coverage-v8": "^5.1.2",
     "dotenv": "^18.0.1",
     "drizzle-kit": "^0.31.10",
     "eslint": "^9.39.5",

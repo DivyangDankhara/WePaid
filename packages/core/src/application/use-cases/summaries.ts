@@ -280,11 +280,15 @@ export function createSummaryUseCases(repos: Repositories) {
     const zone = ctx.household.timeZone;
     const month = resolveMonth(monthKey, now, zone);
     const today = todayISO(now, zone);
-    const [allMembers, periods, items, rows] = await Promise.all([
+    // Only the 12 months the chart draws (which include 1 January and last month); all-time figures
+    // are summed in the database. Loading every expense ever made a busy household slower each month.
+    const window = { from: monthRange(shiftMonthKey(month, -11)).from, to: monthRange(month).to };
+    const [allMembers, periods, items, rows, everything] = await Promise.all([
       repos.members.listAll(ctx.householdId),
       repos.members.listPeriods(ctx.householdId),
       repos.items.list(ctx.householdId, { includeArchived: true }),
-      repos.expenses.rows(ctx.householdId),
+      repos.expenses.rows(ctx.householdId, window),
+      repos.expenses.aggregate(ctx.householdId),
     ]);
     const lastMonth = shiftMonthKey(month, -1);
     const range = monthRange(month);
@@ -307,8 +311,8 @@ export function createSummaryUseCases(repos: Repositories) {
       lastMonthToDateTotal,
       monthToDateDeltaPct: lastMonthToDateTotal > 0 ? Math.round(((monthTotal - lastMonthToDateTotal) / lastMonthToDateTotal) * 100) : null,
       yearTotal,
-      allTimeTotal: sumMinor(rows),
-      expenseCount: rows.length,
+      allTimeTotal: everything.total,
+      expenseCount: everything.count,
       itemCount: items.length,
       topItems: rankItems(itemTotals(rows, range))
         .slice(0, 6)
@@ -330,14 +334,14 @@ export function createSummaryUseCases(repos: Repositories) {
 
   /** Every item with this-year / all-time totals, for the Items screen. */
   async function items(ctx: MemberContext): Promise<ItemsOverview> {
-    const [list, rows] = await Promise.all([
-      repos.items.list(ctx.householdId, { includeArchived: true }),
-      repos.expenses.rows(ctx.householdId),
-    ]);
     const now = new Date();
     const zone = ctx.household.timeZone;
-    const year = itemTotals(rows, { from: startOfYearISO(now, zone), to: todayISO(now, zone) });
-    const all = itemTotals(rows);
+    // Summed in the database: the Items screen needs totals, not rows.
+    const [list, year, all] = await Promise.all([
+      repos.items.list(ctx.householdId, { includeArchived: true }),
+      repos.expenses.itemTotals(ctx.householdId, { from: startOfYearISO(now, zone), to: todayISO(now, zone) }),
+      repos.expenses.itemTotals(ctx.householdId),
+    ]);
     const overview = list.map((item) => ({
       item,
       yearTotal: year.get(item.id)?.total ?? 0,
@@ -413,7 +417,7 @@ export function createSummaryUseCases(repos: Repositories) {
       repos.members.listAll(ctx.householdId),
       repos.members.listPeriods(ctx.householdId),
       repos.items.list(ctx.householdId, { includeArchived: true }),
-      repos.expenses.rows(ctx.householdId),
+      repos.expenses.rows(ctx.householdId, range), // only the range shown
     ]);
     const members = allMembers.filter((m) => !m.leftAt);
     const totals = peopleTotals(rows, allMembers, periods, ctx.household.createdAt, range);

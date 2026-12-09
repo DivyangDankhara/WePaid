@@ -40,6 +40,8 @@ COPY --from=build --chown=wepaid:wepaid /app/.next/standalone ./
 COPY --from=build --chown=wepaid:wepaid /app/.next/static ./.next/static
 COPY --from=build --chown=wepaid:wepaid /app/public ./public
 COPY --from=build --chown=wepaid:wepaid /app/drizzle ./drizzle
+# `docker compose exec wepaid node scripts/backup.mjs`: a safe snapshot of /data/wepaid.db (see README).
+COPY --from=build --chown=wepaid:wepaid /app/scripts/backup.mjs ./scripts/backup.mjs
 USER wepaid
 VOLUME ["/data"]
 EXPOSE 3000

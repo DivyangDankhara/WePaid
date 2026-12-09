@@ -385,9 +385,11 @@ export const friendGroups = sqliteTable(
     name: text("name").notNull(),
     emoji: text("emoji").notNull(),
     currency: text("currency").notNull().default("INR"),
-    createdByUserId: text("created_by_user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    /**
+     * Who made it, for the record only (no rule depends on it). `set null`, never `cascade`: removing
+     * the creator's user row must not delete the group, and with it everyone's shared expenses.
+     */
+    createdByUserId: text("created_by_user_id").references(() => user.id, { onDelete: "set null" }),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
   },
   (t) => [index("friend_groups_creator_idx").on(t.createdByUserId)],

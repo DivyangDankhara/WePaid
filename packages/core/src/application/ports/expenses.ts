@@ -1,7 +1,7 @@
 /** Port: Household expenses. Implemented in src/infrastructure/repositories. */
 import type { ItemCategory } from "@wepaid/core/domain/constants";
 import type { Expense } from "@wepaid/core/domain/entities";
-import type { ExpenseRow } from "@wepaid/core/domain/stats";
+import type { DateRange, ExpenseRow, ItemTotal } from "@wepaid/core/domain/stats";
 
 export type ExpenseFilters = {
   itemId?: string;
@@ -29,7 +29,9 @@ export interface ExpenseRepository {
   list(householdId: string, filters?: ExpenseFilters): Promise<ExpenseWithRefs[]>;
   findById(id: string, householdId: string): Promise<(Expense & { participantMemberIds: string[] }) | null>;
   /** Slim rows for the pure aggregation functions. */
-  rows(householdId: string): Promise<ExpenseRow[]>;
+  rows(householdId: string, range?: DateRange): Promise<ExpenseRow[]>;
+  /** Total, count and latest date per item, summed in the database (the Items screen, all time or a range). */
+  itemTotals(householdId: string, range?: DateRange): Promise<Map<string, ItemTotal>>;
   /** Total and count of everything matching the same filters `list` uses (ignores limit/offset). */
   aggregate(householdId: string, filters?: ExpenseFilters): Promise<{ total: number; count: number }>;
   /**

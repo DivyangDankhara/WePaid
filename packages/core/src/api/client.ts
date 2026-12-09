@@ -95,6 +95,8 @@ export function createApi(config: HttpConfig) {
 
     /** First call after sign-in. `membership === null` ⇒ onboarding. */
     me: () => http.get<ApiMe>("/api/v1/me").then((r) => r.data),
+    /** Delete the signed-in account (typing its email confirms). The token stops working; sign out locally after. */
+    deleteAccount: (confirmEmail: string) => http.request<void>("/api/v1/me", { method: "DELETE", body: { confirmEmail } }).then(() => undefined),
 
     household: {
       get: () =>

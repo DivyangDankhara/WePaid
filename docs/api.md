@@ -80,6 +80,13 @@ GET /api/v1/me
 ```
 If `membership` is `null`, show onboarding (create or join). The personal ledger works regardless.
 
+### Deleting the account
+
+```http
+DELETE /api/v1/me   { confirmEmail }   → 204   (400 if confirmEmail isn't the account's email; 409 for an owner who still has members)
+```
+Typing the account's email is the confirmation. What goes: the personal ledger, friendships and requests, sign-in methods and every session (the bearer token stops working), and the name and email, replaced by "Former member" and a tombstone address. What other people keep, under "Former member": household expenses this person paid, shared expenses, settlements and group membership, so nobody else's totals or balances move. A household nobody else was ever in is deleted with everything in it; otherwise the person leaves it first, by the same rules as `POST /household/leave`.
+
 This is the only call an app needs on launch. It tells you who is signed in (a `401` means the stored token is dead, so show sign-in), whether to show onboarding, and the household's currency and time zone for formatting. Reference data (currencies, time zones, categories, emoji) ships in `@wepaid/core/domain/constants`; `/meta` serves the same for clients that can't import it.
 
 ## Household
@@ -97,7 +104,7 @@ POST   /api/v1/household/leave                    → 204  (owner must transfer 
                                                    last member out → 200 { inviteCode }: the code rotates, and this is the way back in
 GET    /api/v1/household/members?includeFormer=1  → [{ id, displayName, color, role, joinedAt, leftAt, isMe }]
 GET    /api/v1/household/members/me               → your member row
-PATCH  /api/v1/household/members/me               { displayName, color:"#rrggbb" }
+PATCH  /api/v1/household/members/me               { displayName, color:"#rrggbb" }   (color: one of MEMBER_COLORS, or the one you already have)
 DELETE /api/v1/household/members/:id              owner only → 204 (soft; history kept; the invite code rotates)
 POST   /api/v1/household/members/:id/transfer-ownership   owner only → 204 (409 if you are no longer the owner)
 PATCH  /api/v1/household/members/:id/member-since  { memberSince: "YYYY-MM-DD" }  owner only → 204
