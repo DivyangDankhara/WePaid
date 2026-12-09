@@ -148,6 +148,30 @@ describe("summary inputs", () => {
   });
 });
 
+describe("comparing with last month", () => {
+  it("compares a running month with the same days of last month, and a past month with all of it", async () => {
+    // Today is 23 Sep: August's 1–23 against September's 1–23.
+    await spend("u-asha", "100", "2026-08-10");
+    await spend("u-asha", "900", "2026-08-28");
+    await spend("u-asha", "150", "2026-09-05");
+    const now = await app.summaries.dashboard(ctx);
+    expect(now).toMatchObject({ lastMonthTotal: 100000, lastMonthToDateTotal: 10000, monthToDateDeltaPct: 50 });
+    expect(now.monthDeltaPct).toBe(-85); // the frozen whole-month figure is unchanged
+    const past = await app.summaries.dashboard(ctx, "2026-08");
+    expect(past.lastMonthToDateTotal).toBe(past.lastMonthTotal);
+  });
+
+  it("clamps to the length of a shorter last month", async () => {
+    vi.setSystemTime(new Date(2026, 2, 31, 12)); // 31 Mar: February has 28 days
+    try {
+      await spend("u-asha", "280", "2026-02-28");
+      expect((await app.summaries.dashboard(ctx)).lastMonthToDateTotal).toBe(28000);
+    } finally {
+      vi.setSystemTime(new Date(2026, 8, 23, 12));
+    }
+  });
+});
+
 describe("personal summary: paid for the household", () => {
   it("keeps what you paid after you leave", async () => {
     await spend("u-bharat", "300", "2026-09-10");

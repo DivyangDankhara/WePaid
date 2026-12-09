@@ -93,7 +93,15 @@ export type DashboardSummary = {
   monthTotal: number;
   lastMonth: string;
   lastMonthTotal: number;
+  /** Frozen for /api/v1: this month (so far, if it is the current one) against the whole of last month. */
   monthDeltaPct: number | null;
+  /**
+   * Last month up to the same day of the month, when `month` is still in progress (clamped to last
+   * month's length); otherwise the whole of last month. A fair base for "so far" comparisons.
+   */
+  lastMonthToDateTotal: number;
+  /** This month against `lastMonthToDateTotal`, so the 8th is compared with the 8th, not with a whole month. */
+  monthToDateDeltaPct: number | null;
   yearTotal: number;
   allTimeTotal: number;
   expenseCount: number;
@@ -282,6 +290,7 @@ export function createSummaryUseCases(repos: Repositories) {
     const range = monthRange(month);
     const monthTotal = sumMinor(filterRange(rows, range));
     const lastMonthTotal = sumMinor(filterRange(rows, monthRange(lastMonth)));
+    const lastMonthToDateTotal = sumMinor(filterRange(rows, sameDaysOf(lastMonth, month, today)));
     const yearTotal = sumMinor(filterRange(rows, yearToMonth(month)));
     const itemById = new Map(items.map((i) => [i.id, i]));
     return {
@@ -295,6 +304,8 @@ export function createSummaryUseCases(repos: Repositories) {
         lastMonthTotal > 0
           ? Math.round(((monthTotal - lastMonthTotal) / lastMonthTotal) * 100)
           : null,
+      lastMonthToDateTotal,
+      monthToDateDeltaPct: lastMonthToDateTotal > 0 ? Math.round(((monthTotal - lastMonthToDateTotal) / lastMonthToDateTotal) * 100) : null,
       yearTotal,
       allTimeTotal: sumMinor(rows),
       expenseCount: rows.length,
@@ -512,4 +523,16 @@ export function createSummaryUseCases(repos: Repositories) {
       timeZone: zone,
     };
   }
+}
+
+/**
+ * `previous` month's days that match the part of `month` already lived: up to today's day of the
+ * month (clamped to `previous`'s length) while `month` is in progress, or all of it once it is over.
+ */
+function sameDaysOf(previous: string, month: string, today: string) {
+  const full = monthRange(previous);
+  if (!today.startsWith(month)) return full;
+  const day = today.slice(8, 10);
+  const to = `${previous}-${day}` < full.to ? `${previous}-${day}` : full.to;
+  return { from: full.from, to };
 }

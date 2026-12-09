@@ -144,9 +144,14 @@ function ExpenseRow({
               {e.group.emoji} {e.group.name}
             </div>
           ) : null}
-          <div className="text-xs text-muted-foreground">
-            {iPaid ? "You" : e.paidBy.name} paid <span className="tnum whitespace-nowrap">{formatMoney(e.amountMinor, e.currency)}</span> ·{" "}
-            <span className="whitespace-nowrap">{e.shares.length} people</span>
+          <div className="flex min-w-0 text-xs text-muted-foreground">
+            <span className="truncate">{iPaid ? "You" : e.paidBy.name}</span>
+            {/* One piece, so its spaces survive the flex row; only the name gives way to a long one. */}
+            <span className="shrink-0 whitespace-pre">
+              {" paid "}
+              <span className="tnum">{formatMoney(e.amountMinor, e.currency)}</span>
+              {` · ${e.shares.length} people`}
+            </span>
           </div>
         </div>
         <div className="shrink-0 text-right">

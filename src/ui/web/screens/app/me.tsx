@@ -38,7 +38,7 @@ export default async function PersonalDashboardPage() {
   const budgetHint = overall.budget
     ? overall.pace === "over"
       ? `${formatMoney(-overall.remaining, currency)} over · ${overall.daysLeft} day${overall.daysLeft === 1 ? "" : "s"} left`
-      : `${formatMoney(overall.remaining, currency)} left · ${overall.daysLeft > 0 ? `${formatMoney(overall.perDayLeft, currency)} a day for ${overall.daysLeft} day${overall.daysLeft === 1 ? "" : "s"}` : "last day"}`
+      : `${formatMoney(overall.remaining, currency)} left · ${overall.daysLeft > 0 ? `${formatMoney(overall.perDayLeft, currency)} a day for the ${overall.daysLeft + 1} days left, including today` : "last day"}`
     : null;
 
   return (
@@ -78,18 +78,18 @@ export default async function PersonalDashboardPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <StatTile label="Last month" value={formatMoney(lastMonthTotal, currency)} hint={formatMonth(lastMonth)} />
+        <StatTile label="Last month" value={formatMoney(lastMonthTotal, currency, { round: true })} hint={formatMonth(lastMonth)} />
         {/* Never in a household: nothing paid for one, so no household tiles. After leaving, the last one counts. */}
         {householdCurrency !== null ? (
           <>
             <StatTile
               label="Paid for the household"
-              value={formatMoney(paidForHousehold, householdCurrency)}
+              value={formatMoney(paidForHousehold, householdCurrency, { round: true })}
               hint={`${formatMonth(thisMonth)} · shared things`}
             />
             <StatTile
               label="Total out of pocket"
-              value={sameCurrency ? formatMoney(monthTotal + paidForHousehold, currency) : "—"}
+              value={sameCurrency ? formatMoney(monthTotal + paidForHousehold, currency, { round: true }) : "—"}
               hint={sameCurrency ? "personal + household this month" : "ledgers use different currencies"}
               className="col-span-2 sm:col-span-1"
             />

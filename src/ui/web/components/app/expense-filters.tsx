@@ -8,7 +8,7 @@ import { NativeSelect, NativeSelectOption } from "@/ui/web/components/ui/native-
 import { formatMonthLong } from "@wepaid/core/domain/dates";
 
 /** Until the NativeSelect primitive is 16px on phones: iOS zooms into any field under 16px. */
-const SELECT = "max-md:[&>select]:text-base";
+const SELECT = "w-full max-md:[&>select]:text-base sm:w-auto";
 
 type Props = {
   items: { id: string; name: string; emoji: string }[];
@@ -22,11 +22,13 @@ type Props = {
 export function ExpenseFilters({ items, members, months, labels, fixedItemId }: Props) {
   const { params, q, setQ, setFilter: set, clear } = useUrlFilters();
 
-  const active = ["item", "member", "month", "label", "q"].filter((k) => params.get(k));
+  const active = ["item", "member", "month", "year", "label", "q"].filter((k) => params.get(k));
 
+  // Phones: the search on its own row, then the selects two by two (four ragged rows otherwise).
+  // Wider: one row, with the search capped so five controls fit beside each other.
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div className="relative min-w-40 flex-1 sm:max-w-xs">
+    <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
+      <div className="relative col-span-2 min-w-40 sm:flex-1 sm:max-w-xs lg:max-w-60">
         <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={q}
@@ -75,11 +77,7 @@ export function ExpenseFilters({ items, members, months, labels, fixedItemId }: 
         </NativeSelect>
       ) : null}
       {active.length ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={clear}
-        >
+        <Button variant="ghost" size="sm" onClick={clear} className="justify-self-start">
           <XIcon data-icon="inline-start" /> Clear
         </Button>
       ) : null}

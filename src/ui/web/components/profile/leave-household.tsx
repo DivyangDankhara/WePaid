@@ -1,5 +1,6 @@
 "use client";
 
+import { ACTION_FAILED, runAction } from "@/ui/web/lib/run-action";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -80,10 +81,10 @@ export function LeaveHousehold({ householdName, isOwner, othersCount }: Props) {
               variant="destructive"
               onClick={() =>
                 start(async () => {
-                  const res = await leaveHousehold();
+                  const res = await runAction(() => leaveHousehold(), ACTION_FAILED);
                   // A successful leave redirects — except for the last member, who gets the new code first.
                   if (!res) return;
-                  if (!res.ok) toast.error(res.error);
+                  if (!res.ok) toast.error(res.error, { id: res.error });
                   else if (res.data.inviteCode) {
                     setConfirmOpen(false);
                     setReturnCode(res.data.inviteCode);

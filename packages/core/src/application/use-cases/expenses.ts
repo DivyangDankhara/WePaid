@@ -103,6 +103,9 @@ export function createExpenseUseCases(repos: Repositories) {
     if (filters.month !== undefined && !isValidMonthKey(filters.month)) {
       throw badRequest("Use a month like 2026-09", { month: ["Use a month like 2026-09"] });
     }
+    if (filters.year !== undefined && !/^\d{4}$/.test(filters.year)) {
+      throw badRequest("Use a year like 2026", { year: ["Use a year like 2026"] });
+    }
     return filters;
   }
 
@@ -113,6 +116,10 @@ export function createExpenseUseCases(repos: Repositories) {
     /** Total + count for a filter (same conditions as `list`, so headers always match the rows). */
     async aggregate(ctx: MemberContext, filters: ExpenseFilters = {}) {
       return repos.expenses.aggregate(ctx.householdId, checkFilters(filters));
+    },
+    /** Each listed date's whole total and count under the same filters (a page may show only part of a day). */
+    async dayTotals(ctx: MemberContext, filters: ExpenseFilters, dates: string[]) {
+      return repos.expenses.dayTotals(ctx.householdId, { ...checkFilters(filters), limit: undefined, offset: undefined }, dates);
     },
     months: (ctx: MemberContext) => repos.expenses.months(ctx.householdId),
 

@@ -8,6 +8,8 @@ export type ExpenseFilters = {
   memberId?: string;
   /** YYYY-MM */
   month?: string;
+  /** YYYY: the calendar year (People's "This year" drills down with it). */
+  year?: string;
   /** Matched case-insensitively. */
   label?: string;
   /** Contained in the label or note, literally (no wildcards), case-insensitively. */
@@ -30,6 +32,11 @@ export interface ExpenseRepository {
   rows(householdId: string): Promise<ExpenseRow[]>;
   /** Total and count of everything matching the same filters `list` uses (ignores limit/offset). */
   aggregate(householdId: string, filters?: ExpenseFilters): Promise<{ total: number; count: number }>;
+  /**
+   * Total and count per date, for the given dates, under the same filters (ignores limit/offset):
+   * a page of the list shows a day's real total even when the day runs past the page.
+   */
+  dayTotals(householdId: string, filters: ExpenseFilters, dates: string[]): Promise<Record<string, { total: number; count: number }>>;
   /** Distinct YYYY-MM keys with data, newest first. */
   months(householdId: string): Promise<string[]>;
   /** `participantMemberIds` empty means "everyone" and stores no rows. Atomic: the row and its participants land together. */

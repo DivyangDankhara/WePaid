@@ -8,7 +8,7 @@ import { requirePersonal } from "@/interface/web/session";
 
 export const metadata: Metadata = { title: "Add personal expense" };
 
-export default async function NewPersonalExpensePage({ searchParams }: { searchParams: Promise<{ category?: string; amount?: string; date?: string }> }) {
+export default async function NewPersonalExpensePage({ searchParams }: { searchParams: Promise<{ category?: string; amount?: string; date?: string; label?: string }> }) {
   const ctx = await requirePersonal();
   const { profile } = ctx;
   const params = await searchParams;
@@ -26,6 +26,7 @@ export default async function NewPersonalExpensePage({ searchParams }: { searchP
         currency={profile.currency}
         defaultAmount={carried.amount}
         defaultDate={carried.date}
+        defaultLabel={carried.label}
         defaultCategoryId={category && categories.some((c) => c.id === category) ? category : undefined}
         redirectTo="/me"
       />

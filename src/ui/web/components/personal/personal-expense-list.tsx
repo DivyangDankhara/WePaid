@@ -1,5 +1,6 @@
 "use client";
 
+import { ACTION_FAILED, runAction } from "@/ui/web/lib/run-action";
 import { useRef, useState, useTransition } from "react";
 import { Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
@@ -153,9 +154,9 @@ export function PersonalExpenseList({ expenses, categories, labelSuggestions, cu
                           variant="destructive"
                           onClick={() =>
                             startDelete(async () => {
-                              const res = await deletePersonalExpense(editing.id);
+                              const res = await runAction(() => deletePersonalExpense(editing.id), ACTION_FAILED);
                               if (!res.ok) {
-                                toast.error(res.error);
+                                toast.error(res.error, { id: res.error });
                                 return;
                               }
                               toast.success("Expense deleted");

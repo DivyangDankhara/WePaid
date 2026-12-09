@@ -1,5 +1,6 @@
 "use client";
 
+import { runAction } from "@/ui/web/lib/run-action";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -44,9 +45,9 @@ export function PersonalBudgetForm({
   const label = (code: string) => CURRENCIES.find((c) => c.code === code)?.label ?? code;
 
   const save = async (values: PersonalBudgetInput) => {
-    const res = await updatePersonalBudget(values);
+    const res = await runAction(() => updatePersonalBudget(values));
     if (!res.ok) {
-      toast.error(res.error);
+      toast.error(res.error, { id: res.error });
       const budgetError = res.fieldErrors?.monthlyBudget?.[0];
       if (budgetError) form.setError("monthlyBudget", { message: budgetError });
       return;

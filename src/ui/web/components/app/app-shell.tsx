@@ -53,7 +53,7 @@ export function AppShell({
       </div>
 
       {/* Fixed in a corner, but early in the Tab order: the page's main action, before the page itself. */}
-      <AddFab />
+      <AddFab hasHousehold={hasHousehold} />
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/*

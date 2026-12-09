@@ -2,11 +2,16 @@ import { describe, expect, it } from "vitest";
 import { budgetStatus, categorySpend } from "./budget";
 
 describe("budgetStatus", () => {
+  it("doesn't call a bill paid on the 1st, or spend exactly on budget, a trend", () => {
+    expect(budgetStatus(3000000, 1500000, "2026-09", "2026-09-03").pace).toBe("under"); // rent on the 1st
+    expect(budgetStatus(3000000, 3000000, "2026-09", "2026-09-10").pace).toBe("under"); // on budget, not over
+    expect(budgetStatus(3000000, 1500000, "2026-09", "2026-09-07").pace).toBe("watch"); // a week in, it is a trend
+  });
   it("mid-month, under budget: remaining, per-day allowance and projection", () => {
     // 30-day month, day 10, ₹30,000 budget, ₹8,000 spent → projected ₹24,000
     const s = budgetStatus(3000000, 800000, "2026-09", "2026-09-10");
     expect(s).toMatchObject({ daysInMonth: 30, daysElapsed: 10, daysLeft: 20, remaining: 2200000, projected: 2400000, pace: "under" });
-    expect(s.perDayLeft).toBe(110000); // ₹1,100 — whole rupees
+    expect(s.perDayLeft).toBe(104700); // ₹22,000 over the 21 days left including today, in whole rupees
     expect(s.ratio).toBeCloseTo(800000 / 3000000);
   });
   it("trending over → watch; already over → over", () => {
@@ -24,18 +29,18 @@ describe("budgetStatus", () => {
     const s = budgetStatus(null, 12345, "2026-09", "2026-09-21");
     expect(s).toMatchObject({ budget: 0, ratio: 0, pace: "under", daysLeft: 9, perDayLeft: 0 });
   });
-  it("last day of month leaves no per-day allowance division by zero", () => {
-    const s = budgetStatus(1000, 100, "2026-09", "2026-09-30");
+  it("on the last day of the month, what is left is today's allowance", () => {
+    const s = budgetStatus(100000, 10000, "2026-09", "2026-09-30");
     expect(s.daysLeft).toBe(0);
-    expect(s.perDayLeft).toBe(0);
+    expect(s.perDayLeft).toBe(90000);
   });
 });
 
 describe("budgetStatus per-day rounding", () => {
   it("rounds the daily allowance down to a whole unit", () => {
-    // ₹1,000 left over 3 days → ₹333.33 → ₹333
-    const s = budgetStatus(200000, 100000, "2026-09", "2026-09-27");
-    expect(s.daysLeft).toBe(3);
+    // ₹1,000 left over 3 days (the 28th–30th, today included) → ₹333.33 → ₹333
+    const s = budgetStatus(200000, 100000, "2026-09", "2026-09-28");
+    expect(s.daysLeft).toBe(2);
     expect(s.perDayLeft).toBe(33300);
   });
 });

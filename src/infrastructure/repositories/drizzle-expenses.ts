@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import type { ExpenseFilters, ExpenseRepository } from "@wepaid/core/application/ports/repositories";
 import { ITEM_CATEGORY_META } from "@wepaid/core/domain/constants";
 import { monthRange } from "@wepaid/core/domain/dates";
@@ -17,6 +17,7 @@ function conditions(householdId: string, f: ExpenseFilters) {
     const { from, to } = monthRange(f.month);
     conds.push(sql`${schema.expenses.date} between ${from} and ${to}`);
   }
+  if (f.year) conds.push(sql`${schema.expenses.date} between ${`${f.year}-01-01`} and ${`${f.year}-12-31`}`);
   if (f.label) conds.push(sql`lower(${schema.expenses.label}) = lower(${f.label})`);
   if (f.q) conds.push(or(containsText(schema.expenses.label, f.q), containsText(schema.expenses.note, f.q))!);
   return and(...conds);
@@ -49,6 +50,15 @@ export const drizzleExpenses: ExpenseRepository = {
       .from(schema.expenses)
       .where(conditions(householdId, f));
     return { total: Number(row.total), count: Number(row.count) };
+  },
+  async dayTotals(householdId, f, dates) {
+    if (dates.length === 0) return {};
+    const rows = await db
+      .select({ date: schema.expenses.date, total: sql<number>`coalesce(sum(${schema.expenses.amountMinor}), 0)`, count: sql<number>`count(*)` })
+      .from(schema.expenses)
+      .where(and(conditions(householdId, f), inArray(schema.expenses.date, [...new Set(dates)])))
+      .groupBy(schema.expenses.date);
+    return Object.fromEntries(rows.map((r) => [r.date, { total: Number(r.total), count: Number(r.count) }]));
   },
   async months(householdId) {
     const rows = await db

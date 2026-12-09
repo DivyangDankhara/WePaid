@@ -1,5 +1,6 @@
 "use client";
 
+import { ACTION_FAILED, runAction } from "@/ui/web/lib/run-action";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Undo2Icon } from "lucide-react";
@@ -18,9 +19,9 @@ export function DeleteSettlementButton({ id, summary }: { id: string; summary: s
       cancelLabel="Keep it"
       destructive
       onConfirm={async () => {
-        const res = await deleteSettlement(id);
+        const res = await runAction(() => deleteSettlement(id), ACTION_FAILED);
         if (!res.ok) {
-          toast.error(res.error);
+          toast.error(res.error, { id: res.error });
           return false;
         }
         toast.success("Settlement removed");

@@ -41,7 +41,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/ui/web/components/u
 import { Input } from "@/ui/web/components/ui/input";
 import { NativeSelect } from "@/ui/web/components/ui/native-select";
 import { Spinner } from "@/ui/web/components/ui/spinner";
-import { runAction } from "@/ui/web/lib/run-action";
+import { ACTION_FAILED, runAction } from "@/ui/web/lib/run-action";
 import { focusPageHeading } from "@/ui/web/lib/focus-page";
 
 type Person = { userId: string; name: string; color: string; viaHousehold?: boolean };
@@ -88,7 +88,7 @@ export function RequestActions({ friendshipId, incoming }: { friendshipId: strin
     const res = await runAction(() => (incoming ? respondToFriendRequest(friendshipId, accept) : removeFriend(friendshipId)));
     if (!res.ok) {
       setBusy(false);
-      return toast.error(res.error);
+      return toast.error(res.error, { id: res.error });
     }
     toast.success(incoming ? (accept ? "Friend added" : "Request declined") : "Request cancelled");
     startRefresh(() => router.refresh());
@@ -124,9 +124,9 @@ export function RemoveFriendButton({ friendshipId, name }: { friendshipId: strin
       cancelLabel="Keep"
       destructive
       onConfirm={async () => {
-        const res = await removeFriend(friendshipId);
+        const res = await runAction(() => removeFriend(friendshipId), ACTION_FAILED);
         if (!res.ok) {
-          toast.error(res.error);
+          toast.error(res.error, { id: res.error });
           return false;
         }
         toast.success(`${name} removed`);
@@ -231,8 +231,8 @@ export function SettleUpForm({
         action: {
           label: "Undo",
           onClick: async () => {
-            const undone = await deleteSettlement(id);
-            if (!undone.ok) return toast.error(undone.error);
+            const undone = await runAction(() => deleteSettlement(id), ACTION_FAILED);
+            if (!undone.ok) return toast.error(undone.error, { id: undone.error });
             toast.success("Settlement removed");
             router.refresh();
             focusPageHeading();
@@ -496,9 +496,9 @@ function DeleteGroupButton({ id, name }: { id: string; name: string }) {
       cancelLabel="Keep it"
       destructive
       onConfirm={async () => {
-        const res = await deleteGroup(id);
+        const res = await runAction(() => deleteGroup(id), ACTION_FAILED);
         if (!res.ok) {
-          toast.error(res.error);
+          toast.error(res.error, { id: res.error });
           return false;
         }
         toast.success("Group deleted");

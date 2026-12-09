@@ -60,7 +60,7 @@ export { ApiClientError, memoryTokenStore } from "./http";
 export type * from "./types";
 
 type ListQuery = { limit?: number; offset?: number };
-export type ExpenseListQuery = ListQuery & { item?: string; member?: string; month?: string; label?: string; q?: string };
+export type ExpenseListQuery = ListQuery & { item?: string; member?: string; month?: string; year?: string; label?: string; q?: string };
 export type PersonalExpenseListQuery = ListQuery & { category?: string; month?: string; q?: string };
 export type SharedExpenseListQuery = ListQuery & { group?: string; with?: string; month?: string; q?: string };
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { ACTION_FAILED, runAction } from "@/ui/web/lib/run-action";
 import { handleRadioGroupKeyDown, radioTabIndex } from "@/ui/web/components/app/radio-group-keys";
 import { registerWithDefault } from "@/ui/web/lib/register-with-default";
 import { useState, useSyncExternalStore, useTransition } from "react";
@@ -71,8 +72,8 @@ export function HouseholdForm({
   const locked = allowedCurrencies.length < CURRENCIES.length;
 
   const save = async (values: HouseholdInput) => {
-    const res = await updateHousehold(values);
-    if (!res.ok) toast.error(res.error);
+    const res = await runAction(() => updateHousehold(values));
+    if (!res.ok) toast.error(res.error, { id: res.error });
     else {
       toast.success("Household updated");
       form.reset(values);
@@ -267,8 +268,8 @@ export function InviteCode({
                 disabled={pending}
                 onClick={() =>
                   start(async () => {
-                    const res = await regenerateInviteCode();
-                    if (!res.ok) toast.error(res.error);
+                    const res = await runAction(() => regenerateInviteCode(), ACTION_FAILED);
+                    if (!res.ok) toast.error(res.error, { id: res.error });
                     else {
                       setCode(res.data.code);
                       toast.success("New invite code — the old one no longer works");
@@ -363,8 +364,8 @@ export function MembersList({
                       disabled={pending}
                       onClick={() =>
                         start(async () => {
-                          const res = await transferOwnership(m.id);
-                          if (!res.ok) toast.error(res.error);
+                          const res = await runAction(() => transferOwnership(m.id), ACTION_FAILED);
+                          if (!res.ok) toast.error(res.error, { id: res.error });
                           else toast.success(`${m.displayName} is now the owner`);
                         })
                       }
@@ -394,8 +395,8 @@ export function MembersList({
                       variant="destructive"
                       onClick={() =>
                         start(async () => {
-                          const res = await removeMember(m.id);
-                          if (!res.ok) toast.error(res.error);
+                          const res = await runAction(() => removeMember(m.id), ACTION_FAILED);
+                          if (!res.ok) toast.error(res.error, { id: res.error });
                           else toast.success(`${m.displayName} removed · new invite code ${res.data.inviteCode}`);
                         })
                       }
@@ -426,7 +427,7 @@ function MemberSinceEditor({ member }: { member: SettingsMember }) {
     defaultValues: { memberSince: member.since ?? todayISO() },
   });
   const onSubmit = form.handleSubmit(async (values) => {
-    const res = await setMemberSince(member.id, values);
+    const res = await runAction(() => setMemberSince(member.id, values));
     if (!res.ok) {
       const message = res.fieldErrors?.memberSince?.[0] ?? res.error;
       form.setError("memberSince", { message });
@@ -488,8 +489,8 @@ export function ProfileForm({ displayName, color }: { displayName: string; color
   const current = useWatch({ control: form.control, name: "color" });
   const name = useWatch({ control: form.control, name: "displayName" });
   const onSubmit = form.handleSubmit(async (values) => {
-    const res = await updateProfile(values);
-    if (!res.ok) toast.error(res.error);
+    const res = await runAction(() => updateProfile(values));
+    if (!res.ok) toast.error(res.error, { id: res.error });
     else {
       toast.success("Profile updated");
       form.reset(values);

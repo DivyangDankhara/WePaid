@@ -1,5 +1,6 @@
 "use client";
 
+import { ACTION_FAILED, runAction } from "@/ui/web/lib/run-action";
 import { useRef, useState, useTransition } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -122,9 +123,9 @@ export function CategoryManager({
           disabled={pending}
           onClick={() =>
             start(async () => {
-              const res = await setCategoryArchived(c.id, !c.isArchived);
+              const res = await runAction(() => setCategoryArchived(c.id, !c.isArchived), ACTION_FAILED);
               if (!res.ok) {
-                toast.error(res.error);
+                toast.error(res.error, { id: res.error });
                 return;
               }
               toast.success(c.isArchived ? `${c.name} is back` : `${c.name} archived`);
@@ -178,8 +179,8 @@ export function CategoryManager({
                 const target = deleting;
                 if (!target) return;
                 start(async () => {
-                  const res = await deleteCategory(target.id);
-                  if (!res.ok) toast.error(res.error);
+                  const res = await runAction(() => deleteCategory(target.id), ACTION_FAILED);
+                  if (!res.ok) toast.error(res.error, { id: res.error });
                   else toast.success(`${target.name} deleted`);
                   setDeleting(null);
                 });
@@ -231,7 +232,7 @@ function CategoryDialog({
   const onSubmit = form.handleSubmit(async (values) => {
     const res = isEdit ? await updateCategory(category.id, values) : await createCategory(values);
     if (!res.ok) {
-      toast.error(res.error);
+      toast.error(res.error, { id: res.error });
       return;
     }
     toast.success(isEdit ? "Category updated" : `${values.name} added`);

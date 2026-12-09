@@ -5,11 +5,14 @@ import { useRouter } from "next/navigation";
 import { cn } from "cn";
 
 const HREF = { household: "/expenses/new", personal: "/me/expenses/new" } as const;
-const FIELDS = { household: { amount: "amount", date: "date" }, personal: { amount: "p-amount", date: "p-date" } } as const;
+const FIELDS = {
+  household: { amount: "amount", date: "date", label: "label" },
+  personal: { amount: "p-amount", date: "p-date", label: "p-label" },
+} as const;
 
 /**
  * Switch between the household and personal add-expense forms. Two links (with the current one
- * marked), not tabs: each goes to its own page. What you already typed, the amount and the date,
+ * marked), not tabs: each goes to its own page. What you already typed, the amount, label and date,
  * goes with you, so starting at the pump and then flipping to Personal loses nothing.
  */
 export function LedgerSwitch({ current }: { current: "household" | "personal" }) {
@@ -21,7 +24,10 @@ export function LedgerSwitch({ current }: { current: "household" | "personal" })
     const value = (id: string) => (document.getElementById(id) as HTMLInputElement | null)?.value.trim() ?? "";
     const amount = value(FIELDS[current].amount);
     const date = value(FIELDS[current].date);
-    const query = [amount && `amount=${encodeURIComponent(amount)}`, date && `date=${encodeURIComponent(date)}`].filter(Boolean).join("&");
+    const label = value(FIELDS[current].label);
+    const query = [amount && `amount=${encodeURIComponent(amount)}`, label && `label=${encodeURIComponent(label)}`, date && `date=${encodeURIComponent(date)}`]
+      .filter(Boolean)
+      .join("&");
     if (!query) return;
     e.preventDefault();
     router.push(`${HREF[to]}?${query}`);

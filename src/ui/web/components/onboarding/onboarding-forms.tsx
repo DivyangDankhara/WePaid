@@ -1,5 +1,6 @@
 "use client";
 
+import { runAction } from "@/ui/web/lib/run-action";
 import { registerWithDefault } from "@/ui/web/lib/register-with-default";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -57,7 +58,7 @@ function CreateForm() {
   const onSubmit = form.handleSubmit(async (values) => {
     setServerError(null);
     // The household's "today" follows the zone of whoever sets it up; the owner can change it in Settings.
-    const res = await createHousehold({ ...values, timeZone: browserTimeZone() });
+    const res = await runAction(() => createHousehold({ ...values, timeZone: browserTimeZone() }));
     // A successful create redirects server-side; we only get here on failure.
     if (res && !res.ok) setServerError(res.error);
   });
@@ -114,7 +115,7 @@ function JoinForm({ initialCode, autoFocus }: { initialCode: string; autoFocus: 
   // real characters before the schema strips the spacing. What gets submitted is the normalised code.
   const onSubmit = form.handleSubmit(async (values) => {
     setServerError(null);
-    const res = await joinHousehold(values);
+    const res = await runAction(() => joinHousehold(values));
     if (res && !res.ok) setServerError(res.error);
   });
 

@@ -7,6 +7,7 @@ const listQuery = z.object({
   item: z.string().optional(),
   member: z.string().optional(),
   month: z.string().refine(isValidMonthKey, "Use a month like 2026-09").optional(),
+  year: z.string().regex(/^\d{4}$/, "Use a year like 2026").optional(),
   label: z.string().optional(),
   q: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(500).default(100),
@@ -16,7 +17,7 @@ const listQuery = z.object({
 /** Newest first, with item and payer embedded. */
 export const listExpenses = withMember(async (ctx, req) => {
   const f = parseQuery(req, listQuery);
-  const rows = await app.expenses.list(ctx, { itemId: f.item, memberId: f.member, month: f.month, label: f.label, q: f.q, limit: f.limit + 1, offset: f.offset });
+  const rows = await app.expenses.list(ctx, { itemId: f.item, memberId: f.member, month: f.month, year: f.year, label: f.label, q: f.q, limit: f.limit + 1, offset: f.offset });
   return json(req, rows.slice(0, f.limit), { headers: { "X-Has-More": rows.length > f.limit ? "1" : "0" } });
 });
 /** Body: { itemId, paidByMemberId, amount: "1500" | "1,500.50", date: "YYYY-MM-DD", label?, note?, participantMemberIds? } */

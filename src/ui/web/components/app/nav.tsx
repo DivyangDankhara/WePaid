@@ -2,7 +2,7 @@
 
 import { useEffect, useId } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BoxesIcon,
   ChevronLeftIcon,
@@ -232,7 +232,7 @@ function MeIcon({ me, active }: { me: Me; active: boolean }) {
  */
 export function BottomTabs({ friendRequests = 0, me, hasHousehold = true }: NavCounts & { me: Me; hasHousehold?: boolean }) {
   const pathname = usePathname();
-  const ledger = ledgerFor(pathname);
+  const ledger = ledgerFor(pathname, hasHousehold);
   const current = activeTabFor(pathname);
   const counts = { friendRequests };
   const mePage: NavLink = { href: ME_PAGE, label: "Me", icon: personal[0].icon };
@@ -260,7 +260,7 @@ export function BottomTabs({ friendRequests = 0, me, hasHousehold = true }: NavC
         {left.map(tab)}
         <div className="flex flex-1 items-center justify-center">
           <Link
-            href={addHrefFor(pathname)}
+            href={addHrefFor(pathname, hasHousehold)}
             aria-label={ADD_LABEL[ledger]}
             // On a form page the sticky Save row sits right on the bar, so the "+" stays inside it
             // instead of rising over the row's buttons.
@@ -322,12 +322,17 @@ if (typeof window !== "undefined") window.addEventListener("popstate", () => (po
 export function TopBarStart({ householdName }: { householdName: string | null }) {
   const pathname = usePathname();
   const router = useRouter();
+  const search = useSearchParams();
   useEffect(() => {
     visits.record(pathname, { back: poppedHistory });
     poppedHistory = false;
   }, [pathname]);
+  // Opened with filters from another page: a drill-down, which gets a way back (see backFor). The log
+  // records this page after rendering, so until then the page before it is the log's last entry.
+  const before = visits.current() === pathname ? visits.previous() : visits.current();
+  const drilledIn = search.size > 0 && before !== undefined && before !== pathname;
 
-  const back = backFor(pathname);
+  const back = backFor(pathname, { drilledIn });
   if (!back) {
     return (
       <Link href={householdName === null ? "/me" : "/home"} className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg">
@@ -361,15 +366,15 @@ export function TopBarStart({ householdName }: { householdName: string | null })
  * Desktop: the add button floats at the bottom right, over the page, and follows the ledger you are
  * in. Phones and tablets have the round "+" in the middle of the tab bar instead. Form pages hide it.
  */
-export function AddFab() {
+export function AddFab({ hasHousehold = true }: { hasHousehold?: boolean }) {
   const pathname = usePathname();
   if (isFormPage(pathname)) return null;
   return (
     <Link
-      href={addHrefFor(pathname)}
+      href={addHrefFor(pathname, hasHousehold)}
       className="fixed right-[max(2rem,var(--safe-right))] bottom-[max(2rem,var(--safe-bottom))] z-40 hidden h-12 items-center gap-2 rounded-full bg-primary pr-5 pl-4 text-sm font-semibold text-primary-foreground shadow-lg shadow-foreground/15 ring-1 ring-foreground/5 transition-[transform,background-color] hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0 lg:inline-flex"
     >
-      <PlusIcon className="size-5" strokeWidth={2.5} /> {ADD_LABEL[ledgerFor(pathname)]}
+      <PlusIcon className="size-5" strokeWidth={2.5} /> {ADD_LABEL[ledgerFor(pathname, hasHousehold)]}
     </Link>
   );
 }

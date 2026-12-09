@@ -12,7 +12,7 @@ import { requireMember } from "@/interface/web/session";
 
 export const metadata: Metadata = { title: "Add expense" };
 
-export default async function NewExpensePage({ searchParams }: { searchParams: Promise<{ item?: string; amount?: string; date?: string }> }) {
+export default async function NewExpensePage({ searchParams }: { searchParams: Promise<{ item?: string; amount?: string; date?: string; label?: string }> }) {
   const ctx = await requireMember();
   const { household, member } = ctx;
   const params = await searchParams;
@@ -52,6 +52,7 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
           currentMemberId={member.id}
           defaultAmount={carried.amount}
           defaultDate={carried.date}
+          defaultLabel={carried.label}
           defaultItemId={defaultItemId && items.some((i) => i.id === defaultItemId) ? defaultItemId : undefined}
           redirectTo={defaultItemId ? `/items/${defaultItemId}` : "/home"}
         />

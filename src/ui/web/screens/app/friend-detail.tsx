@@ -38,11 +38,11 @@ export default async function FriendDetailPage({
   return (
     <div className="flex flex-col gap-6 py-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <MemberAvatar name={friend.name} color={friend.color} size="lg" />
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{friend.name}</h1>
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">{friend.name}</h1>
+            <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
               {friend.email}
               {friend.viaHousehold ? <Badge variant="outline">Household</Badge> : null}
             </div>

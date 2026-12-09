@@ -3,7 +3,11 @@
  */
 import { monthRange } from "@wepaid/core/domain/dates";
 
-/** under = fine · watch = trending to finish over budget · over = already over */
+/**
+ * under = fine · watch = trending to finish over budget · over = already over.
+ * "watch" waits for the first week (a bill paid on the 1st is not a trend) and never fires
+ * while spend is exactly on budget.
+ */
 export type Pace = "under" | "watch" | "over";
 
 export type BudgetStatus = {
@@ -17,12 +21,18 @@ export type BudgetStatus = {
   /** Days elapsed including today (1..daysInMonth); full month when viewing a past month. */
   daysElapsed: number;
   daysLeft: number;
-  /** What you can spend per remaining day and still land on budget (0 if over or no days left). */
+  /**
+   * What you can spend per day, today included, and still land on budget (0 if over, or the month
+   * is over). On the last day it is everything that is left.
+   */
   perDayLeft: number;
   /** Straight-line projection of month-end spend from the pace so far. */
   projected: number;
   pace: Pace;
 };
+
+/** Before this day of the month a run-rate says nothing: one weekly shop or the rent looks like a trend. */
+export const PACE_FROM_DAY = 7;
 
 function daysIn(monthKey: string) {
   return Number(monthRange(monthKey).to.slice(-2));
@@ -48,11 +58,13 @@ export function budgetStatus(
   const remaining = b - spent;
   const projected = daysElapsed > 0 ? Math.round((spent / daysElapsed) * daysInMonth) : 0;
   const ratio = b > 0 ? spent / b : 0;
-  const perDayLeft = b > 0 && daysLeft > 0 && remaining > 0 ? Math.floor(remaining / daysLeft / unit) * unit : 0;
+  // Today can still be spent, so it counts as one of the days the remainder covers.
+  const spendableDays = daysElapsed > 0 && daysElapsed <= daysInMonth && todayMonth === monthKey ? daysLeft + 1 : daysLeft;
+  const perDayLeft = b > 0 && spendableDays > 0 && remaining > 0 ? Math.floor(remaining / spendableDays / unit) * unit : 0;
 
   let pace: Pace = "under";
   if (b > 0 && spent > b) pace = "over";
-  else if (b > 0 && projected > b) pace = "watch";
+  else if (b > 0 && spent < b && daysElapsed >= PACE_FROM_DAY && projected > b) pace = "watch";
 
   return { budget: b, spent, remaining, ratio, daysInMonth, daysElapsed, daysLeft, perDayLeft, projected, pace };
 }

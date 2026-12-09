@@ -36,6 +36,8 @@ export type ExistingExpense = {
   participantMemberIds?: string[];
   /** Names for the participants, so someone who has since left can still be shown. */
   participants?: { memberId: string; displayName: string; color: string }[];
+  /** The payer's name, so a payer who has since left can still be shown (and kept). */
+  paidBy?: { id: string; displayName: string; color: string };
 };
 
 type Props = {
@@ -49,6 +51,7 @@ type Props = {
   /** Carried over from the personal form by the ledger switch. */
   defaultAmount?: string;
   defaultDate?: string;
+  defaultLabel?: string;
   /** Where to go after a successful create. Defaults to the item page. */
   redirectTo?: string;
   onDone?: () => void;
@@ -66,6 +69,7 @@ export function ExpenseForm({
   defaultItemId,
   defaultAmount,
   defaultDate,
+  defaultLabel,
   redirectTo,
   onDone,
   onDirtyChange,
@@ -92,6 +96,10 @@ export function ExpenseForm({
   const departed: FormMember[] = (expense?.participants ?? [])
     .filter((p) => !allIds.includes(p.memberId))
     .map((p) => ({ id: p.memberId, displayName: p.displayName, color: p.color }));
+  // A payer who has since left stays a choice on their own expense: without it no chip was
+  // selected, and once another was picked the real payer could not be put back.
+  const formerPayer = expense?.paidBy && !allIds.includes(expense.paidBy.id) ? expense.paidBy : null;
+  const payerChoices: (FormMember & { left?: boolean })[] = formerPayer ? [...members, { ...formerPayer, left: true }] : members;
 
   const today = useToday();
   const form = useForm<ExpenseInput>({
@@ -101,7 +109,7 @@ export function ExpenseForm({
       paidByMemberId: expense?.paidByMemberId ?? currentMemberId,
       amount: expense ? toInputValue(expense.amountMinor, currency) : (defaultAmount ?? ""),
       date: expense?.date ?? defaultDate ?? "",
-      label: expense?.label ?? "",
+      label: expense?.label ?? defaultLabel ?? "",
       note: expense?.note ?? "",
     },
   });
@@ -314,9 +322,9 @@ export function ExpenseForm({
                   role="radiogroup"
                   aria-labelledby={`${ids}-payer`}
                   className="flex flex-wrap gap-2"
-                  onKeyDown={(e) => handleRadioGroupKeyDown(e, members.map((m) => m.id), field.value || undefined, field.onChange)}
+                  onKeyDown={(e) => handleRadioGroupKeyDown(e, payerChoices.map((m) => m.id), field.value || undefined, field.onChange)}
                 >
-                  {members.map((m, index) => {
+                  {payerChoices.map((m, index) => {
                     const selected = field.value === m.id;
                     return (
                       <button
@@ -324,7 +332,7 @@ export function ExpenseForm({
                         type="button"
                         role="radio"
                         aria-checked={selected}
-                        tabIndex={radioTabIndex(selected, index, members.some((x) => x.id === field.value))}
+                        tabIndex={radioTabIndex(selected, index, payerChoices.some((x) => x.id === field.value))}
                         onClick={() => field.onChange(m.id)}
                         className={cn(
                           "inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition-all touch:min-h-11 touch:pl-1.5",
@@ -333,6 +341,7 @@ export function ExpenseForm({
                       >
                         <MemberAvatar name={m.displayName} color={m.color} size="sm" />
                         {m.id === currentMemberId ? "Me" : m.displayName}
+                        {m.left ? <span className="font-normal opacity-70"> (left)</span> : null}
                       </button>
                     );
                   })}

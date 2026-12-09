@@ -131,7 +131,7 @@ GET    /api/v1/items/:id/summary?month=YYYY-MM
 ## Household expenses
 
 ```http
-GET    /api/v1/expenses?item=&member=&month=YYYY-MM&label=&q=&limit=&offset=
+GET    /api/v1/expenses?item=&member=&month=YYYY-MM&year=YYYY&label=&q=&limit=&offset=
        → [{ id, itemId, paidByMemberId, amountMinor, date, label, note, createdByMemberId, createdAt, updatedAt,
             item: { id, name, emoji }, paidBy: { id, displayName, color },
             participants: [{ memberId, displayName, color }] }]   (newest first; X-Has-More)
@@ -163,7 +163,7 @@ Any active member can edit or delete any household expense (trust-based househol
 
 ```http
 GET /api/v1/summary?month=YYYY-MM
-→ { currency, month, today, monthTotal, lastMonth, lastMonthTotal, monthDeltaPct, yearTotal, allTimeTotal, expenseCount, itemCount,
+→ { currency, month, today, monthTotal, lastMonth, lastMonthTotal, monthDeltaPct, lastMonthToDateTotal, monthToDateDeltaPct, yearTotal, allTimeTotal, expenseCount, itemCount,
     topItems: [{ itemId, name, emoji, total, count, share }],
     people: { total, fairShare, prorated,
               members: [{ memberId, displayName, color, role, former, since, leftOn, paid, fairShare, delta, share, presence }] },
@@ -179,6 +179,8 @@ GET /api/v1/people?range=month|year|all
 `members` includes **former members** who paid or owed something in the range (`former: true`, `leftOn`). Members are listed in join order, active members first. A leaver keeps their share of everything from while they were a member, so nobody else's past share moves when someone leaves.
 
 `fairShare` is worked out **per expense, not per period**: every expense is split equally between the people it was for — its `participants` when some were recorded, otherwise everyone who was in the household that day. So someone who joined in December owes nothing toward March's insurance, and nobody owes a share of a meal they were not at. `presence` (the fraction of the period they were a member) is still reported for display. `delta = paid − fairShare`; positive means ahead. The deltas across the listed members always sum to zero. The top-level `fairShare` is the average share of the members involved in the period.
+
+`monthDeltaPct` compares `monthTotal` with the whole of last month, even while `month` is still running (kept as it was for existing clients). For a fair comparison use `monthToDateDeltaPct`, which compares it with `lastMonthToDateTotal`: last month up to the same day of the month while `month` is the current one (clamped to last month's length), otherwise the whole of last month. Both are `null` when their base is 0.
 
 `/items/:id/summary` takes the same `?month`, and `yearTotal` runs from 1 January to the end of that month. `ownership.since` is the earlier of the purchase date and the first expense.
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { ACTION_FAILED, runAction } from "@/ui/web/lib/run-action";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Trash2Icon } from "lucide-react";
@@ -18,9 +19,9 @@ export function DeleteSharedExpenseButton({ id, then = "/friends" }: { id: strin
       cancelLabel="Keep it"
       destructive
       onConfirm={async () => {
-        const res = await deleteSharedExpense(id);
+        const res = await runAction(() => deleteSharedExpense(id), ACTION_FAILED);
         if (!res.ok) {
-          toast.error(res.error);
+          toast.error(res.error, { id: res.error });
           return false;
         }
         toast.success("Expense deleted");

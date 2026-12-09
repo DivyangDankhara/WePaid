@@ -34,6 +34,11 @@ type Props = {
   hideItem?: boolean;
   /** The household's zone, so "Today" means the same day on the server and in the browser. */
   timeZone?: string;
+  /**
+   * Each date's whole total and count (from the server). Without it a day header adds up only the
+   * rows passed in, which is wrong for a short teaser list or a day split across pages.
+   */
+  dayTotals?: Record<string, { total: number; count: number }>;
   className?: string;
 };
 
@@ -46,6 +51,7 @@ export function ExpenseList({
   currentMemberId,
   hideItem,
   timeZone,
+  dayTotals,
   className,
 }: Props) {
   const [editing, setEditing] = useState<ListExpense | null>(null);
@@ -68,8 +74,13 @@ export function ExpenseList({
         {groups.map((g) => (
           <section key={g.date}>
             <header className="flex items-baseline justify-between px-1 pb-1.5 text-xs text-muted-foreground">
-              <span className="font-medium">{relativeDay(g.date, undefined, timeZone)}</span>
-              <Money minor={g.total} currency={currency} />
+              <span className="font-medium">
+                {relativeDay(g.date, undefined, timeZone)}
+                {(dayTotals?.[g.date]?.count ?? 0) > g.rows.length ? (
+                  <span className="font-normal"> · showing {g.rows.length} of {dayTotals![g.date].count}</span>
+                ) : null}
+              </span>
+              <Money minor={dayTotals?.[g.date]?.total ?? g.total} currency={currency} />
             </header>
             <ul className="divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
               {g.rows.map((e) => (
@@ -89,23 +100,24 @@ export function ExpenseList({
                         {e.label ?? (hideItem ? "Expense" : e.item.name)}
                         {e.note ? <span className="font-normal text-muted-foreground"> · {e.note}</span> : null}
                       </div>
-                      <div className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                      {/* The item name gives way (with an ellipsis) before the payer does. */}
+                      <div className="flex min-w-0 items-center gap-1.5 overflow-hidden text-xs text-muted-foreground">
                         {!hideItem ? (
                           <>
-                            {e.label ? <span>{e.item.name}</span> : null}
-                            {e.label ? <span aria-hidden>·</span> : null}
+                            {e.label ? <span className="min-w-0 truncate">{e.item.name}</span> : null}
+                            {e.label ? <span aria-hidden className="shrink-0">·</span> : null}
                           </>
                         ) : null}
-                        <span className="inline-flex items-center gap-1">
+                        <span className="inline-flex max-w-[60%] shrink-0 items-center gap-1">
                           {!hideItem ? (
                             <MemberAvatar name={e.paidBy.displayName} color={e.paidBy.color} size="xs" />
                           ) : null}
-                          {e.paidBy.id === currentMemberId ? "You" : e.paidBy.displayName}
+                          <span className="truncate">{e.paidBy.id === currentMemberId ? "You" : e.paidBy.displayName}</span>
                         </span>
                         {e.participants?.length ? (
                           <>
-                            <span aria-hidden>·</span>
-                            <span className="inline-flex items-center gap-1">
+                            <span aria-hidden className="shrink-0">·</span>
+                            <span className="inline-flex shrink-0 items-center gap-1">
                               <span className="flex -space-x-1">
                                 {e.participants.slice(0, 4).map((p) => (
                                   <MemberAvatar

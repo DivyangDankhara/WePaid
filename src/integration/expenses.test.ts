@@ -358,3 +358,24 @@ describe("'everyone' means the people there on the expense's date", () => {
     expect(stored.map((r) => r.memberId)).toContain(kid.id);
   });
 });
+
+describe("list filters and day totals", () => {
+  const add = (amount: string, date: string) => app.expenses.create(ctx, { itemId, paidByMemberId: ids["u-me"], amount, date });
+
+  it("filters by calendar year, and refuses a malformed one", async () => {
+    await add("100", "2025-12-31");
+    await add("200", "2026-01-01");
+    await add("400", "2026-09-20");
+    expect(await app.expenses.aggregate(ctx, { year: "2026" })).toEqual({ total: 60000, count: 2 });
+    await expect(app.expenses.list(ctx, { year: "26" })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("gives a day's whole total even when only part of the day is on the page", async () => {
+    await add("100", "2026-09-20");
+    await add("200", "2026-09-20");
+    await add("400", "2026-09-19");
+    const page = await app.expenses.list(ctx, { limit: 1 });
+    const totals = await app.expenses.dayTotals(ctx, { limit: 1 }, page.map((e) => e.date));
+    expect(totals).toEqual({ "2026-09-20": { total: 30000, count: 2 } });
+  });
+});

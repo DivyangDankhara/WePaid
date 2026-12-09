@@ -38,10 +38,10 @@ export default async function GroupDetailPage({
   return (
     <div className="flex flex-col gap-6 py-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <span className="text-3xl">{group.emoji}</span>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{group.name}</h1>
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">{group.name}</h1>
             <p className="text-sm text-muted-foreground">
               {group.members.length} {group.members.length === 1 ? "person" : "people"} ·{" "}
               {group.members.map((m) => (m.userId === ctx.userId ? "you" : m.name)).join(", ")}

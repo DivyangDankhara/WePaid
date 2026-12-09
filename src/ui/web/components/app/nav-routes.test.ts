@@ -23,11 +23,24 @@ describe("tabs and sections", () => {
   });
 
   it("adds to the ledger you are in; your page holds your money, so it adds a personal expense", () => {
-    expect(addHrefFor("/items/i1")).toBe("/expenses/new");
+    expect(addHrefFor("/items")).toBe("/expenses/new");
     expect(addHrefFor("/me/categories")).toBe("/me/expenses/new");
     expect(addHrefFor("/account")).toBe("/me/expenses/new");
     expect(addHrefFor("/settings")).toBe("/expenses/new");
-    expect(addHrefFor("/friends/groups/g1")).toBe("/friends/new");
+    expect(addHrefFor("/friends")).toBe("/friends/new");
+    expect(addHrefFor("/friends/expenses/e1")).toBe("/friends/new");
+  });
+
+  it("adds to the thing you are looking at: an item, a friend, a group", () => {
+    expect(addHrefFor("/items/i1")).toBe("/expenses/new?item=i1");
+    expect(addHrefFor("/friends/u1")).toBe("/friends/new?with=u1");
+    expect(addHrefFor("/friends/groups/g1")).toBe("/friends/new?group=g1");
+  });
+
+  it("with no household, the household pages add to your own ledger", () => {
+    expect(addHrefFor("/profile", false)).toBe("/me/expenses/new");
+    expect(addHrefFor("/onboarding", false)).toBe("/me/expenses/new");
+    expect(addHrefFor("/friends", false)).toBe("/friends/new");
   });
 });
 
@@ -62,6 +75,12 @@ describe("backFor", () => {
     expect(backFor("/friends/groups/new")?.href).toBe("/friends");
     expect(backFor("/items/new")?.href).toBe("/items");
     expect(backFor("/items/i1/edit")).toEqual({ href: "/items/i1", label: "Back", mode: "back" });
+  });
+
+  it("gives a filtered list opened from another page a way back", () => {
+    expect(backFor("/expenses", { drilledIn: true })).toEqual({ href: "/home", label: "Back", mode: "back" });
+    expect(backFor("/me/expenses", { drilledIn: true })).toEqual({ href: "/me", label: "Back", mode: "back" });
+    expect(backFor("/expenses")).toBeNull();
   });
 });
 

@@ -31,6 +31,8 @@ export default async function DashboardPage() {
     app.summaries.personal(ctx),
   ]);
   const labelSuggestions = labels.byItem;
+  // Recent shows 8 rows: a day's header still gives that day's whole total.
+  const recentDayTotals = await app.expenses.dayTotals(ctx, {}, recent.map((e) => e.date));
   const personalMonth = personal.monthTotal;
   const maxItem = summary.topItems[0]?.total ?? 0;
   const people = summary.people;
@@ -91,6 +93,57 @@ export default async function DashboardPage() {
     );
   }
 
+  // Items but nothing spent yet: a wall of ₹0 tiles says nothing. Show the next step instead.
+  if (summary.expenseCount === 0) {
+    const steps = [
+      { done: true, label: `Add the things you share (${summary.itemCount} so far)` },
+      { done: false, label: "Record the first expense" },
+      { done: members.length > 1, label: "Invite the rest of the household" },
+    ];
+    return (
+      <div className="flex flex-col gap-6 py-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Welcome to {household.name}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Your items are ready. Add the first thing someone paid for.</p>
+        </div>
+        <ol className="flex flex-col gap-2 rounded-xl bg-card p-4 text-sm ring-1 ring-foreground/10">
+          {steps.map((step) => (
+            <li key={step.label} className="flex items-center gap-2.5">
+              <span
+                aria-hidden
+                className={`inline-flex size-5 shrink-0 items-center justify-center rounded-full text-xs ${step.done ? "bg-positive text-background" : "ring-1 ring-input"}`}
+              >
+                {step.done ? "✓" : ""}
+              </span>
+              <span className={step.done ? "text-muted-foreground" : "font-medium"}>
+                <span className="sr-only">{step.done ? "Done: " : "To do: "}</span>
+                {step.label}
+              </span>
+            </li>
+          ))}
+        </ol>
+        <Button className="self-start" render={<Link href="/expenses/new" />}>
+          <PlusIcon data-icon="inline-start" /> Add the first expense
+        </Button>
+        {invite}
+      </div>
+    );
+  }
+
+  // Like for like: while the month is running, the 8th is compared with last month's first 8 days,
+  // not with all of it (which read "−100%" on every 1st).
+  const inProgress = summary.today.startsWith(summary.month);
+  const lastName = formatMonth(summary.lastMonth).split(" ")[0];
+  const delta = summary.monthToDateDeltaPct;
+  const change = delta === null ? "" : delta === 0 ? "level with" : `${delta > 0 ? "up" : "down"} ${Math.abs(delta)}% on`;
+  const comparison = inProgress
+    ? summary.lastMonthToDateTotal === 0
+      ? `So far · nothing by this point in ${lastName}`
+      : `So far · ${change} ${money(summary.lastMonthToDateTotal)} by this point in ${lastName}`
+    : summary.lastMonthToDateTotal === 0
+      ? "Nothing recorded the month before"
+      : `${change} ${lastName} (${money(summary.lastMonthToDateTotal)})`.replace(/^./, (c) => c.toUpperCase());
+
   return (
     <div className="flex flex-col gap-6 py-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -100,13 +153,7 @@ export default async function DashboardPage() {
             <span className="sr-only">Household spending in {formatMonthLong(summary.month)}: </span>
             {money(summary.monthTotal)}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {summary.monthDeltaPct === null
-              ? summary.lastMonthTotal === 0
-                ? "Nothing recorded last month"
-                : ""
-              : `${summary.monthDeltaPct > 0 ? "+" : ""}${summary.monthDeltaPct}% vs ${formatMonth(summary.lastMonth)} (${money(summary.lastMonthTotal)})`}
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground">{comparison}</p>
         </div>
         {/* No add button here: on wide screens it floats at the bottom right (AddFab), on phones it is the tab bar's "+". */}
       </div>
@@ -224,6 +271,7 @@ export default async function DashboardPage() {
             currency={currency}
             currentMemberId={member.id}
             timeZone={household.timeZone}
+            dayTotals={recentDayTotals}
           />
         )}
       </section>

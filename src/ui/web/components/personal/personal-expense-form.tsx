@@ -39,13 +39,14 @@ type Props = {
   /** Carried over from the household form by the ledger switch. */
   defaultAmount?: string;
   defaultDate?: string;
+  defaultLabel?: string;
   redirectTo?: string;
   onDone?: () => void;
   /** Told whenever the form gains or loses unsaved changes (edit sheets ask before discarding them). */
   onDirtyChange?: (dirty: boolean) => void;
 };
 
-export function PersonalExpenseForm({ categories, labelSuggestions, currency, expense, defaultCategoryId, defaultAmount, defaultDate, redirectTo, onDone, onDirtyChange }: Props) {
+export function PersonalExpenseForm({ categories, labelSuggestions, currency, expense, defaultCategoryId, defaultAmount, defaultDate, defaultLabel, redirectTo, onDone, onDirtyChange }: Props) {
   const router = useRouter();
   const ids = useId();
   const isEdit = !!expense;
@@ -59,7 +60,7 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
       categoryId: expense?.categoryId ?? defaultCategoryId ?? "",
       amount: expense ? toInputValue(expense.amountMinor, currency) : (defaultAmount ?? ""),
       date: expense?.date ?? defaultDate ?? "",
-      label: expense?.label ?? "",
+      label: expense?.label ?? defaultLabel ?? "",
       note: expense?.note ?? "",
     },
   });

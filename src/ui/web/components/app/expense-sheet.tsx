@@ -1,5 +1,6 @@
 "use client";
 
+import { ACTION_FAILED, runAction } from "@/ui/web/lib/run-action";
 import { useRef, useState, useTransition } from "react";
 import { Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
@@ -101,9 +102,9 @@ export function ExpenseSheet({ expense, onOpenChange, items, members, labelSugge
                         variant="destructive"
                         onClick={() =>
                           startDelete(async () => {
-                            const res = await deleteExpense(expense.id);
+                            const res = await runAction(() => deleteExpense(expense.id), ACTION_FAILED);
                             if (!res.ok) {
-                              toast.error(res.error);
+                              toast.error(res.error, { id: res.error });
                               return;
                             }
                             toast.success("Expense deleted");
