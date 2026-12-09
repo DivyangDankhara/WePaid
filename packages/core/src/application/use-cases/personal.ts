@@ -6,7 +6,7 @@ import type { PersonalExpenseFilters, Repositories } from "@wepaid/core/applicat
 import { categoryInput, personalBudgetInput, personalExpenseInput } from "@wepaid/core/application/validation";
 import { booleanArg, idArg } from "@wepaid/core/application/use-cases/args";
 import { CURRENCIES } from "@wepaid/core/domain/constants";
-import { DEFAULT_TIME_ZONE, isValidMonthKey } from "@wepaid/core/domain/dates";
+import { DEFAULT_TIME_ZONE, canonicalTimeZone, isValidMonthKey, isValidTimeZone } from "@wepaid/core/domain/dates";
 import type { PersonalCategory, PersonalExpense, PersonalProfile } from "@wepaid/core/domain/entities";
 import { minorUnitsFor } from "@wepaid/core/domain/money";
 
@@ -23,9 +23,13 @@ export function ledgerHousehold(memberships: MemberWithHousehold[]): MemberWithH
   return memberships.find((m) => !m.leftAt) ?? memberships.at(-1) ?? null;
 }
 
-/** The time zone of the personal ledger (see `ledgerHousehold`). */
-export function ledgerTimeZone(memberships: MemberWithHousehold[]): string {
-  return ledgerHousehold(memberships)?.household.timeZone ?? DEFAULT_TIME_ZONE;
+/**
+ * The time zone "today" follows in the personal ledger: the household you are in; else your own
+ * (reported by your device); else the last household you were in; else the default.
+ */
+export function ledgerTimeZone(memberships: MemberWithHousehold[], ownZone?: string | null): string {
+  const current = memberships.find((m) => !m.leftAt);
+  return current?.household.timeZone ?? ownZone ?? ledgerHousehold(memberships)?.household.timeZone ?? DEFAULT_TIME_ZONE;
 }
 
 export function createPersonalUseCases(repos: Repositories) {
@@ -76,8 +80,15 @@ export function createPersonalUseCases(repos: Repositories) {
     },
 
     /** The zone that decides "today" in your ledger; works with or without a household. */
-    async timeZone(user: UserContext): Promise<string> {
-      return ledgerTimeZone(await repos.members.listByUser(user.userId));
+    async timeZone(ctx: PersonalContext): Promise<string> {
+      return ledgerTimeZone(await repos.members.listByUser(ctx.userId), ctx.profile.timeZone);
+    },
+
+    /** Your device's zone, for "today" when you are in no household. Unknown zones are ignored. */
+    async rememberTimeZone(ctx: PersonalContext, zone: unknown): Promise<void> {
+      if (typeof zone !== "string" || !isValidTimeZone(zone)) return;
+      const canonical = canonicalTimeZone(zone);
+      if (canonical !== ctx.profile.timeZone) await repos.personal.updateProfile(ctx.userId, { timeZone: canonical });
     },
 
     // --- Expenses ---
@@ -193,7 +204,7 @@ export function createPersonalUseCases(repos: Repositories) {
             ? null
             : Math.round(ctx.profile.monthlyBudgetMinor * 10 ** (minorUnitsFor(data.currency) - minorUnitsFor(from)))
           : parseOptionalAmountOrThrow(data.monthlyBudget, data.currency, "monthlyBudget");
-      return repos.personal.updateProfile(ctx.userId, { monthlyBudgetMinor, currency: data.currency });
+      return repos.personal.updateProfile(ctx.userId, { monthlyBudgetMinor, currency: data.currency, ...(data.timeZone ? { timeZone: data.timeZone } : {}) });
     },
 
     /** Currencies the ledger may switch to now: any while nothing is recorded, otherwise the same number of decimals. */

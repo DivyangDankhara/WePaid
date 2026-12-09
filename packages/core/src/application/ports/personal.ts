@@ -14,7 +14,7 @@ export type PersonalExpenseWithCategory = PersonalExpense & { category: { id: st
 
 export interface PersonalRepository {
   ensureProfile(userId: string, defaultCurrency: string): Promise<PersonalProfile>;
-  updateProfile(userId: string, patch: Partial<Pick<PersonalProfile, "currency" | "monthlyBudgetMinor">>): Promise<PersonalProfile>;
+  updateProfile(userId: string, patch: Partial<Pick<PersonalProfile, "currency" | "monthlyBudgetMinor" | "timeZone">>): Promise<PersonalProfile>;
   listCategories(userId: string, opts?: { includeArchived?: boolean }): Promise<PersonalCategory[]>;
   findCategory(id: string, userId: string): Promise<PersonalCategory | null>;
   countCategories(userId: string): Promise<number>;

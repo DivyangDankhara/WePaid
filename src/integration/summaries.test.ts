@@ -169,18 +169,26 @@ describe("personal ledger without a household", () => {
     await db.update(schema.households).set({ timeZone: "Europe/London" }).where(eq(schema.households.id, ctx.householdId));
     const bharatPersonal = await app.personal.withProfile(bharat);
     expect((await app.summaries.personal(bharatPersonal)).timeZone).toBe("Europe/London");
-    expect(await app.personal.timeZone(bharat)).toBe("Europe/London");
+    expect(await app.personal.timeZone(bharatPersonal)).toBe("Europe/London");
 
     await app.household.leave((await app.household.membershipOf(bharat))!);
     expect((await app.summaries.personal(bharatPersonal)).timeZone).toBe("Europe/London");
-    expect(await app.personal.timeZone(bharat)).toBe("Europe/London");
+    expect(await app.personal.timeZone(bharatPersonal)).toBe("Europe/London");
 
     const loner = userOf("u-loner", "Loner");
     await db.insert(schema.user).values({ id: loner.userId, name: loner.user.name, email: loner.user.email });
     const lonerPersonal = await app.personal.withProfile(loner);
     const summary = await app.summaries.personal(lonerPersonal);
     expect(summary).toMatchObject({ timeZone: "Asia/Kolkata", householdCurrency: null, paidForHousehold: 0, currency: "INR" });
-    expect(await app.personal.timeZone(loner)).toBe("Asia/Kolkata");
+    expect(await app.personal.timeZone(lonerPersonal)).toBe("Asia/Kolkata");
+
+    // Once their device reports its zone, that is "today" for them (not India time).
+    await app.personal.rememberTimeZone(lonerPersonal, "America/New_York");
+    const lonerNY = await app.personal.withProfile(loner);
+    expect(await app.personal.timeZone(lonerNY)).toBe("America/New_York");
+    expect((await app.summaries.personal(lonerNY)).timeZone).toBe("America/New_York");
+    await app.personal.rememberTimeZone(lonerNY, "Not/AZone"); // ignored
+    expect((await app.personal.withProfile(loner)).profile.timeZone).toBe("America/New_York");
   });
 });
 

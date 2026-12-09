@@ -463,7 +463,7 @@ export function createSummaryUseCases(repos: Repositories) {
     const memberships = await repos.members.listByUser(ctx.userId);
     const current = ledgerHousehold(memberships);
     const now = new Date();
-    const zone = ledgerTimeZone(memberships);
+    const zone = ledgerTimeZone(memberships, ctx.profile.timeZone);
     const month = resolveMonth(monthKey, now, zone);
     const today = todayISO(now, zone);
     const range = monthRange(month);

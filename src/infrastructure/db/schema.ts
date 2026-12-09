@@ -291,6 +291,8 @@ export const personalProfiles = sqliteTable("personal_profiles", {
   currency: text("currency").notNull().default("INR"),
   /** Overall monthly budget in minor units; null = not set. */
   monthlyBudgetMinor: integer("monthly_budget_minor"),
+  /** The person's own time zone (from their device), for "today" when they are in no household. */
+  timeZone: text("time_zone"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
 });
 

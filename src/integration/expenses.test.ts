@@ -3,6 +3,7 @@
  * panipuri, dad and bro didn't" case. It is still household spend and still
  * shows in the household ledger; only the fair share narrows.
  */
+import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => {
@@ -339,5 +340,21 @@ describe("argument types", () => {
       await expect(app.expenses.delete(ctx, id as never)).rejects.toMatchObject({ status: 400 });
     }
     expect(await app.expenses.aggregate(ctx, {})).toMatchObject({ count: 1 });
+  });
+});
+
+describe("'everyone' means the people there on the expense's date", () => {
+  it("stores today's whole household by name on an expense dated before someone joined", async () => {
+    // Everyone in the household before Kid joins; the expense is dated before that.
+    await db.insert(schema.user).values({ id: "u-kid", name: "Kid", email: "kid@demo.local" }).onConflictDoNothing();
+    // Kid joins a month after the household started (a same-day joiner would count as a founder).
+    vi.setSystemTime(new Date(Date.now() + 30 * 86_400_000));
+    await app.household.join(userOf("u-kid", "Kid"), { code: ctx.household.inviteCode });
+    const kid = (await app.household.listMembers(ctx)).find((m) => m.userId === "u-kid")!;
+    const everyoneToday = (await app.household.listMembers(ctx)).map((m) => m.id);
+    const created = await app.expenses.create(ctx, { ...panipuri(everyoneToday), date: "2026-01-05" });
+    const stored = await db.select().from(schema.expenseParticipants).where(eq(schema.expenseParticipants.expenseId, created.id));
+    // Kid was not in the household on 5 Jan, so "no rows" (whoever was there then) would leave Kid out.
+    expect(stored.map((r) => r.memberId)).toContain(kid.id);
   });
 });

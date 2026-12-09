@@ -208,6 +208,8 @@ export type CategoryInput = z.input<typeof categoryInput>;
 export const personalBudgetInput = z.object({
   monthlyBudget: optionalAmount,
   currency: currencyCode,
+  /** Optional: your device's zone, for "today" when you are in no household. */
+  timeZone: z.string().trim().refine(isValidTimeZone, "Pick a real time zone, e.g. Asia/Kolkata").transform(canonicalTimeZone).optional(),
 });
 export type PersonalBudgetInput = z.input<typeof personalBudgetInput>;
 

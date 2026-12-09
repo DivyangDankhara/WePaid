@@ -73,6 +73,8 @@ export type PersonalProfile = {
   userId: string;
   currency: string;
   monthlyBudgetMinor: number | null;
+  /** IANA zone from the person's device; null until a client reports it. */
+  timeZone: string | null;
   createdAt: Date;
 };
 

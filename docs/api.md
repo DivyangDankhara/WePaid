@@ -259,7 +259,7 @@ A settlement is an edge pointing the opposite way to an expense, so it pays a ba
 
 ```http
 GET    /api/v1/me/profile                 → { userId, currency, monthlyBudgetMinor }
-PATCH  /api/v1/me/profile                 { monthlyBudget?: "25000", currency }   monthlyBudget left out = unchanged; null or "" = no budget
+PATCH  /api/v1/me/profile                 { monthlyBudget?: "25000", currency, timeZone? }   monthlyBudget left out = unchanged; null or "" = no budget. timeZone: the device's IANA zone; "today" in the personal ledger follows it when you are in no household
        (409 when switching to a currency with a different number of decimals once personal expenses or budgets exist —
         amounts are relabelled, not converted)
 GET    /api/v1/me/categories?includeArchived=1
