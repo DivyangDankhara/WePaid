@@ -93,7 +93,7 @@ export function PersonalExpenseList({ expenses, categories, labelSuggestions, cu
                   <button
                     type="button"
                     onClick={() => setEditing(e)}
-                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/50"
+                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/50 focus-visible:-outline-offset-2"
                   >
                     <ItemEmoji emoji={e.category.emoji} size="sm" />
                     <div className="min-w-0 flex-1">
@@ -132,7 +132,9 @@ export function PersonalExpenseList({ expenses, categories, labelSuggestions, cu
                   labelSuggestions={labelSuggestions}
                   currency={currency}
                   onDone={close}
-                  onDirtyChange={(d) => (dirty.current = d)}
+                  onDirtyChange={(d) => {
+                  dirty.current = d;
+                }}
                 />
                 <div className="mt-6 border-t pt-4">
                   <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>

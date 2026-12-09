@@ -47,7 +47,7 @@ test("exact shares must reconcile before the expense can be saved", async ({ pag
   await page.goto("/friends/new");
   await page.getByLabel("Amount").fill("1000");
   await page.getByRole("button", { name: /^Rahul Nair$/ }).click();
-  await page.getByRole("tab", { name: "Exact amounts" }).click();
+  await page.getByRole("radio", { name: "Exact amounts" }).click();
 
   await page.getByLabel(/Share for Rahul Nair/).fill("100");
   await expect(page.getByText(/still to assign/)).toBeVisible();

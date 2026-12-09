@@ -241,6 +241,24 @@ describe("ownership and the invite code", () => {
   });
 });
 
+describe("member colours", () => {
+  it("accepts only palette colours, but keeps one a member already has", async () => {
+    await expect(app.household.updateProfile(ctx, { displayName: "Asha", color: "#ffffff" })).rejects.toMatchObject({ status: 400 });
+    const updated = await app.household.updateProfile(ctx, { displayName: "Asha", color: "#E87BA4" });
+    expect(updated.color).toBe("#e87ba4");
+    // A colour from before the rule can be kept while the name changes.
+    await db.update(schema.members).set({ color: "#123456" });
+    const legacy = await app.household.updateProfile(await refresh(asha), { displayName: "Asha K", color: "#123456" });
+    expect(legacy).toMatchObject({ displayName: "Asha K", color: "#123456" });
+  });
+
+  it("gives a joiner a free colour, then the least-used one", async () => {
+    await app.household.join(bharat, { code });
+    const b = await refresh(bharat);
+    expect(b.member.color).not.toBe(ctx.member.color);
+  });
+});
+
 describe("argument types (server actions can send anything)", () => {
   it("rejects a member id that is not a string with a 400, not a crash", async () => {
     for (const bad of [42, {}, null, "", "x".repeat(65)] as unknown as string[]) {

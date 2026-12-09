@@ -1,5 +1,6 @@
 "use client";
 
+import { IconPicker } from "@/ui/web/components/app/icon-picker";
 import { useState, useTransition, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
@@ -439,24 +440,8 @@ export function GroupForm({
       </Field>
 
       <Field>
-        <FieldLabel>Icon</FieldLabel>
-        <div className="flex flex-wrap gap-1.5">
-          {GROUP_EMOJI.map((e) => (
-            <button
-              key={e}
-              type="button"
-              onClick={() => setEmoji(e)}
-              aria-pressed={emoji === e}
-              aria-label={`Icon ${e}`}
-              className={cn(
-                "inline-flex size-10 items-center justify-center rounded-lg border text-xl transition-colors",
-                emoji === e ? "border-foreground bg-muted" : "hover:bg-muted",
-              )}
-            >
-              {e}
-            </button>
-          ))}
-        </div>
+        <FieldLabel id="group-icon-label">Icon</FieldLabel>
+        <IconPicker icons={GROUP_EMOJI} value={emoji} onChange={setEmoji} label="Icon" />
       </Field>
 
       <Field>
@@ -474,7 +459,7 @@ export function GroupForm({
                   aria-pressed={on}
                   onClick={() => setMemberIds((prev) => (on ? prev.filter((id) => id !== p.userId) : [...prev, p.userId]))}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition-colors",
+                    "inline-flex items-center gap-1.5 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition-colors touch:min-h-11 touch:pl-1.5",
                     on ? "border-foreground bg-foreground text-background" : "border-border hover:bg-muted",
                   )}
                 >

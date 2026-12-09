@@ -116,7 +116,7 @@ export function Landing() {
         style={{ paddingTop: "var(--safe-top)" }}
       >
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:px-8">
-          <Link href="/" aria-label="WePaid home">
+          <Link href="/" aria-label="WePaid home" className="touch:inline-flex touch:min-h-11 touch:items-center">
             <Logo />
           </Link>
           <nav className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">

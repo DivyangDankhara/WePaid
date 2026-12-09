@@ -5,16 +5,19 @@ import { EmptyState } from "@/ui/web/components/app/empty-state";
 import { ExpenseForm } from "@/ui/web/components/app/expense-form";
 import { PageHeader } from "@/ui/web/components/app/page-header";
 import { LedgerSwitch } from "@/ui/web/components/personal/ledger-switch";
+import { carriedEntry } from "@/ui/web/lib/carried-entry";
 import { Button } from "@/ui/web/components/ui/button";
 import { app } from "@/interface/app";
 import { requireMember } from "@/interface/web/session";
 
 export const metadata: Metadata = { title: "Add expense" };
 
-export default async function NewExpensePage({ searchParams }: { searchParams: Promise<{ item?: string }> }) {
+export default async function NewExpensePage({ searchParams }: { searchParams: Promise<{ item?: string; amount?: string; date?: string }> }) {
   const ctx = await requireMember();
   const { household, member } = ctx;
-  const { item: defaultItemId } = await searchParams;
+  const params = await searchParams;
+  const { item: defaultItemId } = params;
+  const carried = carriedEntry(params);
 
   // Most recently used first — at the pump you want the car chip under your thumb.
   const [members, ordered, labels] = await Promise.all([app.household.listMembers(ctx), app.items.listByRecency(ctx), app.expenses.labels(ctx)]);
@@ -47,6 +50,8 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
           labelSuggestions={labelSuggestions}
           currency={household.currency}
           currentMemberId={member.id}
+          defaultAmount={carried.amount}
+          defaultDate={carried.date}
           defaultItemId={defaultItemId && items.some((i) => i.id === defaultItemId) ? defaultItemId : undefined}
           redirectTo={defaultItemId ? `/items/${defaultItemId}` : "/home"}
         />

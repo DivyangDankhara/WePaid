@@ -46,6 +46,9 @@ type Props = {
   currentMemberId: string;
   expense?: ExistingExpense;
   defaultItemId?: string;
+  /** Carried over from the personal form by the ledger switch. */
+  defaultAmount?: string;
+  defaultDate?: string;
   /** Where to go after a successful create. Defaults to the item page. */
   redirectTo?: string;
   onDone?: () => void;
@@ -61,6 +64,8 @@ export function ExpenseForm({
   currentMemberId,
   expense,
   defaultItemId,
+  defaultAmount,
+  defaultDate,
   redirectTo,
   onDone,
   onDirtyChange,
@@ -94,8 +99,8 @@ export function ExpenseForm({
     defaultValues: {
       itemId: expense?.itemId ?? defaultItemId ?? (items.length === 1 ? items[0].id : ""),
       paidByMemberId: expense?.paidByMemberId ?? currentMemberId,
-      amount: expense ? toInputValue(expense.amountMinor, currency) : "",
-      date: expense?.date ?? "",
+      amount: expense ? toInputValue(expense.amountMinor, currency) : (defaultAmount ?? ""),
+      date: expense?.date ?? defaultDate ?? "",
       label: expense?.label ?? "",
       note: expense?.note ?? "",
     },
@@ -155,7 +160,11 @@ export function ExpenseForm({
       form.reset({ ...values, amount: "", label: "", note: "" });
       setShowNote(false);
       // After the reset has rendered: straight after it the field's ref isn't registered yet.
-      requestAnimationFrame(() => form.setFocus("amount"));
+      // Back to the top first, so the next amount isn't left half under the header or a toast.
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: 0 });
+        form.setFocus("amount");
+      });
       return;
     }
     setLeaving(true);
@@ -164,7 +173,9 @@ export function ExpenseForm({
 
   const busy = form.formState.isSubmitting || leaving;
   const dirty = form.formState.isDirty;
-  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   return (
     <form
@@ -181,7 +192,7 @@ export function ExpenseForm({
             <FieldLabel htmlFor="amount" className="sr-only">
               Amount
             </FieldLabel>
-            <div className="flex items-baseline gap-2 border-b-2 border-border pb-2 transition-colors focus-within:border-foreground">
+            <div className="flex items-baseline gap-2 border-b-2 border-input pb-2 transition-colors focus-within:border-foreground">
               <span className="text-3xl font-medium text-muted-foreground">{currencySymbol(currency)}</span>
               <input
                 id="amount"
@@ -196,7 +207,7 @@ export function ExpenseForm({
                 autoFocus={!isEdit}
                 placeholder="0"
                 aria-invalid={!!fieldState.error}
-                className="tnum min-w-0 flex-1 bg-transparent text-5xl font-semibold tracking-tight outline-none placeholder:text-muted-foreground/40"
+                className="tnum min-w-0 flex-1 bg-transparent text-5xl font-semibold tracking-tight placeholder:text-muted-foreground"
               />
             </div>
             {fieldState.error || previewMinor ? (
@@ -251,7 +262,7 @@ export function ExpenseForm({
                 <Link
                   href="/items/new?next=expense"
                   // `w-fit!`: the Field stretches direct children (`*:w-full`).
-                  className="w-fit! text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                  className="w-fit! text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center"
                 >
                   Not listed? Add an item
                 </Link>
@@ -277,7 +288,7 @@ export function ExpenseForm({
                     type="button"
                     onClick={() => form.setValue("label", active ? "" : s, { shouldDirty: true })}
                     className={cn(
-                      "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                      "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors touch:min-h-11 touch:px-3.5",
                       active ? "border-foreground bg-foreground text-background" : "border-border hover:bg-muted/60",
                     )}
                   >
@@ -316,7 +327,7 @@ export function ExpenseForm({
                         tabIndex={radioTabIndex(selected, index, members.some((x) => x.id === field.value))}
                         onClick={() => field.onChange(m.id)}
                         className={cn(
-                          "inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition-all",
+                          "inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition-all touch:min-h-11 touch:pl-1.5",
                           selected ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted/60",
                         )}
                       >
@@ -362,7 +373,7 @@ export function ExpenseForm({
                   aria-checked={on}
                   onClick={() => toggleFor(m.id)}
                   className={cn(
-                    "inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition-all",
+                    "inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition-all touch:min-h-11 touch:pl-1.5",
                     on ? "border-foreground bg-foreground text-background" : "border-border bg-card text-muted-foreground hover:bg-muted/60",
                   )}
                 >
@@ -392,7 +403,7 @@ export function ExpenseForm({
           <button
             type="button"
             onClick={() => setShowNote(true)}
-            className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center"
           >
             + Add a note
           </button>

@@ -262,7 +262,12 @@ export function BottomTabs({ friendRequests = 0, me, hasHousehold = true }: NavC
           <Link
             href={addHrefFor(pathname)}
             aria-label={ADD_LABEL[ledger]}
-            className="-mt-6 inline-flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background transition-transform active:scale-95"
+            // On a form page the sticky Save row sits right on the bar, so the "+" stays inside it
+            // instead of rising over the row's buttons.
+            className={cn(
+              "inline-flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background transition-transform active:scale-95",
+              isFormPage(pathname) ? "size-10 shadow-none ring-0" : "-mt-6",
+            )}
           >
             <PlusIcon className="size-6" strokeWidth={2.5} />
           </Link>

@@ -1,5 +1,6 @@
 "use client";
 
+import { registerWithDefault } from "@/ui/web/lib/register-with-default";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -72,12 +73,12 @@ function CreateForm() {
           <FieldGroup>
             <Field data-invalid={!!form.formState.errors.name}>
               <FieldLabel htmlFor="hh-name">Household name</FieldLabel>
-              <Input id="hh-name" placeholder="e.g. 12B Rosewood, The Sharmas" autoFocus {...form.register("name")} />
+              <Input id="hh-name" placeholder="e.g. 12B Rosewood, The Sharmas" autoFocus {...registerWithDefault(form, "name")} />
               <FieldError errors={[form.formState.errors.name]} />
             </Field>
             <Field data-invalid={!!form.formState.errors.currency}>
               <FieldLabel htmlFor="hh-currency">Currency</FieldLabel>
-              <NativeSelect id="hh-currency" className="w-full" {...form.register("currency")}>
+              <NativeSelect id="hh-currency" className="w-full" {...registerWithDefault(form, "currency")}>
                 {CURRENCIES.map((c) => (
                   <NativeSelectOption key={c.code} value={c.code}>
                     {c.label}
@@ -137,7 +138,7 @@ function JoinForm({ initialCode, autoFocus }: { initialCode: string; autoFocus: 
                 spellCheck={false}
                 autoFocus={autoFocus}
                 className="tnum text-center text-lg font-semibold tracking-[0.3em] uppercase"
-                {...form.register("code")}
+                {...registerWithDefault(form, "code")}
               />
               <FieldError errors={[form.formState.errors.code]} />
             </Field>

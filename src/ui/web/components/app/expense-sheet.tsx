@@ -78,7 +78,9 @@ export function ExpenseSheet({ expense, onOpenChange, items, members, labelSugge
                 currency={currency}
                 currentMemberId={currentMemberId}
                 onDone={close}
-                onDirtyChange={(d) => (dirty.current = d)}
+                onDirtyChange={(d) => {
+                  dirty.current = d;
+                }}
               />
               <div className="mt-6 border-t pt-4">
                 <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>

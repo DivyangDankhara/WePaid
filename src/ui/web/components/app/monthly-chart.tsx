@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatMonth, formatMonthLong } from "@wepaid/core/domain/dates";
 import { formatMoney } from "@wepaid/core/domain/money";
@@ -23,7 +24,18 @@ function niceTicks(max: number): number[] {
   return ticks;
 }
 
+// From 640px every month fits a label; narrower, every other one, counted back from the
+// latest so the month you are in is always labelled.
+const WIDE = "(min-width: 640px)";
+const subscribeWide = (onChange: () => void) => {
+  const mq = window.matchMedia(WIDE);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+};
+
 export function MonthlyChart({ data, currency, currentMonth, className }: Props) {
+  const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => false);
+  const monthTicks = wide || data.length <= 8 ? data.map((d) => d.month) : data.filter((_, i) => (data.length - 1 - i) % 2 === 0).map((d) => d.month);
   const max = Math.max(0, ...data.map((d) => d.total));
   const ticks = niceTicks(max);
   const compact = (v: number) => (v === 0 ? "0" : formatMoney(v, currency, { notation: "compact" }));
@@ -43,11 +55,13 @@ export function MonthlyChart({ data, currency, currentMonth, className }: Props)
 
   return (
     <div className={className}>
-      <div className="h-56 w-full" role="img" aria-label={`Monthly spend for the last ${data.length} months`}>
+      <div className="h-56 w-full" role="img" aria-label={summarise(data, currency, currentMonth)}>
         <ResponsiveContainer width="100%" height="100%">
           {/* The tooltip follows the whole month column, not just the bar; a narrower gap keeps
               bars easy to see on a phone while maxBarSize holds the ≤ 24px rule on wide screens. */}
-          <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap="20%">
+          {/* One picture with a summary for assistive tech (the table below has every value):
+              Recharts' keyboard layer would add an unnamed focus stop inside role="img". */}
+          <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap="20%" accessibilityLayer={false}>
             <CartesianGrid vertical={false} stroke="var(--border)" strokeWidth={1} />
             <XAxis
               dataKey="month"
@@ -55,7 +69,8 @@ export function MonthlyChart({ data, currency, currentMonth, className }: Props)
               tickLine={false}
               axisLine={false}
               tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
-              interval={data.length > 8 ? 1 : 0}
+              ticks={monthTicks}
+              interval={0}
             />
             <YAxis
               ticks={ticks}
@@ -100,8 +115,9 @@ export function MonthlyChart({ data, currency, currentMonth, className }: Props)
         </ResponsiveContainer>
       </div>
       <details className="mt-2 text-xs text-muted-foreground">
-        <summary className="cursor-pointer select-none hover:text-foreground touch:py-3.5">View as table</summary>
+        <summary className="inline-flex min-h-6 cursor-pointer items-center py-1 select-none hover:text-foreground touch:py-3.5">View as table</summary>
         <table className="mt-2 w-full text-left">
+          <caption className="sr-only">Spend per month</caption>
           <thead>
             <tr className="border-b">
               <th className="py-1 font-medium">Month</th>
@@ -122,4 +138,14 @@ export function MonthlyChart({ data, currency, currentMonth, className }: Props)
       </details>
     </div>
   );
+}
+
+/** "Last 12 months. December so far ₹17,758; highest March ₹37,209.": what the picture shows, in words. */
+function summarise(data: MonthPoint[], currency: string, currentMonth: string) {
+  const last = data.at(-1);
+  const top = data.reduce<MonthPoint | undefined>((best, d) => (!best || d.total > best.total ? d : best), undefined);
+  const parts = [`Monthly spend, last ${data.length} months.`];
+  if (last) parts.push(`${formatMonthLong(last.month)}${last.month === currentMonth ? " so far" : ""} ${formatMoney(last.total, currency)};`);
+  if (top) parts.push(`highest ${formatMonthLong(top.month)} ${formatMoney(top.total, currency)}.`);
+  return parts.join(" ");
 }

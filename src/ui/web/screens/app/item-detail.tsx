@@ -129,7 +129,6 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
                 value: <Money minor={p.paid} currency={currency} />,
                 ratio: maxPayer ? p.paid / maxPayer : 0,
                 hint: `${Math.round(p.share * 100)}% of this item`,
-                color: p.color,
                 href: `/expenses?item=${item.id}&member=${p.memberId}`,
               }))}
             />

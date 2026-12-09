@@ -1,5 +1,6 @@
 "use client";
 
+import { registerWithDefault } from "@/ui/web/lib/register-with-default";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -40,7 +41,7 @@ export function AccountNameForm({ name, email }: { name: string; email: string }
       <FieldGroup>
         <Field data-invalid={!!form.formState.errors.name}>
           <FieldLabel htmlFor="account-name">Full name</FieldLabel>
-          <Input id="account-name" autoComplete="name" {...form.register("name")} />
+          <Input id="account-name" autoComplete="name" {...registerWithDefault(form, "name")} />
           <FieldDescription>Your account name. Each household can still call you something shorter.</FieldDescription>
           <FieldError errors={[form.formState.errors.name]} />
         </Field>
@@ -88,18 +89,18 @@ export function ChangePasswordForm() {
       <FieldGroup>
         <Field data-invalid={!!form.formState.errors.currentPassword}>
           <FieldLabel htmlFor="current-password">Current password</FieldLabel>
-          <Input id="current-password" type="password" autoComplete="current-password" {...form.register("currentPassword")} />
+          <Input id="current-password" type="password" autoComplete="current-password" {...registerWithDefault(form, "currentPassword")} />
           <FieldError errors={[form.formState.errors.currentPassword]} />
         </Field>
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field data-invalid={!!form.formState.errors.newPassword}>
             <FieldLabel htmlFor="new-password">New password</FieldLabel>
-            <Input id="new-password" type="password" autoComplete="new-password" {...form.register("newPassword")} />
+            <Input id="new-password" type="password" autoComplete="new-password" {...registerWithDefault(form, "newPassword")} />
             <FieldError errors={[form.formState.errors.newPassword]} />
           </Field>
           <Field data-invalid={!!form.formState.errors.confirm}>
             <FieldLabel htmlFor="confirm-password">Repeat new password</FieldLabel>
-            <Input id="confirm-password" type="password" autoComplete="new-password" {...form.register("confirm")} />
+            <Input id="confirm-password" type="password" autoComplete="new-password" {...registerWithDefault(form, "confirm")} />
             <FieldError errors={[form.formState.errors.confirm]} />
           </Field>
         </div>

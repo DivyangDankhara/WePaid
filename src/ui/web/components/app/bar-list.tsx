@@ -13,7 +13,11 @@ export type BarRow = {
   color?: string;
 };
 
-/** Horizontal CSS bars — no chart library needed for a ranked list. */
+/**
+ * Horizontal CSS bars — no chart library needed for a ranked list. Bars are the single data
+ * hue (brand); a person's identity colour belongs to their avatar in `leading`, never the bar,
+ * or one member's orange reads as "the data colour".
+ */
 export function BarList({ rows, className }: { rows: BarRow[]; className?: string }) {
   return (
     <ul className={cn("flex flex-col gap-2.5", className)}>
@@ -29,6 +33,7 @@ export function BarList({ rows, className }: { rows: BarRow[]; className?: strin
                 </div>
                 <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-muted">
                   <div
+                    data-slot="bar-fill"
                     className="h-full rounded-full bg-brand transition-[width] duration-500"
                     style={{ width: `${Math.max(2, Math.round(r.ratio * 100))}%`, backgroundColor: r.color }}
                   />

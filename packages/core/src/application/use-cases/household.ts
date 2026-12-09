@@ -9,9 +9,14 @@ import { generateInviteCode } from "@wepaid/core/domain/ids";
 import { minorUnitsFor } from "@wepaid/core/domain/money";
 
 export function createHouseholdUseCases(repos: Repositories) {
+  /** A free palette colour, or once all eight are taken, the least-used one (palette order breaks ties). */
   async function pickColor(householdId: string) {
-    const used = new Set(await repos.members.usedColors(householdId));
-    return MEMBER_COLORS.find((c) => !used.has(c)) ?? MEMBER_COLORS[used.size % MEMBER_COLORS.length];
+    const uses = new Map<string, number>(MEMBER_COLORS.map((c) => [c, 0]));
+    for (const c of await repos.members.usedColors(householdId)) {
+      const key = c.toLowerCase();
+      if (uses.has(key)) uses.set(key, uses.get(key)! + 1);
+    }
+    return MEMBER_COLORS.reduce((best, c) => (uses.get(c)! < uses.get(best)! ? c : best), MEMBER_COLORS[0]);
   }
 
   async function uniqueInviteCode() {
@@ -164,8 +169,18 @@ export function createHouseholdUseCases(repos: Repositories) {
     /** Everyone who was ever in the household, with emails (owner-facing screens only). */
     listMembersIncludingFormer: (ctx: MemberContext) => repos.members.listAll(ctx.householdId),
 
-    updateProfile: (ctx: MemberContext, input: unknown): Promise<Member> =>
-      repos.members.update(ctx.member.id, parseOrThrow(profileInput, input)),
+    /**
+     * A colour must come from the palette (any hex let people pick white-on-white avatars and
+     * the brand's own orange). Keeping a colour you already have still works, so an older
+     * member whose colour predates the rule can save their name without changing it.
+     */
+    async updateProfile(ctx: MemberContext, input: unknown): Promise<Member> {
+      const data = parseOrThrow(profileInput, input);
+      const color = data.color.toLowerCase();
+      const allowed = (MEMBER_COLORS as readonly string[]).includes(color) || color === ctx.member.color.toLowerCase();
+      if (!allowed) throw badRequest("Pick one of the colours", { color: ["Pick one of the colours"] });
+      return repos.members.update(ctx.member.id, { ...data, color: (MEMBER_COLORS as readonly string[]).includes(color) ? color : data.color });
+    },
 
     /**
      * Soft-remove: their expenses and their share of the past stay attributed

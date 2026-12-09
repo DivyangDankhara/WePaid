@@ -22,7 +22,8 @@ const buttonVariants = cva(
         ghost:
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30",
+          // Hover shows as a border, not a darker tint: text on a /20 tint drops below 4.5:1 in light mode.
+          "bg-destructive/10 text-destructive hover:border-destructive/60 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:hover:border-transparent",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

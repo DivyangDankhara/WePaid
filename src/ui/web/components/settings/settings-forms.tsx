@@ -1,5 +1,7 @@
 "use client";
 
+import { handleRadioGroupKeyDown, radioTabIndex } from "@/ui/web/components/app/radio-group-keys";
+import { registerWithDefault } from "@/ui/web/lib/register-with-default";
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -88,12 +90,12 @@ export function HouseholdForm({
       <FieldGroup>
         <Field data-invalid={!!form.formState.errors.name}>
           <FieldLabel htmlFor="hh-name">Name</FieldLabel>
-          <Input id="hh-name" disabled={!canEdit} {...form.register("name")} />
+          <Input id="hh-name" disabled={!canEdit} {...registerWithDefault(form, "name")} />
           <FieldError errors={[form.formState.errors.name]} />
         </Field>
         <Field>
           <FieldLabel htmlFor="hh-currency">Currency</FieldLabel>
-          <NativeSelect id="hh-currency" className="w-full" disabled={!canEdit} {...form.register("currency")}>
+          <NativeSelect id="hh-currency" className="w-full" disabled={!canEdit} {...registerWithDefault(form, "currency")}>
             {CURRENCIES.map((c) => {
               const allowed = c.code === saved || allowedCurrencies.includes(c.code);
               return (
@@ -114,7 +116,7 @@ export function HouseholdForm({
         </Field>
         <Field data-invalid={!!form.formState.errors.timeZone}>
           <FieldLabel htmlFor="hh-time-zone">Time zone</FieldLabel>
-          <NativeSelect id="hh-time-zone" className="w-full" disabled={!canEdit} {...form.register("timeZone")}>
+          <NativeSelect id="hh-time-zone" className="w-full" disabled={!canEdit} {...registerWithDefault(form, "timeZone")}>
             {zones.map((z) => (
               <NativeSelectOption key={z.id} value={z.id}>
                 {z.label}
@@ -452,7 +454,7 @@ function MemberSinceEditor({ member }: { member: SettingsMember }) {
           </DialogHeader>
           <Field data-invalid={!!form.formState.errors.memberSince}>
             <FieldLabel htmlFor={`since-${member.id}`}>Member since</FieldLabel>
-            <Input id={`since-${member.id}`} type="date" max={member.sinceLimit ?? today} {...form.register("memberSince")} />
+            <Input id={`since-${member.id}`} type="date" max={member.sinceLimit ?? today} {...registerWithDefault(form, "memberSince")} />
             <FieldError errors={[form.formState.errors.memberSince]} />
           </Field>
           <DialogFooter>
@@ -500,24 +502,34 @@ export function ProfileForm({ displayName, color }: { displayName: string; color
           <MemberAvatar name={name || "?"} color={current} size="lg" />
           <Field data-invalid={!!form.formState.errors.displayName} className="flex-1">
             <FieldLabel htmlFor="displayName">Display name</FieldLabel>
-            <Input id="displayName" {...form.register("displayName")} />
+            <Input id="displayName" {...registerWithDefault(form, "displayName")} />
             <FieldError errors={[form.formState.errors.displayName]} />
           </Field>
         </div>
         <Field>
           <FieldLabel>Colour</FieldLabel>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Avatar colour">
-            {MEMBER_COLORS.map((c) => (
+          <div
+            className="flex flex-wrap gap-2"
+            role="radiogroup"
+            aria-label="Avatar colour"
+            onKeyDown={(e) =>
+              handleRadioGroupKeyDown(e, MEMBER_COLORS, (MEMBER_COLORS as readonly string[]).includes(current) ? (current as (typeof MEMBER_COLORS)[number]) : undefined, (c) =>
+                form.setValue("color", c, { shouldDirty: true }),
+              )
+            }
+          >
+            {MEMBER_COLORS.map((c, index) => (
               <button
                 key={c}
                 type="button"
                 role="radio"
                 aria-checked={current === c}
+                tabIndex={radioTabIndex(current === c, index, (MEMBER_COLORS as readonly string[]).includes(current))}
                 aria-label={COLOR_NAMES[c] ?? c}
                 title={COLOR_NAMES[c] ?? c}
                 onClick={() => form.setValue("color", c, { shouldDirty: true })}
                 className={cn(
-                  "size-8 rounded-full ring-offset-2 ring-offset-background transition-transform hover:scale-110",
+                  "size-8 rounded-full ring-offset-2 ring-offset-background transition-transform hover:scale-110 touch:size-11",
                   current === c && "ring-2 ring-foreground",
                 )}
                 style={{ backgroundColor: c }}

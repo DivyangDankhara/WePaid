@@ -1,5 +1,6 @@
 "use client";
 
+import { registerWithDefault } from "@/ui/web/lib/register-with-default";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -10,6 +11,7 @@ import { createItem, updateItem } from "@/interface/web/actions/items";
 import { isActionRedirect } from "@/ui/web/components/app/action-redirect";
 import { EmojiInput } from "@/ui/web/components/app/emoji-input";
 import { FormActions } from "@/ui/web/components/app/form-actions";
+import { IconPicker } from "@/ui/web/components/app/icon-picker";
 import { handleRadioGroupKeyDown, radioTabIndex } from "@/ui/web/components/app/radio-group-keys";
 import { Button } from "@/ui/web/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/ui/web/components/ui/field";
@@ -131,7 +133,7 @@ export function ItemForm({
           />
           <Field data-invalid={!!form.formState.errors.name} className="min-w-0 flex-1">
             <FieldLabel htmlFor="name">Name</FieldLabel>
-            <Input id="name" placeholder="Car, Kitchen, Washing machine…" autoFocus={!isEdit} {...form.register("name")} />
+            <Input id="name" placeholder="Car, Kitchen, Washing machine…" autoFocus={!isEdit} {...registerWithDefault(form, "name")} />
             <FieldError errors={[form.formState.errors.name]} />
           </Field>
         </div>
@@ -139,23 +141,13 @@ export function ItemForm({
         <FieldDescription id="emoji-hint" className="-mt-2">
           Pick an icon below, or tap the tile and type any emoji.
         </FieldDescription>
-        <div className="-mt-2 flex flex-wrap gap-1.5" role="listbox" aria-label="Pick an icon">
-          {ITEM_EMOJIS.map((e) => (
-            <button
-              key={e}
-              type="button"
-              role="option"
-              aria-selected={emoji === e}
-              onClick={() => form.setValue("emoji", e, { shouldDirty: true })}
-              className={cn(
-                "size-9 rounded-lg text-xl leading-none transition-colors hover:bg-muted",
-                emoji === e && "bg-foreground text-background hover:bg-foreground",
-              )}
-            >
-              {e}
-            </button>
-          ))}
-        </div>
+        <IconPicker
+          icons={ITEM_EMOJIS}
+          value={emoji}
+          onChange={(e) => form.setValue("emoji", e, { shouldDirty: true })}
+          describedBy="emoji-hint"
+          className="-mt-2"
+        />
 
         <Controller
           control={form.control}
@@ -206,20 +198,20 @@ export function ItemForm({
                   <span className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-sm text-muted-foreground">
                     {currencySymbol(currency)}
                   </span>
-                  <Input id="purchasePrice" inputMode="decimal" className="pl-7" placeholder="0" {...form.register("purchasePrice")} />
+                  <Input id="purchasePrice" inputMode="decimal" className="pl-7" placeholder="0" {...registerWithDefault(form, "purchasePrice")} />
                 </div>
                 <FieldError errors={[form.formState.errors.purchasePrice]} />
               </Field>
               <Field data-invalid={!!form.formState.errors.purchaseDate}>
                 <FieldLabel htmlFor="purchaseDate">Bought on</FieldLabel>
-                <Input id="purchaseDate" type="date" max={today} {...form.register("purchaseDate")} />
+                <Input id="purchaseDate" type="date" max={today} {...registerWithDefault(form, "purchaseDate")} />
                 <FieldError errors={[form.formState.errors.purchaseDate]} />
               </Field>
             </div>
             <FieldDescription className="-mt-3">Both optional. Together they turn running costs into a cost-of-ownership figure.</FieldDescription>
             <Field data-invalid={!!form.formState.errors.notes}>
               <FieldLabel htmlFor="notes">Notes</FieldLabel>
-              <Textarea id="notes" rows={2} placeholder="Registration number, model, warranty ends…" {...form.register("notes")} />
+              <Textarea id="notes" rows={2} placeholder="Registration number, model, warranty ends…" {...registerWithDefault(form, "notes")} />
               <FieldError errors={[form.formState.errors.notes]} />
             </Field>
           </>
@@ -227,7 +219,7 @@ export function ItemForm({
           <button
             type="button"
             onClick={() => setShowMore(true)}
-            className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center"
           >
             + Purchase price, date and notes
           </button>

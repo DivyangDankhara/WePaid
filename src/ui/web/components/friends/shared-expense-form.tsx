@@ -1,5 +1,6 @@
 "use client";
 
+import { handleRadioGroupKeyDown, radioTabIndex } from "@/ui/web/components/app/radio-group-keys";
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -243,7 +244,7 @@ export function SharedExpenseForm({
     <form onSubmit={form.handleSubmit(submit)} className="flex flex-col gap-6">
       {/* Amount */}
       <div>
-        <div className="flex items-baseline gap-1.5 border-b-2 border-foreground pb-2 focus-within:border-brand">
+        <div className="flex items-baseline gap-1.5 border-b-2 border-input pb-2 transition-colors focus-within:border-foreground">
           <span className="text-2xl font-medium text-muted-foreground">{symbol}</span>
           <input
             {...form.register("amount")}
@@ -252,7 +253,7 @@ export function SharedExpenseForm({
             autoFocus={!isEdit}
             placeholder="0"
             aria-label="Amount"
-            className="tnum w-full min-w-0 bg-transparent text-4xl font-semibold tracking-tight outline-none placeholder:text-muted-foreground/40"
+            className="tnum w-full min-w-0 bg-transparent text-4xl font-semibold tracking-tight placeholder:text-muted-foreground"
           />
           <NativeSelect aria-label="Currency" size="sm" className="shrink-0 self-center" {...form.register("currency", { onChange: () => setCurrencyPicked(true) })}>
             {currencies.map((code) => (
@@ -302,7 +303,7 @@ export function SharedExpenseForm({
                   aria-pressed={on}
                   disabled={isMe}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition-colors",
+                    "inline-flex items-center gap-1.5 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition-colors touch:min-h-11 touch:pl-1.5",
                     on ? "border-foreground bg-foreground text-background" : "border-border hover:bg-muted",
                     isMe && "cursor-default",
                   )}
@@ -337,31 +338,42 @@ export function SharedExpenseForm({
           <Controller
             control={form.control}
             name="splitMode"
-            render={({ field }) => (
-              <div className="inline-flex rounded-lg bg-muted p-0.5" role="tablist" aria-label="How to split">
-                {(["equal", "exact"] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    role="tab"
-                    aria-selected={field.value === mode}
-                    onClick={() => {
-                      field.onChange(mode);
-                      // Seed the boxes with the even split so nobody starts from zero.
-                      if (mode === "exact") {
-                        setExact(Object.fromEntries(selectedIds.map((id) => [id, toInputValue(equalShares[id] ?? 0, currency)])));
-                      }
-                    }}
-                    className={cn(
-                      "rounded-md px-3 py-1 text-sm font-medium transition-colors",
-                      field.value === mode ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {mode === "equal" ? "Equally" : "Exact amounts"}
-                  </button>
-                ))}
-              </div>
-            )}
+            render={({ field }) => {
+              const pick = (mode: "equal" | "exact") => {
+                field.onChange(mode);
+                // Seed the boxes with the even split so nobody starts from zero.
+                if (mode === "exact") {
+                  setExact(Object.fromEntries(selectedIds.map((id) => [id, toInputValue(equalShares[id] ?? 0, currency)])));
+                }
+              };
+              const modes = ["equal", "exact"] as const;
+              return (
+                // A choice of two, not tabs: one Tab stop, arrows move and select.
+                <div
+                  className="inline-flex rounded-lg bg-muted p-0.5"
+                  role="radiogroup"
+                  aria-label="How to split"
+                  onKeyDown={(e) => handleRadioGroupKeyDown(e, modes, field.value, pick)}
+                >
+                  {modes.map((mode, index) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      role="radio"
+                      aria-checked={field.value === mode}
+                      tabIndex={radioTabIndex(field.value === mode, index, true)}
+                      onClick={() => pick(mode)}
+                      className={cn(
+                        "rounded-md px-3 py-1 text-sm font-medium transition-colors touch:min-h-11",
+                        field.value === mode ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {mode === "equal" ? "Equally" : "Exact amounts"}
+                    </button>
+                  ))}
+                </div>
+              );
+            }}
           />
         </div>
 
@@ -387,7 +399,7 @@ export function SharedExpenseForm({
                       onFocus={(e) => e.currentTarget.select()}
                       inputMode="decimal"
                       aria-label={`Share for ${id === me.userId ? "you" : p?.name}`}
-                      className="tnum w-24 rounded-md border bg-background px-2 py-1 text-right text-base outline-none focus:border-foreground md:text-sm"
+                      className="tnum w-24 rounded-md border border-input bg-background px-2 py-1 text-right text-base focus:border-foreground md:text-sm"
                     />
                     {unassigned !== 0 ? (
                       <button
@@ -460,7 +472,7 @@ export function SharedExpenseForm({
           {form.formState.errors.note ? <FieldError>{form.formState.errors.note.message}</FieldError> : null}
         </Field>
       ) : (
-        <button type="button" onClick={() => setShowNote(true)} className="self-start text-sm text-muted-foreground hover:text-foreground">
+        <button type="button" onClick={() => setShowNote(true)} className="self-start text-sm text-muted-foreground hover:text-foreground touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center">
           + Add a note
         </button>
       )}

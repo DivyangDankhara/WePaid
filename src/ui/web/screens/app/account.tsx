@@ -22,7 +22,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 function Row({ href, icon: Icon, label, detail }: { href: string; icon: typeof WalletIcon; label: string; detail?: string }) {
   return (
     <li>
-      <Link href={href} className="flex min-h-12 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 touch:min-h-14">
+      <Link href={href} className="flex min-h-12 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:-outline-offset-2 touch:min-h-14">
         <Icon className="size-5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium">{label}</span>

@@ -77,7 +77,7 @@ export function ExpenseList({
                   <button
                     type="button"
                     onClick={() => setEditing(e)}
-                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/50"
+                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/50 focus-visible:-outline-offset-2"
                   >
                     {hideItem ? (
                       <MemberAvatar name={e.paidBy.displayName} color={e.paidBy.color} />

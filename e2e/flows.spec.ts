@@ -141,7 +141,7 @@ test("people page shows what each person paid, unsplit, and the item × member m
   await expect(page.getByText("What each person has paid for the household.")).toBeVisible();
   await expect(page.getByText(/\b(ahead|behind)\b|fair share/i)).toHaveCount(0);
   await expect(page.getByText("Who paid for what")).toBeVisible();
-  await expect(page.getByRole("cell", { name: /Car/ }).first()).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: /Car/ }).first()).toBeVisible();
   await page.getByRole("link", { name: "This month" }).click();
   await expect(page).toHaveURL(/range=month/);
 });

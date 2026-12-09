@@ -5,12 +5,12 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArchiveIcon, ArchiveRestoreIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
-import { cn } from "cn";
 import { createCategory, deleteCategory, setCategoryArchived, updateCategory } from "@/interface/web/actions/personal";
 import { EmojiInput } from "@/ui/web/components/app/emoji-input";
 import { ItemEmoji } from "@/ui/web/components/app/item-emoji";
 import { Money } from "@/ui/web/components/app/money";
-import { BudgetMeter, paceLabel } from "@/ui/web/components/personal/budget-meter";
+import { IconPicker } from "@/ui/web/components/app/icon-picker";
+import { BudgetMeter, PaceLabel } from "@/ui/web/components/personal/budget-meter";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -97,7 +97,7 @@ export function CategoryManager({
             <BudgetMeter status={c.status} currency={currency} label={`${c.name} budget`} size="sm" className="mt-1.5" />
             {/* The pace in words too, so being over budget is never shown by colour alone. */}
             <div className="mt-1 flex justify-between text-xs text-muted-foreground">
-              <span className={c.status.pace === "over" ? "font-medium text-negative" : undefined}>{paceLabel(c.status)}</span>
+              <PaceLabel status={c.status} />
               <span>
                 {c.status.remaining >= 0
                   ? `${formatMoney(c.status.remaining, currency)} left`
@@ -272,23 +272,14 @@ function CategoryDialog({
                 <FieldError errors={[form.formState.errors.name]} />
               </Field>
             </div>
-            <div className="-mt-2 flex flex-wrap gap-1" role="listbox" aria-label="Pick an icon" aria-describedby="cat-emoji-hint">
-              {CATEGORY_EMOJIS.map((e) => (
-                <button
-                  key={e}
-                  type="button"
-                  role="option"
-                  aria-selected={emoji === e}
-                  onClick={() => form.setValue("emoji", e, { shouldDirty: true })}
-                  className={cn(
-                    "size-8 rounded-lg text-lg leading-none transition-colors hover:bg-muted",
-                    emoji === e && "bg-foreground text-background hover:bg-foreground",
-                  )}
-                >
-                  {e}
-                </button>
-              ))}
-            </div>
+            <IconPicker
+              icons={CATEGORY_EMOJIS}
+              value={emoji}
+              onChange={(e) => form.setValue("emoji", e, { shouldDirty: true })}
+              describedBy="cat-emoji-hint"
+              size="sm"
+              className="-mt-2 gap-1"
+            />
             <FieldDescription id="cat-emoji-hint" className="-mt-3">
               Or tap the tile and type any emoji.
             </FieldDescription>

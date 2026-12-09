@@ -7,7 +7,7 @@ import { Money } from "@/ui/web/components/app/money";
 import { MonthlyChart } from "@/ui/web/components/app/monthly-chart";
 import { SectionCard } from "@/ui/web/components/app/section-card";
 import { StatTile } from "@/ui/web/components/app/stat-tile";
-import { BudgetMeter, paceLabel } from "@/ui/web/components/personal/budget-meter";
+import { BudgetMeter, PaceLabel } from "@/ui/web/components/personal/budget-meter";
 import { PersonalExpenseList } from "@/ui/web/components/personal/personal-expense-list";
 import { Badge } from "@/ui/web/components/ui/badge";
 import { Button } from "@/ui/web/components/ui/button";
@@ -56,7 +56,7 @@ export default async function PersonalDashboardPage() {
               <div className="mt-1.5 flex flex-col items-start gap-1.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <span className="text-muted-foreground">{budgetHint}</span>
                 <Badge variant={overall.pace === "over" ? "destructive" : "outline"} className="shrink-0">
-                  {paceLabel(overall)} · {Math.round(overall.ratio * 100)}% of {formatMoney(overall.budget, currency)}
+                  <PaceLabel status={overall} className="font-normal text-inherit" /> · {Math.round(overall.ratio * 100)}% of {formatMoney(overall.budget, currency)}
                 </Badge>
               </div>
             </div>
@@ -144,9 +144,9 @@ export default async function PersonalDashboardPage() {
                         </div>
                         {status ? (
                           <>
-                            <BudgetMeter status={status} currency={currency} label={`${name} budget`} size="sm" className="mt-1.5" />
+                            <BudgetMeter status={status} currency={currency} label={`${name} budget`} size="sm" className="mt-1.5" decorative />
                             <div className="mt-1 flex justify-between text-xs text-muted-foreground">
-                              <span>{paceLabel(status)}</span>
+                              <PaceLabel status={status} />
                               <span>
                                 {status.remaining >= 0
                                   ? `${formatMoney(status.remaining, currency)} left`
@@ -177,7 +177,7 @@ export default async function PersonalDashboardPage() {
           <section>
             <div className="mb-2 flex items-baseline justify-between px-1">
               <h2 className="text-base font-medium">Recent</h2>
-              <Link href="/me/expenses" className="text-sm text-muted-foreground hover:text-foreground">
+              <Link href="/me/expenses" className="text-sm text-muted-foreground hover:text-foreground touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center">
                 All personal expenses →
               </Link>
             </div>

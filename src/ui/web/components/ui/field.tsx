@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo } from "react"
+import { useEffect, useId, useMemo, useRef } from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
@@ -73,13 +73,46 @@ const fieldVariants = cva(
   }
 )
 
+/**
+ * Tie a field's control to its error, once, here: while a FieldError is shown (or the field is
+ * marked data-invalid) the control gets aria-invalid (which also turns on the inputs' red border)
+ * and aria-describedby pointing at the message, so a screen reader says "invalid" and the reason
+ * when focus lands on it. Any describedby the control had of its own (a hint) is kept first.
+ */
+function useLinkedError(ref: React.RefObject<HTMLDivElement | null>, markedInvalid: boolean) {
+  const errorId = useId()
+  useEffect(() => {
+    const root = ref.current
+    const control = root?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea")
+    if (!root || !control) return
+    const error = root.querySelector<HTMLElement>('[data-slot="field-error"]')
+    if (error && !error.id) error.id = errorId
+    const base = control.dataset.describedbyBase ?? control.getAttribute("aria-describedby") ?? ""
+    control.dataset.describedbyBase = base
+    const describedBy = [base, error?.id].filter(Boolean).join(" ")
+    if (describedBy) control.setAttribute("aria-describedby", describedBy)
+    else control.removeAttribute("aria-describedby")
+    if (error || markedInvalid) {
+      control.setAttribute("aria-invalid", "true")
+      control.dataset.fieldInvalid = ""
+    } else if (control.dataset.fieldInvalid !== undefined) {
+      control.removeAttribute("aria-invalid")
+      delete control.dataset.fieldInvalid
+    }
+  })
+}
+
 function Field({
   className,
   orientation = "vertical",
   ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof fieldVariants>) {
+  const ref = useRef<HTMLDivElement>(null)
+  const marked = props["data-invalid" as keyof typeof props]
+  useLinkedError(ref, marked === true || marked === "true")
   return (
     <div
+      ref={ref}
       role="group"
       data-slot="field"
       data-orientation={orientation}

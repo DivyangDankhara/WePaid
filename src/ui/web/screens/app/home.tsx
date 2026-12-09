@@ -173,7 +173,6 @@ export default async function DashboardPage() {
               value: <Money minor={p.paid} currency={currency} round />,
               ratio: maxPaid ? p.paid / maxPaid : 0,
               hint: people.total ? `${Math.round(p.share * 100)}% of ${monthName}'s spend` : "Nothing yet",
-              color: p.color,
               href: `/expenses?member=${p.memberId}&month=${summary.month}`,
             }))}
           />
@@ -202,7 +201,7 @@ export default async function DashboardPage() {
       <section>
         <div className="mb-2 flex items-baseline justify-between px-1">
           <h2 className="text-base font-medium">Recent</h2>
-          <Link href="/expenses" className="text-sm text-muted-foreground hover:text-foreground">
+          <Link href="/expenses" className="text-sm text-muted-foreground hover:text-foreground touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center">
             All expenses →
           </Link>
         </div>

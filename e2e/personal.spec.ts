@@ -21,7 +21,7 @@ test("the + button follows the ledger you are in", async ({ page }) => {
 
 test("add, edit and delete a personal expense; it never reaches the household ledger", async ({ page }) => {
   await page.goto("/me/expenses/new");
-  await expect(page.getByRole("tab", { name: "Personal" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("navigation", { name: "Which ledger" }).getByRole("link", { name: "Personal" })).toHaveAttribute("aria-current", "page");
   await page.getByPlaceholder("0").fill("275");
   await page.getByRole("radio", { name: /Transport/ }).click();
   await page.getByLabel(/What was it\?/).fill("E2E Metro ride");
