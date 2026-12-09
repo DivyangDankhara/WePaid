@@ -20,6 +20,7 @@ import { useToday } from "@/ui/web/lib/use-today";
 import { todayISO } from "@wepaid/core/domain/dates";
 import { currencySymbol, formatMoney, toInputValue, toMinor } from "@wepaid/core/domain/money";
 import { expenseInput, type ExpenseInput } from "@wepaid/core/application/validation";
+import { runAction } from "@/ui/web/lib/run-action";
 
 export type FormItem = { id: string; name: string; emoji: string; isArchived: boolean };
 export type FormMember = { id: string; displayName: string; color: string };
@@ -123,6 +124,9 @@ export function ExpenseForm({
   const selectedItem = items.find((i) => i.id === itemId);
   const previewMinor = toMinor(amount ?? "", currency);
 
+  /** Set once a save succeeded and the page is moving on: keeps the button busy until it has gone. */
+  const [leaving, setLeaving] = useState(false);
+
   async function submit(values: ExpenseInput, stay: boolean) {
     setServerError(null);
     // Everyone → send nothing, so the expense stays "the whole household". On an
@@ -130,7 +134,7 @@ export function ExpenseForm({
     // active members, which the server stores as "the whole household" again.
     const participantMemberIds = !everyone ? forWhom : isEdit && !wasEveryone ? allIds : undefined;
     const payload: ExpenseInput = { ...values, participantMemberIds };
-    const res = isEdit ? await updateExpense(expense.id, payload) : await createExpense(payload);
+    const res = isEdit ? await runAction(() => updateExpense(expense.id, payload)) : await runAction(() => createExpense(payload));
     if (!res.ok) {
       setServerError(res.error);
       for (const [field, msgs] of Object.entries(res.fieldErrors ?? {})) {
@@ -151,10 +155,11 @@ export function ExpenseForm({
       requestAnimationFrame(() => form.setFocus("amount"));
       return;
     }
+    setLeaving(true);
     router.push(redirectTo ?? `/items/${values.itemId}`);
   }
 
-  const busy = form.formState.isSubmitting;
+  const busy = form.formState.isSubmitting || leaving;
 
   return (
     <form

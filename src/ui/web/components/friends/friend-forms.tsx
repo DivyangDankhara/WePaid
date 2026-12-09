@@ -40,6 +40,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/ui/web/components/u
 import { Input } from "@/ui/web/components/ui/input";
 import { NativeSelect } from "@/ui/web/components/ui/native-select";
 import { Spinner } from "@/ui/web/components/ui/spinner";
+import { runAction } from "@/ui/web/lib/run-action";
 
 type Person = { userId: string; name: string; color: string; viaHousehold?: boolean };
 
@@ -51,7 +52,7 @@ export function AddFriendForm() {
 
   async function submit(values: FriendRequestInput) {
     setServerError(null);
-    const res = await sendFriendRequest(values);
+    const res = await runAction(() => sendFriendRequest(values));
     if (!res.ok) return setServerError(res.error);
     toast.success(res.data.status === "accepted" ? "You are now friends" : "Request sent");
     form.reset();
@@ -212,7 +213,7 @@ export function SettleUpForm({
   function record(values: SettlementInput) {
     startSaving(async () => {
       setServerError(null);
-      const res = await recordSettlement(values);
+      const res = await runAction(() => recordSettlement(values));
       setConfirming(null);
       if (!res.ok) return setServerError(res.error);
       const { id } = res.data;
@@ -383,18 +384,22 @@ export function GroupForm({
     },
   });
 
+  /** Set once a save succeeded and the page is moving on: keeps the button busy until it has gone. */
+  const [leaving, setLeaving] = useState(false);
+
   async function submit(values: GroupInput) {
     setServerError(null);
     const payload = { ...values, emoji, memberIds };
     if (group) {
-      const res = await updateGroup(group.id, payload);
+      const res = await runAction(() => updateGroup(group.id, payload));
       if (!res.ok) return setServerError(res.error);
       toast.success("Group updated");
       onDone?.();
     } else {
-      const res = await createGroup(payload);
+      const res = await runAction(() => createGroup(payload));
       if (!res.ok) return setServerError(res.error);
       toast.success("Group created");
+      setLeaving(true);
       onDone?.();
       router.push(`/friends/groups/${res.data.id}`);
     }
@@ -474,8 +479,8 @@ export function GroupForm({
 
       {serverError ? <p className="text-sm text-destructive">{serverError}</p> : null}
       <div className="flex gap-2">
-        <Button type="submit" disabled={form.formState.isSubmitting}>
-          {form.formState.isSubmitting ? <Spinner /> : null} {isEdit ? "Save group" : "Create group"}
+        <Button type="submit" disabled={form.formState.isSubmitting || leaving}>
+          {form.formState.isSubmitting || leaving ? <Spinner /> : null} {isEdit ? "Save group" : "Create group"}
         </Button>
         {isEdit ? <DeleteGroupButton id={group.id} name={group.name} /> : null}
       </div>

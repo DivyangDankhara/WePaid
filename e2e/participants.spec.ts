@@ -24,6 +24,8 @@ test("an expense can note that it was for some of the household", async ({ page 
 
   await page.getByLabel(/^Label/).fill(label);
   await page.getByRole("button", { name: /^Add expense$/ }).click();
+  // Wait for the save itself: navigating away straight after the click can cut it off.
+  await expect(page.getByText(/₹300 added to/)).toBeVisible();
 
   // It is household spend, listed with who it was for.
   await page.goto("/expenses");

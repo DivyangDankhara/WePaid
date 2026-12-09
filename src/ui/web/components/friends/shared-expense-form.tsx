@@ -20,6 +20,7 @@ import { Input } from "@/ui/web/components/ui/input";
 import { NativeSelect } from "@/ui/web/components/ui/native-select";
 import { Spinner } from "@/ui/web/components/ui/spinner";
 import { Textarea } from "@/ui/web/components/ui/textarea";
+import { runAction } from "@/ui/web/lib/run-action";
 
 export type FormPerson = { userId: string; name: string; color: string; viaHousehold?: boolean };
 export type FormGroup = { id: string; name: string; emoji: string; currency: string; members: FormPerson[] };
@@ -173,6 +174,9 @@ export function SharedExpenseForm({
     setExact((prev) => ({ ...prev, [userId]: toInputValue(Math.max(0, unassigned + (exactMinor[userId] ?? 0)), currency) }));
   }
 
+  /** Set once a save succeeded and the page is moving on: keeps the button busy until it has gone. */
+  const [leaving, setLeaving] = useState(false);
+
   async function submit(values: SharedExpenseInput) {
     setServerError(null);
     const payload: SharedExpenseInput = {
@@ -191,7 +195,7 @@ export function SharedExpenseForm({
       return;
     }
 
-    const res = isEdit ? await updateSharedExpense(expense.id, payload) : await createSharedExpense(payload);
+    const res = isEdit ? await runAction(() => updateSharedExpense(expense.id, payload)) : await runAction(() => createSharedExpense(payload));
     if (!res.ok) {
       setServerError(res.error);
       for (const [field, messages] of Object.entries(res.fieldErrors ?? {})) {
@@ -200,6 +204,7 @@ export function SharedExpenseForm({
       return;
     }
     toast.success(isEdit ? "Expense updated" : "Expense added");
+    setLeaving(true);
     onDone?.();
     router.push(redirectTo ?? "/friends");
     router.refresh();
@@ -421,8 +426,8 @@ export function SharedExpenseForm({
       {serverError ? <p className="text-sm text-destructive">{serverError}</p> : null}
 
       <div className="flex items-center gap-2">
-        <Button type="submit" size="lg" disabled={form.formState.isSubmitting || !canSubmit}>
-          {form.formState.isSubmitting ? <Spinner /> : null}
+        <Button type="submit" size="lg" disabled={form.formState.isSubmitting || leaving || !canSubmit}>
+          {form.formState.isSubmitting || leaving ? <Spinner /> : null}
           {isEdit ? "Save changes" : "Add expense"}
         </Button>
         <Button type="button" variant="ghost" size="lg" onClick={() => router.back()}>

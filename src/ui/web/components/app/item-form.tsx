@@ -20,6 +20,7 @@ import { useToday } from "@/ui/web/lib/use-today";
 import { ITEM_CATEGORIES, ITEM_CATEGORY_META, ITEM_EMOJIS, type ItemCategory } from "@wepaid/core/domain/constants";
 import { currencySymbol, toInputValue } from "@wepaid/core/domain/money";
 import { itemInput, type ItemInput } from "@wepaid/core/application/validation";
+import { runAction } from "@/ui/web/lib/run-action";
 
 export type ExistingItem = {
   id: string;
@@ -73,14 +74,18 @@ export function ItemForm({
     if (!current || defaults.includes(current)) form.setValue("emoji", ITEM_CATEGORY_META[c].defaultEmoji);
   }
 
+  /** Set once a save succeeded and the page is moving on: keeps the button busy until it has gone. */
+  const [leaving, setLeaving] = useState(false);
+
   const onSubmit = form.handleSubmit(async (values) => {
     setServerError(null);
     let res;
     try {
-      res = isEdit ? await updateItem(item.id, values) : await createItem(values, then);
+      res = isEdit ? await runAction(() => updateItem(item.id, values)) : await runAction(() => createItem(values, then));
     } catch (error) {
       // A successful create redirects (to the item, or on to add an expense).
       if (isEdit || !isActionRedirect(error)) throw error;
+      setLeaving(true);
       toast.success(`${values.name} added`);
       return;
     }
@@ -94,11 +99,14 @@ export function ItemForm({
     }
     if (isEdit) {
       toast.success("Item updated");
-      if (redirectTo) router.push(redirectTo);
+      if (redirectTo) {
+        setLeaving(true);
+        router.push(redirectTo);
+      }
     }
   });
 
-  const busy = form.formState.isSubmitting;
+  const busy = form.formState.isSubmitting || leaving;
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">

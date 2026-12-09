@@ -18,6 +18,7 @@ import { useToday } from "@/ui/web/lib/use-today";
 import { todayISO } from "@wepaid/core/domain/dates";
 import { currencySymbol, formatMoney, toInputValue, toMinor } from "@wepaid/core/domain/money";
 import { personalExpenseInput, type PersonalExpenseInput } from "@wepaid/core/application/validation";
+import { runAction } from "@/ui/web/lib/run-action";
 
 export type FormCategory = { id: string; name: string; emoji: string; isArchived: boolean };
 export type ExistingPersonalExpense = {
@@ -75,9 +76,12 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
   const selected = categories.find((c) => c.id === categoryId);
   const previewMinor = toMinor(amount ?? "", currency);
 
+  /** Set once a save succeeded and the page is moving on: keeps the button busy until it has gone. */
+  const [leaving, setLeaving] = useState(false);
+
   async function submit(values: PersonalExpenseInput, stay: boolean) {
     setServerError(null);
-    const res = isEdit ? await updatePersonalExpense(expense.id, values) : await createPersonalExpense(values);
+    const res = isEdit ? await runAction(() => updatePersonalExpense(expense.id, values)) : await runAction(() => createPersonalExpense(values));
     if (!res.ok) {
       setServerError(res.error);
       for (const [field, msgs] of Object.entries(res.fieldErrors ?? {})) {
@@ -98,10 +102,11 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
       requestAnimationFrame(() => form.setFocus("amount"));
       return;
     }
+    setLeaving(true);
     router.push(redirectTo ?? "/me");
   }
 
-  const busy = form.formState.isSubmitting;
+  const busy = form.formState.isSubmitting || leaving;
 
   return (
     <form onSubmit={form.handleSubmit((v) => submit(v, false))} noValidate className="flex flex-col gap-6">
