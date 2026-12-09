@@ -918,3 +918,26 @@ describe("overview", () => {
     expect((await app.friends.overview(alex)).friends).toEqual([]);
   });
 });
+
+describe("money paid outside a group counts in the group too", () => {
+  it("a payment on a person's page pays their group debt down, so the group never asks for it again", async () => {
+    await befriend(alex, priya);
+    await befriend(alex, rahul);
+    const g = await app.friends.createGroup(alex, { name: "Goa", emoji: "🏖️", currency: "INR", memberIds: ["u-priya", "u-rahul"] });
+    await app.friends.createExpense(alex, { ...dinner(["u-alex", "u-priya", "u-rahul"], "u-alex", "2400"), groupId: g.id });
+    // Priya owes Alex ₹800 in the group, then pays ₹300 on Alex's page (no group).
+    await app.friends.settle(priya, { otherUserId: "u-alex", direction: "iPaidThem", amount: "300", currency: "INR", date: "2026-09-21" });
+
+    const priyaGroup = await app.friends.getGroup(priya, g.id);
+    expect(priyaGroup.balances.find((m) => m.userId === "u-alex")?.balances).toEqual([{ currency: "INR", amountMinor: -50000 }]);
+    const alexOverview = await app.friends.overview(alex);
+    expect(alexOverview.groups.find((x) => x.id === g.id)?.balances).toEqual([{ currency: "INR", amountMinor: 50000 + 80000 }]);
+    expect(alexOverview.totals).toEqual([{ currency: "INR", owed: 130000, owe: 0, net: 130000 }]);
+
+    // Paid in full outside the group: the group shows Priya square, Rahul still owing.
+    await app.friends.settle(priya, { otherUserId: "u-alex", direction: "iPaidThem", amount: "500", currency: "INR", date: "2026-09-22" });
+    const after = await app.friends.getGroup(alex, g.id);
+    expect(after.balances.find((m) => m.userId === "u-priya")?.balances).toEqual([]);
+    expect(after.balances.find((m) => m.userId === "u-rahul")?.balances).toEqual([{ currency: "INR", amountMinor: 80000 }]);
+  });
+});

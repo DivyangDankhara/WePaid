@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyOutsideBalance,
   balanceList,
   byCurrency,
   edgeForSettlement,
@@ -234,5 +235,40 @@ describe("totalsByCurrency", () => {
 
   it("is empty when everyone is square", () => {
     expect(totalsByCurrency(new Map())).toEqual([]);
+  });
+});
+
+describe("applyOutsideBalance", () => {
+  const bal = (o: Record<string, number>) => new Map(Object.entries(o));
+  const plain = (m: Map<string, Map<string, number>>) => Object.fromEntries([...m].map(([g, b]) => [g, Object.fromEntries(b)]));
+
+  it("pays a group down by what was paid outside it", () => {
+    // Ben owes Asha ₹800 in the trip and paid her ₹300 on her page: the trip says ₹500.
+    expect(plain(applyOutsideBalance(bal({ INR: 50000 }), new Map([["trip", bal({ INR: 80000 })]])))).toEqual({ trip: { INR: 50000 } });
+  });
+
+  it("squares a group when an outside expense the other way covers it", () => {
+    expect(plain(applyOutsideBalance(undefined, new Map([["trip", bal({ INR: 80000 })]])))).toEqual({ trip: {} });
+  });
+
+  it("never pays a group past zero; the rest stays outside", () => {
+    expect(plain(applyOutsideBalance(bal({ INR: -20000 }), new Map([["trip", bal({ INR: 80000 })]])))).toEqual({ trip: {} });
+  });
+
+  it("leaves groups alone when the outside part points the same way", () => {
+    expect(plain(applyOutsideBalance(bal({ INR: 100000 }), new Map([["trip", bal({ INR: 80000 })]])))).toEqual({ trip: { INR: 80000 } });
+  });
+
+  it("works per currency and across several groups, oldest id first", () => {
+    const out = applyOutsideBalance(
+      bal({ INR: 30000, USD: 500 }),
+      new Map([["b", bal({ INR: 40000 })], ["a", bal({ INR: 20000, USD: 500 })]]),
+    );
+    expect(plain(out)).toEqual({ a: { USD: 500 }, b: { INR: 30000 } });
+  });
+
+  it("keeps groups that point the other way, since the overall figure already nets them", () => {
+    const out = applyOutsideBalance(bal({ INR: 10000 }), new Map([["a", bal({ INR: 80000 })], ["b", bal({ INR: -70000 })]]));
+    expect(plain(out)).toEqual({ a: { INR: 80000 }, b: { INR: -70000 } });
   });
 });

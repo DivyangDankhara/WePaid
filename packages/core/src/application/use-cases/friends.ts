@@ -13,6 +13,7 @@ import type {
 } from "@wepaid/core/application/ports/repositories";
 import { friendRequestInput, groupInput, settlementInput, sharedExpenseInput } from "@wepaid/core/application/validation";
 import {
+  applyOutsideBalance,
   balanceList,
   edgesFor,
   isSquare,
@@ -217,6 +218,26 @@ export function createFriendUseCases(repos: Repositories) {
     return netByCounterparty(edgesFor(expenses, settlements), userId);
   }
 
+  /**
+   * Your balance with each person inside each of your groups, net of what the two of you settled or
+   * spent outside any group (see `applyOutsideBalance`), so a group never asks for money already paid
+   * on the person's page. `source` is everything you are on (`balanceSource(userId)`).
+   */
+  function groupBalancesNetOfOutside(source: BalanceSource, userId: string): Map<string, Map<string, CurrencyBalance>> {
+    const overall = netByCounterparty(edgesFor(source.expenses, source.settlements), userId);
+    const groupIds = [...new Set([...source.expenses, ...source.settlements].map((r) => r.groupId).filter((g): g is string => !!g))];
+    const raw = new Map(groupIds.map((g) => [g, groupBalances(source, userId, g)]));
+    const result = new Map<string, Map<string, CurrencyBalance>>(groupIds.map((g) => [g, new Map()]));
+    const people = new Set([...raw.values()].flatMap((net) => [...net.keys()]));
+    for (const other of people) {
+      const byGroup = new Map(groupIds.filter((g) => raw.get(g)!.has(other)).map((g) => [g, raw.get(g)!.get(other)!]));
+      for (const [g, balance] of applyOutsideBalance(overall.get(other), byGroup)) {
+        if (balance.size > 0) result.get(g)!.set(other, balance);
+      }
+    }
+    return result;
+  }
+
   /** You may read an expense only if you are on it. */
   async function readableExpense(ctx: UserContext, id: string) {
     if (!isId(id)) throw notFound("Expense");
@@ -335,6 +356,7 @@ export function createFriendUseCases(repos: Repositories) {
         repos.friends.balanceSource(ctx.userId),
       ]);
       const net = netByCounterparty(edgesFor(source.expenses, source.settlements), ctx.userId);
+      const groupNets = groupBalancesNetOfOutside(source, ctx.userId);
       const friendshipOf = new Map(friends.map((f) => [f.userId, f]));
 
       /**
@@ -371,7 +393,7 @@ export function createFriendUseCases(repos: Repositories) {
         groups: groups.map((g) => ({
           ...withFriendEmails(g, participants),
           memberCount: g.members.length,
-          balances: totalsByCurrency(groupBalances(source, ctx.userId, g.id), g.currency)
+          balances: totalsByCurrency(groupNets.get(g.id) ?? new Map(), g.currency)
             .filter((t) => t.net !== 0)
             .map((t) => ({ currency: t.currency, amountMinor: t.net })),
         })),
@@ -477,11 +499,12 @@ export function createFriendUseCases(repos: Repositories) {
       // Only this group's rows, not your whole history; edges you are not on net to nothing for you.
       const [activity, source, participants] = await Promise.all([
         history(ctx.userId, { groupId: id }, page),
-        repos.friends.groupBalanceSource(id),
+        repos.friends.balanceSource(ctx.userId),
         participantsOf(ctx.userId),
       ]);
       const group = withFriendEmails(found, participants);
-      const net = netByCounterparty(edgesFor(source.expenses, source.settlements), ctx.userId);
+      // Your balance with each member here, net of anything settled with them outside the group.
+      const net = groupBalancesNetOfOutside(source, ctx.userId).get(id) ?? new Map<string, CurrencyBalance>();
       return {
         group,
         ...activity,

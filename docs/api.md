@@ -207,6 +207,7 @@ GET    /api/v1/balances                   → { totals: [{ currency, owed, owe, 
 
 **Balances are kept per currency and never netted across currencies.** ₹100 and $100 are two debts, not zero.
 - Each `balances` entry is signed from your side: **positive means they owe you**, negative means you owe them. An empty list means you're square.
+- A group's balances (in `/friends` `groups[]` and `/groups/:id`) are net of anything the same two people settled or spent between them outside any group: if you owe someone ₹800 in a group and pay them ₹300 on their page, the group shows ₹500. The group never asks again for money already paid.
 - `totals` has one row per currency with anything outstanding. The top-level `currency` is only your default for new expenses.
 - `friend.email` is `null` unless they are your accepted friend.
 - The ledger works with **anyone you share history with**: a friend you've since removed, a former housemate, or someone a mutual friend put on the same dinner. `canShare: false` means you can see and settle the balance, but not add a new expense with them.

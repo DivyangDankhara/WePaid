@@ -133,3 +133,38 @@ export function totalsByCurrency(net: Map<string, CurrencyBalance>, first?: stri
   const order = byCurrency(first);
   return [...totals.values()].sort((a, b) => order(a.currency, b.currency));
 }
+
+/**
+ * One counterparty's balance inside each group, with what the two of you settled or spent *outside*
+ * any group applied to it, per currency.
+ *
+ * Money between two people is one relationship: if Ben owes Asha ₹800 from the Goa trip and pays her
+ * ₹300 on her page, he owes ₹500, and the trip must say ₹500 too, or it asks for the ₹800 again.
+ * So the outside part (overall − the groups' sum) pays the groups down, oldest group id first
+ * (any stable order works: it only decides which group shows the remainder when there are several),
+ * and never past zero. Whatever is left over stays outside the groups. Groups pointing the other way
+ * are untouched: those debts are real and the overall figure already nets them.
+ */
+export function applyOutsideBalance(
+  overall: CurrencyBalance | undefined,
+  byGroup: Map<string, CurrencyBalance>,
+): Map<string, CurrencyBalance> {
+  const result = new Map([...byGroup].map(([groupId, balance]) => [groupId, new Map(balance)]));
+  const currencies = new Set([...byGroup.values()].flatMap((b) => [...b.keys()]));
+  const groupIds = [...result.keys()].sort();
+  for (const currency of currencies) {
+    const inGroups = groupIds.reduce((sum, g) => sum + (result.get(g)!.get(currency) ?? 0), 0);
+    let outside = (overall?.get(currency) ?? 0) - inGroups;
+    for (const g of groupIds) {
+      if (outside === 0) break;
+      const balance = result.get(g)!;
+      const amount = balance.get(currency) ?? 0;
+      if (amount === 0 || Math.sign(amount) === Math.sign(outside)) continue;
+      const move = Math.min(Math.abs(amount), Math.abs(outside)) * Math.sign(outside);
+      balance.set(currency, amount + move);
+      outside -= move;
+    }
+  }
+  for (const balance of result.values()) for (const [currency, amount] of balance) if (amount === 0) balance.delete(currency);
+  return result;
+}
