@@ -262,6 +262,7 @@ export function InviteCode({
             <AlertDialogFooter>
               <AlertDialogCancel>Keep this code</AlertDialogCancel>
               <AlertDialogAction
+                disabled={pending}
                 onClick={() =>
                   start(async () => {
                     const res = await regenerateInviteCode();
@@ -357,6 +358,7 @@ export function MembersList({
                   <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
                     <AlertDialogAction
+                      disabled={pending}
                       onClick={() =>
                         start(async () => {
                           const res = await transferOwnership(m.id);
@@ -386,6 +388,7 @@ export function MembersList({
                   <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
                     <AlertDialogAction
+                      disabled={pending}
                       variant="destructive"
                       onClick={() =>
                         start(async () => {

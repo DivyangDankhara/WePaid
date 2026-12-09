@@ -68,6 +68,7 @@ export function ItemDangerZone({
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                 <AlertDialogAction
+                  disabled={pending}
                   variant="destructive"
                   onClick={() =>
                     start(async () => {

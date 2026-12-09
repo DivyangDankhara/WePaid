@@ -41,6 +41,7 @@ import { Input } from "@/ui/web/components/ui/input";
 import { NativeSelect } from "@/ui/web/components/ui/native-select";
 import { Spinner } from "@/ui/web/components/ui/spinner";
 import { runAction } from "@/ui/web/lib/run-action";
+import { focusPageHeading } from "@/ui/web/lib/focus-page";
 
 type Person = { userId: string; name: string; color: string; viaHousehold?: boolean };
 
@@ -233,11 +234,13 @@ export function SettleUpForm({
             if (!undone.ok) return toast.error(undone.error);
             toast.success("Settlement removed");
             router.refresh();
+            focusPageHeading();
           },
         },
       });
       onDone?.();
       router.refresh();
+      focusPageHeading();
     });
   }
 

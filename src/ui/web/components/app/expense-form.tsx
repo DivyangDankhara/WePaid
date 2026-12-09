@@ -49,6 +49,8 @@ type Props = {
   /** Where to go after a successful create. Defaults to the item page. */
   redirectTo?: string;
   onDone?: () => void;
+  /** Told whenever the form gains or loses unsaved changes (edit sheets ask before discarding them). */
+  onDirtyChange?: (dirty: boolean) => void;
 };
 
 export function ExpenseForm({
@@ -61,6 +63,7 @@ export function ExpenseForm({
   defaultItemId,
   redirectTo,
   onDone,
+  onDirtyChange,
 }: Props) {
   const router = useRouter();
   const ids = useId();
@@ -160,6 +163,8 @@ export function ExpenseForm({
   }
 
   const busy = form.formState.isSubmitting || leaving;
+  const dirty = form.formState.isDirty;
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
   return (
     <form

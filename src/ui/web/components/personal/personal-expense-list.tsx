@@ -5,6 +5,7 @@ import { Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { deletePersonalExpense } from "@/interface/web/actions/personal";
+import { DiscardChangesDialog } from "@/ui/web/components/app/discard-changes";
 import { ItemEmoji } from "@/ui/web/components/app/item-emoji";
 import { Money } from "@/ui/web/components/app/money";
 import { PersonalExpenseForm, type FormCategory } from "@/ui/web/components/personal/personal-expense-form";
@@ -22,6 +23,7 @@ import {
 import { Button } from "@/ui/web/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/ui/web/components/ui/sheet";
 import { formatDateFull, relativeDay } from "@wepaid/core/domain/dates";
+import { focusPageHeading } from "@/ui/web/lib/focus-page";
 
 export type ListPersonalExpense = {
   id: string;
@@ -49,6 +51,18 @@ export function PersonalExpenseList({ expenses, categories, labelSuggestions, cu
   const [confirmOpen, setConfirmOpen] = useState(false);
   // Open on the title, not the amount: tapping a row to look at it shouldn't pop the keyboard.
   const titleRef = useRef<HTMLHeadingElement>(null);
+  // Unsaved edits: closing the sheet asks before throwing them away.
+  const dirty = useRef(false);
+  const [askDiscard, setAskDiscard] = useState(false);
+  const close = () => {
+    dirty.current = false;
+    setEditing(null);
+  };
+  const requestOpenChange = (open: boolean) => {
+    if (open) return;
+    if (dirty.current) return setAskDiscard(true);
+    close();
+  };
 
   const groups: { date: string; rows: ListPersonalExpense[]; total: number }[] = [];
   for (const e of expenses) {
@@ -98,12 +112,12 @@ export function PersonalExpenseList({ expenses, categories, labelSuggestions, cu
         ))}
       </div>
 
-      <Sheet open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
+      <Sheet open={!!editing} onOpenChange={requestOpenChange}>
         <SheetContent side="right" className="w-full scroll-pb-24 overflow-y-auto sm:max-w-md" initialFocus={titleRef}>
           {editing ? (
             <>
               <SheetHeader className="pr-12">
-                <SheetTitle ref={titleRef} tabIndex={-1} className="outline-none">
+                <SheetTitle ref={titleRef} tabIndex={-1}>
                   Edit expense
                 </SheetTitle>
                 <SheetDescription>
@@ -117,7 +131,8 @@ export function PersonalExpenseList({ expenses, categories, labelSuggestions, cu
                   categories={formCategories}
                   labelSuggestions={labelSuggestions}
                   currency={currency}
-                  onDone={() => setEditing(null)}
+                  onDone={close}
+                  onDirtyChange={(d) => (dirty.current = d)}
                 />
                 <div className="mt-6 border-t pt-4">
                   <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
@@ -132,6 +147,7 @@ export function PersonalExpenseList({ expenses, categories, labelSuggestions, cu
                       <AlertDialogFooter>
                         <AlertDialogCancel>Keep it</AlertDialogCancel>
                         <AlertDialogAction
+                          disabled={deleting}
                           variant="destructive"
                           onClick={() =>
                             startDelete(async () => {
@@ -142,7 +158,8 @@ export function PersonalExpenseList({ expenses, categories, labelSuggestions, cu
                               }
                               toast.success("Expense deleted");
                               setConfirmOpen(false);
-                              setEditing(null);
+                              close();
+                              focusPageHeading();
                             })
                           }
                         >
@@ -157,6 +174,14 @@ export function PersonalExpenseList({ expenses, categories, labelSuggestions, cu
           ) : null}
         </SheetContent>
       </Sheet>
+      <DiscardChangesDialog
+        open={askDiscard}
+        onKeep={() => setAskDiscard(false)}
+        onDiscard={() => {
+          setAskDiscard(false);
+          close();
+        }}
+      />
     </>
   );
 }

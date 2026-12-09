@@ -38,9 +38,11 @@ type Props = {
   defaultCategoryId?: string;
   redirectTo?: string;
   onDone?: () => void;
+  /** Told whenever the form gains or loses unsaved changes (edit sheets ask before discarding them). */
+  onDirtyChange?: (dirty: boolean) => void;
 };
 
-export function PersonalExpenseForm({ categories, labelSuggestions, currency, expense, defaultCategoryId, redirectTo, onDone }: Props) {
+export function PersonalExpenseForm({ categories, labelSuggestions, currency, expense, defaultCategoryId, redirectTo, onDone, onDirtyChange }: Props) {
   const router = useRouter();
   const ids = useId();
   const isEdit = !!expense;
@@ -107,6 +109,8 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
   }
 
   const busy = form.formState.isSubmitting || leaving;
+  const dirty = form.formState.isDirty;
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
   return (
     <form onSubmit={form.handleSubmit((v) => submit(v, false))} noValidate className="flex flex-col gap-6">
