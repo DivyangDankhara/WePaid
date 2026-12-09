@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import type { ApiExpenseDetail } from '@wepaid/core/api/client';
 import { expenseInput, type ExpenseInput } from '@wepaid/core/application/validation';
 import { ITEM_CATEGORY_META } from '@wepaid/core/domain/constants';
@@ -99,6 +99,23 @@ export function ExpenseForm({ expense, onSaved }: Props) {
 
   return (
     <View style={styles.form}>
+      {/* Save in the header too: on a phone the button at the end of the form sits under the keypad. */}
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Pressable
+              onPress={submit}
+              disabled={save.isPending}
+              accessibilityRole="button"
+              accessibilityLabel={expense ? 'Save changes' : 'Add expense'}
+              accessibilityState={{ disabled: save.isPending, busy: save.isPending }}
+              hitSlop={12}
+              style={styles.headerSave}>
+              {save.isPending ? <ActivityIndicator /> : <AppText variant="label" tone="brand">{expense ? 'Save' : 'Add'}</AppText>}
+            </Pressable>
+          ),
+        }}
+      />
       <Field
         label="Amount"
         size="large"
@@ -180,4 +197,5 @@ const styles = StyleSheet.create({
   form: { gap: Spacing.five },
   group: { gap: Spacing.two },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  headerSave: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' },
 });

@@ -24,7 +24,7 @@ type LogoProps = {
 export function Logo({ size = 40, inverted = false, withText = false }: LogoProps) {
   const theme = useTheme();
   const tile = inverted ? '#ffffff' : theme.brand;
-  const mark = inverted ? '#e5602c' : theme.brandForeground;
+  const mark = inverted ? '#e5602c' : theme.brandMark;
   return (
     <View style={styles.row} accessible accessibilityRole="image" accessibilityLabel="WePaid">
       <View style={[styles.tile, { width: size, height: size, borderRadius: size * 0.28, backgroundColor: tile }]}>

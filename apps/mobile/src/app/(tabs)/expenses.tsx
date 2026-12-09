@@ -24,7 +24,8 @@ export default function ExpensesScreen() {
   const pages = useExpensePages();
 
   if (pages.isPending) return <Loading />;
-  if (pages.isError) return <ErrorState error={pages.error} onRetry={() => pages.refetch()} />;
+  // Only a failed first load replaces the list; a failed "load more" keeps what is already shown.
+  if (pages.isError && !pages.data) return <ErrorState error={pages.error} onRetry={() => pages.refetch()} />;
 
   const sections: Section[] = [];
   for (const expense of pages.data.pages.flatMap((p) => p.data)) {
@@ -70,9 +71,20 @@ export default function ExpensesScreen() {
       )}
       onEndReachedThreshold={0.5}
       onEndReached={() => {
-        if (pages.hasNextPage && !pages.isFetchingNextPage) void pages.fetchNextPage();
+        if (pages.hasNextPage && !pages.isFetchingNextPage && !pages.isFetchNextPageError) void pages.fetchNextPage();
       }}
-      ListFooterComponent={pages.isFetchingNextPage ? <ActivityIndicator style={styles.more} color={theme.mutedForeground} /> : null}
+      ListFooterComponent={
+        pages.isFetchingNextPage ? (
+          <ActivityIndicator style={styles.more} color={theme.mutedForeground} />
+        ) : pages.isFetchNextPageError ? (
+          <View style={styles.more}>
+            <AppText variant="muted" style={styles.moreText}>
+              Couldn&apos;t load older expenses.
+            </AppText>
+            <Button title="Try again" variant="outline" onPress={() => void pages.fetchNextPage()} />
+          </View>
+        ) : null
+      }
       refreshControl={<RefreshControl refreshing={pages.isRefetching && !pages.isFetchingNextPage} onRefresh={() => pages.refetch()} tintColor={theme.mutedForeground} />}
     />
   );
@@ -82,5 +94,6 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: Spacing.four, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.two },
   day: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingTop: Spacing.four, paddingBottom: Spacing.one },
-  more: { marginVertical: Spacing.four },
+  more: { marginVertical: Spacing.four, alignItems: 'center', gap: Spacing.two },
+  moreText: { textAlign: 'center' },
 });

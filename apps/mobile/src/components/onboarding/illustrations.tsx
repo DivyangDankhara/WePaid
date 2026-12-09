@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { inkOn } from '@wepaid/core/domain/colors';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
@@ -118,7 +119,7 @@ export function WhoPaid() {
         {PEOPLE.map((p, i) => (
           <Animated.View key={p.name} entering={FadeInDown.delay(220 + i * 110).springify()} style={styles.person}>
             <View style={[styles.avatar, { backgroundColor: p.color }]}>
-              <AppText style={styles.avatarText}>{p.initial}</AppText>
+              <AppText style={[styles.avatarText, { color: inkOn(p.color) }]}>{p.initial}</AppText>
             </View>
             <AppText style={[styles.personName, { color: ink.text }]}>{p.name}</AppText>
             <View style={styles.personDelta}>
@@ -177,7 +178,7 @@ const styles = StyleSheet.create({
   peopleHead: { fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#ffffff', fontWeight: '700', fontSize: 15 },
+  avatarText: { fontWeight: '700', fontSize: 15 },
   personName: { flex: 1, fontSize: 15, fontWeight: '600' },
   personDelta: { alignItems: 'flex-end' },
   deltaText: { fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },

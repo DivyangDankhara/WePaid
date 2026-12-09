@@ -15,7 +15,12 @@ export const Colors = {
     primaryForeground: '#fafafa',
     brand: '#ef6c22',
     brandSoft: '#ef6c2229',
-    brandForeground: '#ffffff',
+    // Ink on a brand fill (buttons): 6.4:1. White was 3.1:1, too faint for 14–17px labels.
+    brandForeground: '#0a0a0a',
+    // Brand-coloured text and tints (links, Show/Hide, tabs, header back): 5.2:1 on white.
+    brandText: '#bd4600',
+    // The logo's mark on its orange tile: large and decorative, so it stays white.
+    brandMark: '#ffffff',
     positive: '#007f43',
     negative: '#cc272e',
     destructive: '#d00016',
@@ -33,6 +38,8 @@ export const Colors = {
     brand: '#f98942',
     brandSoft: '#f9894238',
     brandForeground: '#161616',
+    brandText: '#f98942',
+    brandMark: '#161616',
     positive: '#59c886',
     negative: '#fd736d',
     destructive: '#ff6467',

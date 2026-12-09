@@ -25,6 +25,8 @@ export function Screen({ children, topInset = false, onRefresh, refreshing = fal
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={[styles.content, { paddingTop: (topInset ? insets.top : 0) + Spacing.four, paddingBottom: insets.bottom + Spacing.six }]}
       keyboardShouldPersistTaps="handled"
+      // Forms: drag the page down to put the keypad away (the decimal pad has no return key).
+      keyboardDismissMode={keyboard ? 'interactive' : undefined}
       contentInsetAdjustmentBehavior="automatic"
       refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.mutedForeground} /> : undefined}>
       <View style={styles.column}>{children}</View>
