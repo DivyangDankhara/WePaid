@@ -115,9 +115,12 @@ export function Landing() {
         className="sticky top-0 z-40 border-b border-transparent bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60"
         style={{ paddingTop: "var(--safe-top)" }}
       >
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))]">
+        {/* Under 360px (400% zoom, wide text spacing) the gutter, gap and button padding tighten so the
+            two buttons still fit beside the logo. */}
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] max-[359px]:pl-[max(1rem,var(--safe-left))] max-[359px]:pr-[max(1rem,var(--safe-right))] sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))]">
           <Link href="/" aria-label="WePaid home" className="touch:inline-flex touch:min-h-11 touch:items-center">
-            <Logo />
+            {/* Under 360px the mark stands alone (the link is still named "WePaid home"). */}
+            <Logo className="max-[359px]:[&>span:last-child]:sr-only" />
           </Link>
           <nav aria-label="Primary" className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
             <a href="#answers" className="hover:text-foreground touch:inline-flex touch:min-h-11 touch:items-center">What it answers</a>
@@ -126,11 +129,11 @@ export function Landing() {
             <a href="#compare" className="hover:text-foreground touch:inline-flex touch:min-h-11 touch:items-center">vs. splitting</a>
             <a href="#faq" className="hover:text-foreground touch:inline-flex touch:min-h-11 touch:items-center">FAQ</a>
           </nav>
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" render={<Link href="/login" />}>
+          <div className="flex items-center gap-1 min-[360px]:gap-2">
+            <Button variant="ghost" className="max-[359px]:px-2" render={<Link href="/login" />}>
               Sign in
             </Button>
-            <Button render={<Link href="/signup" />}>Get started</Button>
+            <Button className="max-[359px]:px-2" render={<Link href="/signup" />}>Get started</Button>
           </div>
         </div>
       </header>
