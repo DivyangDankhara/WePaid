@@ -23,6 +23,10 @@ updates:
       # (Dec 2026). Stay on the last 9.x until they do.
       - dependency-name: eslint
         update-types: [version-update:semver-major]
+      # The app runs on Node 24 (package.json engines, Dockerfile, CI); its types follow that major,
+      # not the newest Node. Move them with the runtime.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
 
   # apps/mobile: security updates only (a limit of 0 turns off routine version PRs). Everything else
   # moves with an Expo SDK upgrade.
