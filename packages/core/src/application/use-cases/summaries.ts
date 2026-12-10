@@ -1,3 +1,4 @@
+import { minorUnitsFor } from "@wepaid/core/domain/money";
 import type { MemberContext } from "@wepaid/core/application/context";
 import { badRequest, notFound } from "@wepaid/core/application/errors";
 import type { Repositories } from "@wepaid/core/application/ports/repositories";
@@ -339,7 +340,7 @@ export function createSummaryUseCases(repos: Repositories) {
     // Summed in the database: the Items screen needs totals, not rows.
     const [list, year, all] = await Promise.all([
       repos.items.list(ctx.householdId, { includeArchived: true }),
-      repos.expenses.itemTotals(ctx.householdId, { from: startOfYearISO(now, zone), to: todayISO(now, zone) }),
+      repos.expenses.itemTotals(ctx.householdId, { from: startOfYearISO(now, zone), to: `${todayISO(now, zone).slice(0, 4)}-12-31` }),
       repos.expenses.itemTotals(ctx.householdId),
     ]);
     const overview = list.map((item) => ({
@@ -411,8 +412,9 @@ export function createSummaryUseCases(repos: Repositories) {
       rangeKey === "month"
         ? monthRange(month)
         : rangeKey === "year"
-          ? { from: startOfYearISO(now, zone), to: today }
-          : { to: today };
+          ? // Open to the end of the year, like Home: an expense dated tomorrow counts everywhere or nowhere.
+            { from: startOfYearISO(now, zone), to: `${today.slice(0, 4)}-12-31` }
+          : {};
     const [allMembers, periods, items, rows] = await Promise.all([
       repos.members.listAll(ctx.householdId),
       repos.members.listPeriods(ctx.householdId),
@@ -503,13 +505,9 @@ export function createSummaryUseCases(repos: Repositories) {
         filterRange(rows, monthRange(shiftMonthKey(month, -1))),
       ),
       allTimeCount: rows.length,
-      overall: budgetStatus(
-        ctx.profile.monthlyBudgetMinor,
-        monthTotal,
-        month,
-        today,
-      ),
-      categories: categorySpend(rows, categories, month, today).map(
+      // The per-day figure is rounded to whole units of the ledger's currency (¥1, not ¥100).
+      overall: budgetStatus(ctx.profile.monthlyBudgetMinor, monthTotal, month, today, 10 ** minorUnitsFor(ctx.profile.currency)),
+      categories: categorySpend(rows, categories, month, today, 10 ** minorUnitsFor(ctx.profile.currency)).map(
         ({ category, spent, count, status }) => ({
           id: category.id,
           name: category.name,

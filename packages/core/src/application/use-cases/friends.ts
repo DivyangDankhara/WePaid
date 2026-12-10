@@ -25,7 +25,7 @@ import {
 } from "@wepaid/core/domain/balances";
 import { isValidMonthKey } from "@wepaid/core/domain/dates";
 import type { FriendGroup, Friendship, Settlement, SharedExpense } from "@wepaid/core/domain/entities";
-import { checkShares, splitEquallyBy } from "@wepaid/core/domain/split";
+import { checkShares, remainderOrder, splitEquallyBy } from "@wepaid/core/domain/split";
 
 /**
  * Friends, groups, shared expenses and settlements.
@@ -257,7 +257,7 @@ export function createFriendUseCases(repos: Repositories) {
     const ids = data.participants.map((p) => p.userId);
 
     if (data.splitMode === "equal") {
-      const by = splitEquallyBy(amountMinor, ids);
+      const by = splitEquallyBy(amountMinor, remainderOrder(ids, data.paidByUserId));
       return ids.map((userId) => ({ userId, shareMinor: by[userId] }));
     }
 

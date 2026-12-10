@@ -1,5 +1,6 @@
 import type { z } from "zod";
-import type { FieldErrors } from "@wepaid/core/application/validation";
+/** Per-field messages, keyed by input name. Here, not in validation.ts, so errors ↔ validation isn't a cycle. */
+export type FieldErrors = Record<string, string[] | undefined>;
 
 /**
  * The one error type the service layer throws. Transports map it:

@@ -6,7 +6,7 @@ import { SectionCard } from "@/ui/web/components/app/section-card";
 import { LeaveHousehold } from "@/ui/web/components/profile/leave-household";
 import { HouseholdForm, InviteCode, MembersList, type SettingsMember } from "@/ui/web/components/settings/settings-forms";
 import { Button } from "@/ui/web/components/ui/button";
-import { toISODate } from "@wepaid/core/domain/dates";
+import { todayISO } from "@wepaid/core/domain/dates";
 import { app } from "@/interface/app";
 import { requireMember } from "@/interface/web/session";
 
@@ -33,9 +33,9 @@ export default async function SettingsPage() {
       role: m.role,
       // Emails are for the owner, who manages membership; members see names only.
       email: isOwner ? m.email : null,
-      since: own[0]?.startDate ?? toISODate(m.joinedAt),
+      since: own[0]?.startDate ?? todayISO(m.joinedAt, household.timeZone),
       sinceLimit: own[0]?.endDate ?? own[1]?.startDate ?? null,
-      leftOn: m.leftAt ? (own.at(-1)?.endDate ?? toISODate(m.leftAt)) : null,
+      leftOn: m.leftAt ? (own.at(-1)?.endDate ?? todayISO(m.leftAt, household.timeZone)) : null,
       isMe: m.id === member.id,
     };
   };

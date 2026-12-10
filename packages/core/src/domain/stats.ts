@@ -2,7 +2,7 @@
  * Pure aggregation over expense rows. No DB, no dates-from-the-clock —
  * callers pass ranges and "today" so this stays deterministic and testable.
  */
-import { lastNMonthKeys, monthKey, monthsBetween } from "@wepaid/core/domain/dates";
+import { lastNMonthKeys, monthKey, monthsElapsed } from "@wepaid/core/domain/dates";
 import { splitEqually } from "@wepaid/core/domain/split";
 
 export type ExpenseRow = {
@@ -248,7 +248,8 @@ function presenceIn(m: MemberPresence, from: string, to: string): number {
  *
  *   - Someone who joined in December owes nothing toward March's insurance —
  *     not a small pro-rated slice of it.
- *   - Every rupee is charged to somebody, so the members' deltas sum to zero.
+ *   - Every rupee is charged to somebody (the payer, if nobody was a member that
+ *     day), so the members' deltas sum to zero.
  *
  * Pass **everyone who was ever a member**, former members included, with
  * their presence ending when they left: a leaver owes their share of what
@@ -294,8 +295,9 @@ export function memberTotals(
      * is simply unattributed, the same way a departed payer's money still
      * counts toward the total.
      */
-    const roster = explicit ?? present;
-    if (roster.length === 0) continue;
+    // Nobody was a member that day (a gap between stays): the expense is the payer's own, so it is
+    // charged to them and the deltas still sum to zero.
+    const roster = (explicit ?? present).length ? (explicit ?? present) : [r.paidByMemberId];
     const rank = (id: string) => order.get(id) ?? Number.MAX_SAFE_INTEGER;
     const ordered = [...roster].sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0));
 
@@ -391,7 +393,8 @@ export function costOfOwnership(
   const lastExpense = dates[dates.length - 1] ?? null;
   const since = [item.purchaseDate, firstExpense].filter((d): d is string => !!d).sort()[0] ?? null;
   const until = lastExpense && lastExpense > today ? lastExpense : today;
-  const months = since ? monthsBetween(since, until) : 1;
+  // Elapsed time, not calendar months touched; `months` is reported rounded, the figure uses the fraction.
+  const elapsed = since ? monthsElapsed(since, until) : 1;
   const total = purchase + running;
-  return { purchase, running, total, months, perMonth: Math.round(total / months), since };
+  return { purchase, running, total, months: Math.max(1, Math.round(elapsed)), perMonth: Math.round(total / elapsed), since };
 }

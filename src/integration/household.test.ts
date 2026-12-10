@@ -241,6 +241,15 @@ describe("ownership and the invite code", () => {
   });
 });
 
+describe("member since", () => {
+  it("can't be set after the household's today", async () => {
+    await app.household.join(bharat, { code });
+    const b = await refresh(bharat);
+    await expect(app.household.setMemberSince(ctx, b.member.id, { memberSince: "2026-09-24" })).rejects.toMatchObject({ status: 400 });
+    await app.household.setMemberSince(ctx, b.member.id, { memberSince: "2026-09-23" });
+  });
+});
+
 describe("member colours", () => {
   it("accepts only palette colours, but keeps one a member already has", async () => {
     await expect(app.household.updateProfile(ctx, { displayName: "Asha", color: "#ffffff" })).rejects.toMatchObject({ status: 400 });

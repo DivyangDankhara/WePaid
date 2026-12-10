@@ -1,16 +1,42 @@
 import "server-only";
 
-import { and, desc, eq, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, lte, ne, or, sql } from "drizzle-orm";
 import type { ExpenseFilters, ExpenseRepository } from "@wepaid/core/application/ports/repositories";
 import { ITEM_CATEGORY_META } from "@wepaid/core/domain/constants";
 import { monthRange } from "@wepaid/core/domain/dates";
 import type { DateRange } from "@wepaid/core/domain/stats";
+import { foldKey } from "@wepaid/core/domain/text";
 import { db, schema } from "@/infrastructure/db/client";
 import { MIN_LABEL_USES, foldLabels } from "@/infrastructure/repositories/labels";
 import { containsText } from "@/infrastructure/repositories/like";
 
 /** One condition builder shared by list/aggregate so totals always match the list. */
-function conditions(householdId: string, f: ExpenseFilters) {
+/**
+ * The stored spellings of a label, matched with the app's own case folding (SQLite's lower() only
+ * folds ASCII, so "ÉPICERIE" and "épicerie" were two labels and a chip's filter missed half its rows).
+ */
+async function labelSpellings(householdId: string, label: string, excludeExpenseId?: string) {
+  const key = foldKey(label);
+  const rows = await db
+    .select({ label: schema.expenses.label, n: sql<number>`count(*)` })
+    .from(schema.expenses)
+    .where(
+      and(
+        eq(schema.expenses.householdId, householdId),
+        isNotNull(schema.expenses.label),
+        excludeExpenseId ? ne(schema.expenses.id, excludeExpenseId) : undefined,
+      ),
+    )
+    .groupBy(schema.expenses.label);
+  return rows.filter((r) => foldKey(r.label!) === key).map((r) => ({ label: r.label!, n: Number(r.n) }));
+}
+
+async function conditions(householdId: string, f: ExpenseFilters) {
+  const spellings = f.label ? (await labelSpellings(householdId, f.label)).map((r) => r.label) : [];
+  return conditionsWith(householdId, f, spellings);
+}
+
+function conditionsWith(householdId: string, f: ExpenseFilters, spellings: string[]) {
   const conds = [eq(schema.expenses.householdId, householdId)];
   if (f.itemId) conds.push(eq(schema.expenses.itemId, f.itemId));
   if (f.memberId) conds.push(eq(schema.expenses.paidByMemberId, f.memberId));
@@ -19,7 +45,7 @@ function conditions(householdId: string, f: ExpenseFilters) {
     conds.push(sql`${schema.expenses.date} between ${from} and ${to}`);
   }
   if (f.year) conds.push(sql`${schema.expenses.date} between ${`${f.year}-01-01`} and ${`${f.year}-12-31`}`);
-  if (f.label) conds.push(sql`lower(${schema.expenses.label}) = lower(${f.label})`);
+  if (f.label) conds.push(spellings.length ? inArray(schema.expenses.label, spellings) : sql`0`);
   if (f.q) conds.push(or(containsText(schema.expenses.label, f.q), containsText(schema.expenses.note, f.q))!);
   return and(...conds);
 }
@@ -36,7 +62,7 @@ const participantRows = (expenseId: string, memberIds: string[]) => memberIds.ma
 export const drizzleExpenses: ExpenseRepository = {
   async list(householdId, f = {}) {
     const rows = await db.query.expenses.findMany({
-      where: conditions(householdId, f),
+      where: await conditions(householdId, f),
       orderBy: [desc(schema.expenses.date), desc(schema.expenses.createdAt)],
       limit: f.limit ?? 200,
       offset: f.offset ?? 0,
@@ -55,7 +81,7 @@ export const drizzleExpenses: ExpenseRepository = {
     const [row] = await db
       .select({ total: sql<number>`coalesce(sum(${schema.expenses.amountMinor}), 0)`, count: sql<number>`count(*)` })
       .from(schema.expenses)
-      .where(conditions(householdId, f));
+      .where(await conditions(householdId, f));
     return { total: Number(row.total), count: Number(row.count) };
   },
   async dayTotals(householdId, f, dates) {
@@ -63,7 +89,7 @@ export const drizzleExpenses: ExpenseRepository = {
     const rows = await db
       .select({ date: schema.expenses.date, total: sql<number>`coalesce(sum(${schema.expenses.amountMinor}), 0)`, count: sql<number>`count(*)` })
       .from(schema.expenses)
-      .where(and(conditions(householdId, f), inArray(schema.expenses.date, [...new Set(dates)])))
+      .where(and(await conditions(householdId, f), inArray(schema.expenses.date, [...new Set(dates)])))
       .groupBy(schema.expenses.date);
     return Object.fromEntries(rows.map((r) => [r.date, { total: Number(r.total), count: Number(r.count) }]));
   },
@@ -187,19 +213,8 @@ export const drizzleExpenses: ExpenseRepository = {
       .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
   },
   async matchLabel(householdId, label, excludeExpenseId) {
-    const [row] = await db
-      .select({ label: schema.expenses.label })
-      .from(schema.expenses)
-      .where(
-        and(
-          eq(schema.expenses.householdId, householdId),
-          sql`lower(${schema.expenses.label}) = lower(${label})`,
-          excludeExpenseId ? ne(schema.expenses.id, excludeExpenseId) : undefined,
-        ),
-      )
-      .groupBy(schema.expenses.label)
-      .orderBy(desc(sql`count(*)`), schema.expenses.label)
-      .limit(1);
-    return row?.label ?? null;
+    // The most-used spelling (ties: the first alphabetically), as the suggestions show it.
+    const [best] = (await labelSpellings(householdId, label, excludeExpenseId)).sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
+    return best?.label ?? null;
   },
 };

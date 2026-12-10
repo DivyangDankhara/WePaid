@@ -1,3 +1,5 @@
+import { foldKey } from "@wepaid/core/domain/text";
+import { assertEntryDateInZone } from "@wepaid/core/application/entry-date";
 import { parseAmountOrThrow, parseOptionalAmountOrThrow } from "@wepaid/core/application/amount";
 import type { UserContext } from "@wepaid/core/application/context";
 import { badRequest, conflict, notFound, parseOrThrow } from "@wepaid/core/application/errors";
@@ -17,10 +19,14 @@ export type PersonalContext = UserContext & { profile: PersonalProfile };
  * The household the personal ledger takes its bearings from: the one you are
  * in, else the most recent one you were in, else none. Its zone decides
  * "today" in the ledger, and its currency is what "paid for the household" is
- * counted in. `memberships` oldest first, as `members.listByUser` returns them.
+ * counted in. `memberships` in any order.
  */
 export function ledgerHousehold(memberships: MemberWithHousehold[]): MemberWithHousehold | null {
-  return memberships.find((m) => !m.leftAt) ?? memberships.at(-1) ?? null;
+  const current = memberships.find((m) => !m.leftAt);
+  if (current) return current;
+  // The one you left last, not the one you first joined last: rejoining an old household keeps its
+  // first join date, so array order says nothing about which you were in most recently.
+  return memberships.reduce<MemberWithHousehold | null>((latest, m) => (!latest || m.leftAt! > latest.leftAt! ? m : latest), null);
 }
 
 /**
@@ -48,9 +54,9 @@ export function createPersonalUseCases(repos: Repositories) {
 
   /** Two categories with the same name (in any case, archived ones included) look identical everywhere. */
   async function assertNameFree(ctx: PersonalContext, name: string, exceptId?: string) {
-    const key = name.trim().toLocaleLowerCase();
+    const key = foldKey(name);
     const clash = (await repos.personal.listCategories(ctx.userId, { includeArchived: true })).find(
-      (c) => c.id !== exceptId && c.name.trim().toLocaleLowerCase() === key,
+      (c) => c.id !== exceptId && foldKey(c.name) === key,
     );
     if (clash) {
       const where = clash.isArchived ? " (archived: unarchive it instead)" : "";
@@ -120,6 +126,8 @@ export function createPersonalUseCases(repos: Repositories) {
 
     async createExpense(ctx: PersonalContext, input: unknown): Promise<PersonalExpense> {
       const { categoryId, amount, date, label, note } = parseOrThrow(personalExpenseInput, input);
+      // Your ledger's tomorrow, not the server's.
+      assertEntryDateInZone(date, ledgerTimeZone(await repos.members.listByUser(ctx.userId), ctx.profile.timeZone));
       await ownCategory(ctx, categoryId, { allowArchived: false });
       return repos.personal.createExpense({
         userId: ctx.userId,
@@ -135,6 +143,8 @@ export function createPersonalUseCases(repos: Repositories) {
       const existing = await repos.personal.findExpense(idArg(id, "Expense"), ctx.userId);
       if (!existing) throw notFound("Expense");
       const { categoryId, amount, date, label, note } = parseOrThrow(personalExpenseInput, input);
+      // Your ledger's tomorrow, not the server's.
+      assertEntryDateInZone(date, ledgerTimeZone(await repos.members.listByUser(ctx.userId), ctx.profile.timeZone));
       // An unchanged category is fine even if archived since.
       await ownCategory(ctx, categoryId, { allowArchived: categoryId === existing.categoryId });
       return repos.personal.updateExpense(id, {
@@ -164,7 +174,9 @@ export function createPersonalUseCases(repos: Repositories) {
     async createCategory(ctx: PersonalContext, input: unknown): Promise<PersonalCategory> {
       const data = parseOrThrow(categoryInput, input);
       await assertNameFree(ctx, data.name);
-      const sortOrder = await repos.personal.countCategories(ctx.userId);
+      // After the last one, not "how many there are": after a delete that count is already taken.
+      const all = await repos.personal.listCategories(ctx.userId, { includeArchived: true });
+      const sortOrder = Math.max(-1, ...all.map((c) => c.sortOrder)) + 1;
       return repos.personal.createCategory({ userId: ctx.userId, sortOrder, ...toCategoryRow(data, ctx.profile.currency) });
     },
 

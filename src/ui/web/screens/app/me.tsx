@@ -12,6 +12,7 @@ import { PersonalExpenseList } from "@/ui/web/components/personal/personal-expen
 import { Badge } from "@/ui/web/components/ui/badge";
 import { Button } from "@/ui/web/components/ui/button";
 import { formatMonth, formatMonthLong } from "@wepaid/core/domain/dates";
+import type { BudgetStatus } from "@wepaid/core/domain/budget";
 import { formatMoney } from "@wepaid/core/domain/money";
 import { app } from "@/interface/app";
 import { requirePersonal } from "@/interface/web/session";
@@ -38,7 +39,7 @@ export default async function PersonalDashboardPage() {
   const budgetHint = overall.budget
     ? overall.pace === "over"
       ? `${formatMoney(-overall.remaining, currency)} over · ${overall.daysLeft} day${overall.daysLeft === 1 ? "" : "s"} left`
-      : `${formatMoney(overall.remaining, currency)} left · ${overall.daysLeft > 0 ? `${formatMoney(overall.perDayLeft, currency)} a day for the ${overall.daysLeft + 1} days left, including today` : "last day"}`
+      : budgetLeftHint(overall, currency)
     : null;
 
   return (
@@ -193,4 +194,14 @@ export default async function PersonalDashboardPage() {
       )}
     </div>
   );
+}
+
+/** "₹4,111 left · ₹178 a day for the 23 days left, including today"; never "₹0 a day" while money is left. */
+function budgetLeftHint(status: BudgetStatus, currency: string) {
+  const left = `${formatMoney(status.remaining, currency)} left`;
+  if (status.daysLeft === 0) return `${left} · last day`;
+  const days = `the ${status.daysLeft + 1} days left, including today`;
+  // Less than one whole unit a day: say what is left over the days instead of "₹0 a day".
+  if (status.perDayLeft === 0) return `${left} for ${days}`;
+  return `${left} · ${formatMoney(status.perDayLeft, currency)} a day for ${days}`;
 }

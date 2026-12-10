@@ -15,14 +15,19 @@ const timestamps = {
 // SQL column names are free, so they follow snake_case like the rest.
 // ---------------------------------------------------------------------------
 
-export const user = sqliteTable("user", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
-  image: text("image"),
-  ...timestamps,
-});
+export const user = sqliteTable(
+  "user",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    email: text("email").notNull().unique(),
+    emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
+    image: text("image"),
+    ...timestamps,
+  },
+  // Finding a friend by email compares lower(email): without this index it scans every user.
+  (t) => [index("user_email_lower_idx").on(sql`lower(${t.email})`)],
+);
 
 export const session = sqliteTable(
   "session",
@@ -483,6 +488,8 @@ export const settlements = sqliteTable(
   (t) => [
     index("settlements_from_idx").on(t.fromUserId, t.date),
     index("settlements_to_idx").on(t.toUserId, t.date),
+    // Group balances, group pages and deleting a group all look settlements up by group.
+    index("settlements_group_idx").on(t.groupId),
     check("settlements_amount_positive", sql`${t.amountMinor} > 0`),
     check("settlements_distinct_parties", sql`${t.fromUserId} <> ${t.toUserId}`),
   ],

@@ -12,7 +12,7 @@ import { LeaveHousehold } from "@/ui/web/components/profile/leave-household";
 import { ProfileForm } from "@/ui/web/components/settings/settings-forms";
 import { Badge } from "@/ui/web/components/ui/badge";
 import { Button } from "@/ui/web/components/ui/button";
-import { formatDateFull, toISODate } from "@wepaid/core/domain/dates";
+import { formatDateFull, todayISO } from "@wepaid/core/domain/dates";
 import { app } from "@/interface/app";
 import { currentMember, requireUser } from "@/interface/web/session";
 import { MEMBER_COLORS } from "@wepaid/core/domain/constants";
@@ -78,7 +78,7 @@ async function Membership({ ctx }: { ctx: NonNullable<Awaited<ReturnType<typeof 
     app.household.periods(ctx),
   ]);
   // "Member since" is the start of your first stay (the owner can correct it); fall back to the join date.
-  const since = periods.find((p) => p.memberId === member.id)?.startDate ?? toISODate(member.joinedAt);
+  const since = periods.find((p) => p.memberId === member.id)?.startDate ?? todayISO(member.joinedAt, household.timeZone);
   const others = members.filter((m) => m.id !== member.id).length;
   const paidAllTime = mine.total;
   const paidCount = mine.count;

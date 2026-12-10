@@ -13,7 +13,7 @@ import { amountProblemMessage as amountMessage, sharedExpenseInput, type SharedE
 import { CURRENCIES } from "@wepaid/core/domain/constants";
 import { todayISO } from "@wepaid/core/domain/dates";
 import { currencySymbol, formatMoney, parseMinor, toInputValue, toMinor } from "@wepaid/core/domain/money";
-import { splitEquallyBy } from "@wepaid/core/domain/split";
+import { remainderOrder, splitEquallyBy } from "@wepaid/core/domain/split";
 import { createSharedExpense, updateSharedExpense } from "@/interface/web/actions/friends";
 import { FormActions } from "@/ui/web/components/app/form-actions";
 import { MemberAvatar } from "@/ui/web/components/app/member-avatar";
@@ -162,7 +162,8 @@ export function SharedExpenseForm({
   /** The payer has to be on the expense; fall back to you rather than a stale id. */
   const payerId = selectedIds.includes(paidByUserId) ? paidByUserId : me.userId;
 
-  const equalShares = splitEquallyBy(totalMinor, selectedIds);
+  // The same order the server uses, so the preview is what gets stored.
+  const equalShares = splitEquallyBy(totalMinor, remainderOrder(selectedIds, payerId));
   const exactMinor = Object.fromEntries(selectedIds.map((id) => [id, toMinor(exact[id] ?? "", currency) ?? 0]));
   const assigned = selectedIds.reduce((sum, id) => sum + (splitMode === "equal" ? equalShares[id] : exactMinor[id]), 0);
   const unassigned = totalMinor - assigned;

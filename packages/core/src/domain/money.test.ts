@@ -233,3 +233,20 @@ describe("which dollar", () => {
     expect(toMinor(formatMoney(150050, "CAD", { trimZeros: false }), "CAD")).toBe(150050);
   });
 });
+
+describe("rounding and signs", () => {
+  it("rounds negatives the same way as positives, and never prints -0", async () => {
+    const { formatMoney, roundMinor } = await import("./money");
+    expect(roundMinor(250, "INR")).toBe(300);
+    expect(roundMinor(-250, "INR")).toBe(-300);
+    expect(Object.is(roundMinor(-30, "INR"), -0)).toBe(false);
+    expect(formatMoney(-30, "INR", { round: true })).toBe("₹0");
+    expect(formatMoney(-0, "INR")).toBe("₹0");
+    expect(formatMoney(-250, "INR", { round: true })).toBe("-₹3");
+  });
+  it("JPY's cap is ¥100bn (1e11 minor units), not the rupee cap seen through yen", async () => {
+    const { toMinor, MAX_AMOUNT_MINOR } = await import("./money");
+    expect(toMinor("100,000,000,000", "JPY")).toBe(MAX_AMOUNT_MINOR);
+    expect(toMinor("100,000,000,001", "JPY")).toBeNull();
+  });
+});

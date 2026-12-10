@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { formatMoney, minorUnitsFor, type FormatMoneyOptions } from "@wepaid/core/domain/money";
+import { formatMoney, roundMinor, type FormatMoneyOptions } from "@wepaid/core/domain/money";
 
 type Props = FormatMoneyOptions & {
   minor: number;
@@ -15,8 +15,7 @@ type Props = FormatMoneyOptions & {
  * `round`ed ₹0.30 prints "₹0" in the neutral colour rather than green.
  */
 export function Money({ minor, currency, className, tone, ...opts }: Props) {
-  const unit = 10 ** minorUnitsFor(currency);
-  const shown = opts.round ? Math.round(minor / unit) * unit : minor;
+  const shown = opts.round ? roundMinor(minor, currency) : minor;
   return (
     <span
       className={cn(

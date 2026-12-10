@@ -165,6 +165,14 @@ describe("memberTotals pro-rating", () => {
   });
 });
 
+describe("memberTotals when nobody was a member that day", () => {
+  it("charges the payer, so the deltas still sum to zero", () => {
+    // a left in March and rejoined in June; nobody else was there in April.
+    const r = memberTotals([e("1", "car", "a", 400, "2026-04-10")], [{ id: "a", left: "2026-03-31" }]);
+    expect(r.members[0]).toMatchObject({ memberId: "a", paid: 400, fairShare: 400, delta: 0 });
+  });
+});
+
 describe("memberTotals with former members", () => {
   const bills = [
     e("1", "car", "a", 900, "2026-03-01"),
@@ -372,11 +380,13 @@ describe("costOfOwnership", () => {
   it("adds purchase price to running cost and divides by months since purchase", () => {
     const o = costOfOwnership({ purchasePriceMinor: 60000000, purchaseDate: "2025-10-01" }, carRows, "2026-09-21");
     expect(o).toMatchObject({ purchase: 60000000, running: 1350000, total: 61350000, months: 12, since: "2025-10-01" });
-    expect(o.perMonth).toBe(Math.round(61350000 / 12));
+    expect(o.perMonth).toBe(Math.round(61350000 / (356 / 30.4375))); // 1 Oct – 21 Sep: 356 days
   });
   it("falls back to first expense date when no purchase info", () => {
     const o = costOfOwnership({ purchasePriceMinor: null, purchaseDate: null }, carRows, "2026-09-21");
-    expect(o).toMatchObject({ purchase: 0, running: 1350000, total: 1350000, months: 2, since: "2026-08-15" });
+    // 15 Aug – 21 Sep is 38 days: one and a quarter months, not two calendar months.
+    expect(o).toMatchObject({ purchase: 0, running: 1350000, total: 1350000, months: 1, since: "2026-08-15" });
+    expect(o.perMonth).toBe(Math.round(1350000 / (38 / 30.4375)));
   });
   it("copes with no expenses at all", () => {
     const o = costOfOwnership({ purchasePriceMinor: null, purchaseDate: null }, [], "2026-09-21");
@@ -386,7 +396,12 @@ describe("costOfOwnership", () => {
     // The dog: vet bills from June, adoption entered as 1 August.
     const dog = [e("1", "dog", "a", 30000, "2026-06-10"), e("2", "dog", "a", 30000, "2026-09-01")];
     const o = costOfOwnership({ purchasePriceMinor: 0, purchaseDate: "2026-08-01" }, dog, "2026-09-21");
-    expect(o).toMatchObject({ running: 60000, since: "2026-06-10", months: 4, perMonth: 15000 });
+    expect(o).toMatchObject({ running: 60000, since: "2026-06-10", months: 3, perMonth: Math.round(60000 / (104 / 30.4375)) });
+  });
+  it("buying on the 30th instead of the 1st doesn't halve the monthly figure", () => {
+    const late = costOfOwnership({ purchasePriceMinor: 100000, purchaseDate: "2026-11-30" }, [], "2026-12-01");
+    const early = costOfOwnership({ purchasePriceMinor: 100000, purchaseDate: "2026-12-01" }, [], "2026-12-01");
+    expect(late.perMonth).toBe(early.perMonth);
   });
   it("does not squeeze everything into one month for a purchase date in the future", () => {
     const laptop = [e("1", "laptop", "a", 50000, "2026-03-05")];
