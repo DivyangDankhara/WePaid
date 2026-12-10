@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/ui/web/components/app/page-header";
 import { LedgerSwitch } from "@/ui/web/components/personal/ledger-switch";
 import { carriedEntry } from "@/ui/web/lib/carried-entry";
+import { openerPath } from "@/ui/web/lib/opener-path";
 import { PersonalExpenseForm } from "@/ui/web/components/personal/personal-expense-form";
 import { app } from "@/interface/app";
 import { requirePersonal } from "@/interface/web/session";
@@ -28,7 +29,7 @@ export default async function NewPersonalExpensePage({ searchParams }: { searchP
         defaultDate={carried.date}
         defaultLabel={carried.label}
         defaultCategoryId={category && categories.some((c) => c.id === category) ? category : undefined}
-        redirectTo="/me"
+        redirectTo={await openerPath(["/me", "/me/expenses"], "/me")}
       />
     </div>
   );

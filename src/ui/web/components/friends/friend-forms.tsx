@@ -1,5 +1,6 @@
 "use client";
 
+import { FormActions } from "@/ui/web/components/app/form-actions";
 import { IconPicker } from "@/ui/web/components/app/icon-picker";
 import { useState, useTransition, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -475,12 +476,12 @@ export function GroupForm({
       </Field>
 
       {serverError ? <p className="text-sm text-destructive">{serverError}</p> : null}
-      <div className="flex gap-2">
-        <Button type="submit" disabled={form.formState.isSubmitting || leaving}>
-          {form.formState.isSubmitting || leaving ? <Spinner /> : null} {isEdit ? "Save group" : "Create group"}
+      <FormActions>
+        <Button type="submit" size="lg" className="h-11 lg:h-9" disabled={form.formState.isSubmitting || leaving}>
+          {form.formState.isSubmitting || leaving ? <Spinner /> : null} {isEdit ? "Save group" : "Add group"}
         </Button>
         {isEdit ? <DeleteGroupButton id={group.id} name={group.name} /> : null}
-      </div>
+      </FormActions>
     </form>
   );
 }

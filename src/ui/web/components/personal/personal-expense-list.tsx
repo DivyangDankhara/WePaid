@@ -102,7 +102,7 @@ export function PersonalExpenseList({ expenses, categories, labelSuggestions, cu
                         {e.label ?? e.category.name}
                         {e.note ? <span className="font-normal text-muted-foreground"> · {e.note}</span> : null}
                       </div>
-                      {e.label ? <div className="truncate text-xs text-muted-foreground">{e.category.name}</div> : null}
+                      {e.label ? <div className="truncate text-xs text-muted-foreground" title={e.category.name}>{e.category.name}</div> : null}
                     </div>
                     <Money minor={e.amountMinor} currency={currency} className="text-sm font-semibold" />
                   </button>

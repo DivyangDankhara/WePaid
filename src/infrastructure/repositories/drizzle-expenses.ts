@@ -46,7 +46,22 @@ function conditionsWith(householdId: string, f: ExpenseFilters, spellings: strin
   }
   if (f.year) conds.push(sql`${schema.expenses.date} between ${`${f.year}-01-01`} and ${`${f.year}-12-31`}`);
   if (f.label) conds.push(spellings.length ? inArray(schema.expenses.label, spellings) : sql`0`);
-  if (f.q) conds.push(or(containsText(schema.expenses.label, f.q), containsText(schema.expenses.note, f.q))!);
+  if (f.q) {
+    // "Car" finds the Car's expenses, and a name finds what that person paid, not only labels and notes.
+    const items = db.select({ id: schema.items.id }).from(schema.items).where(and(eq(schema.items.householdId, householdId), containsText(schema.items.name, f.q)));
+    const payers = db
+      .select({ id: schema.members.id })
+      .from(schema.members)
+      .where(and(eq(schema.members.householdId, householdId), containsText(schema.members.displayName, f.q)));
+    conds.push(
+      or(
+        containsText(schema.expenses.label, f.q),
+        containsText(schema.expenses.note, f.q),
+        inArray(schema.expenses.itemId, items),
+        inArray(schema.expenses.paidByMemberId, payers),
+      )!,
+    );
+  }
   return and(...conds);
 }
 

@@ -27,7 +27,7 @@ test("phone layout: bottom tabs with a centre +, section tabs, no horizontal scr
 
   // Your money hangs off your page and keeps its own section tabs.
   await page.goto("/me");
-  await expect(page.getByRole("navigation", { name: "Personal" }).getByRole("link")).toHaveText(["Overview", "My expenses", "Budgets"]);
+  await expect(page.getByRole("navigation", { name: "Personal" }).getByRole("link")).toHaveText(["Spending", "My expenses", "Budgets"]);
   await expect(tabs.getByRole("link", { name: "Me", exact: true })).toHaveAttribute("aria-current", "true");
 
   // In the personal section the Expenses slot is My expenses, and "+" adds to the ledger you are in.

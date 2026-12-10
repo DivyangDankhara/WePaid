@@ -58,7 +58,7 @@ export function LeaveHousehold({ householdName, isOwner, othersCount }: Props) {
       <p className="text-muted-foreground">
         {soleOwner
           ? "You are the only member. Leaving keeps the household and its history. The invite code changes as you leave, and you'll be shown the new one — the only way back in."
-          : "You lose access to the household. Everything you paid for, and your share of what was spent while you were here, stays in its history and totals. You can rejoin with the invite code."}
+          : "You lose access to the household. Everything you paid for stays in its history and totals. You can rejoin with the invite code."}
       </p>
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogTrigger render={<Button variant="destructive" className="self-start" disabled={pending} />}>

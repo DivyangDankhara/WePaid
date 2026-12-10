@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRightIcon, BoxesIcon, PlusIcon, UsersIcon, WalletIcon } from "lucide-react";
+import { ArrowRightIcon, BoxesIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, UsersIcon, WalletIcon } from "lucide-react";
 import { BarList } from "@/ui/web/components/app/bar-list";
 import { EmptyState } from "@/ui/web/components/app/empty-state";
 import { ExpenseList } from "@/ui/web/components/app/expense-list";
@@ -11,19 +11,22 @@ import { SectionCard } from "@/ui/web/components/app/section-card";
 import { StatTile } from "@/ui/web/components/app/stat-tile";
 import { ShareInvite } from "@/ui/web/components/settings/settings-forms";
 import { Button } from "@/ui/web/components/ui/button";
-import { formatMonth, formatMonthLong } from "@wepaid/core/domain/dates";
+import { formatMonth, formatMonthLong, isValidMonthKey, shiftMonthKey } from "@wepaid/core/domain/dates";
 import { formatMoney } from "@wepaid/core/domain/money";
 import { requireMemberWithPersonal } from "@/interface/web/session";
 import { app } from "@/interface/app";
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ month?: string | string[] }> }) {
   const ctx = await requireMemberWithPersonal();
+  // ?month=YYYY-MM looks back at an earlier month (the read model takes it; an invalid one is the current month).
+  const requested = (await searchParams).month;
+  const monthParam = typeof requested === "string" && isValidMonthKey(requested) ? requested : undefined;
   const { household, member, profile } = ctx;
   const currency = household.currency;
 
   // One read-model for the numbers (shared with GET /api/v1/summary) + the lists this page renders.
   const [summary, members, items, recent, labels, personal] = await Promise.all([
-    app.summaries.dashboard(ctx),
+    app.summaries.dashboard(ctx, monthParam),
     app.household.listMembers(ctx),
     app.items.list(ctx),
     app.expenses.list(ctx, { limit: 8 }),
@@ -34,7 +37,6 @@ export default async function DashboardPage() {
   // Recent shows 8 rows: a day's header still gives that day's whole total.
   const recentDayTotals = await app.expenses.dayTotals(ctx, {}, recent.map((e) => e.date));
   const personalMonth = personal.monthTotal;
-  const maxItem = summary.topItems[0]?.total ?? 0;
   const people = summary.people;
   // Headline figures are whole units (₹18,993, not ₹18,992.50); rows keep their paise.
   const money = (minor: number) => formatMoney(minor, currency, { round: true });
@@ -43,7 +45,6 @@ export default async function DashboardPage() {
   // in the order they joined; someone who has left only when they paid something this month.
   const payers = people.members.filter((p) => !p.former || p.paid > 0);
   const peopleRows = [...payers.filter((p) => p.memberId === member.id), ...payers.filter((p) => p.memberId !== member.id)];
-  const maxPaid = Math.max(0, ...peopleRows.map((p) => p.paid));
 
   // Until someone else joins, the most useful thing on Home is the invite code.
   const invite =
@@ -144,11 +145,24 @@ export default async function DashboardPage() {
       ? "Nothing recorded the month before"
       : `${change} ${lastName} (${money(summary.lastMonthToDateTotal)})`.replace(/^./, (c) => c.toUpperCase());
 
+  // "<1%" rather than "0%" for a share that isn't nothing.
+  const percent = (share: number) => (share > 0 && share < 0.005 ? "<1%" : `${Math.round(share * 100)}%`);
+
   return (
     <div className="flex flex-col gap-6 py-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div className="text-sm text-muted-foreground">{formatMonthLong(summary.month)}</div>
+          <nav aria-label="Month" className="flex items-center gap-1 text-sm text-muted-foreground">
+            <Link href={`/home?month=${shiftMonthKey(summary.month, -1)}`} aria-label={`Previous month, ${formatMonthLong(shiftMonthKey(summary.month, -1))}`} className="-ml-1 inline-flex size-7 items-center justify-center rounded-md hover:bg-muted touch:size-11">
+              <ChevronLeftIcon className="size-4" />
+            </Link>
+            <span>{formatMonthLong(summary.month)}</span>
+            {inProgress ? null : (
+              <Link href={shiftMonthKey(summary.month, 1) >= summary.today.slice(0, 7) ? "/home" : `/home?month=${shiftMonthKey(summary.month, 1)}`} aria-label={`Next month, ${formatMonthLong(shiftMonthKey(summary.month, 1))}`} className="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted touch:size-11">
+                <ChevronRightIcon className="size-4" />
+              </Link>
+            )}
+          </nav>
           <h1 className="mt-0.5 text-4xl font-semibold tracking-tight sm:text-5xl">
             <span className="sr-only">Household spending in {formatMonthLong(summary.month)}: </span>
             {money(summary.monthTotal)}
@@ -160,24 +174,23 @@ export default async function DashboardPage() {
 
       {invite}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <StatTile label="Last month" value={money(summary.lastMonthTotal)} hint={formatMonth(summary.lastMonth)} />
+      {/* Last month is in the line under the headline; two tiles, one row on a phone. */}
+      <div className="grid grid-cols-2 gap-3">
         <StatTile label="This year" value={money(summary.yearTotal)} hint={`since 1 Jan ${summary.month.slice(0, 4)}`} />
         <StatTile
           label="All time"
           value={money(summary.allTimeTotal)}
           hint={`${summary.expenseCount} expense${summary.expenseCount === 1 ? "" : "s"}`}
-          className="col-span-2 sm:col-span-1"
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <SectionCard
-          title="Where it went this month"
+          title={inProgress ? "Where it went this month" : `Where it went in ${monthName}`}
           description="Household spend by item"
           action={
             <Button variant="ghost" size="sm" render={<Link href="/items" />}>
-              All items <ArrowRightIcon data-icon="inline-end" />
+              Items <ArrowRightIcon data-icon="inline-end" />
             </Button>
           }
         >
@@ -190,19 +203,31 @@ export default async function DashboardPage() {
                 leading: <ItemEmoji emoji={r.emoji} size="sm" />,
                 label: r.name,
                 value: <Money minor={r.total} currency={currency} round />,
-                ratio: maxItem ? r.total / maxItem : 0,
-                hint: `${Math.round(r.share * 100)}% · ${r.count} expense${r.count === 1 ? "" : "s"}`,
+                ratio: r.share, // share of the total, as the hint says (and as on People)
+                hint: `${percent(r.share)} · ${r.count} expense${r.count === 1 ? "" : "s"}`,
                 href: `/items/${r.itemId}`,
               }))}
             />
           )}
+          {summary.otherItems.count > 0 ? (
+            // The rest, so the list still adds up to the headline.
+            <Link
+              href={`/expenses?month=${summary.month}`}
+              className="mt-3 flex justify-between gap-3 px-0 text-sm text-muted-foreground hover:text-foreground touch:min-h-11 touch:items-center"
+            >
+              <span>
+                {summary.otherItems.count} more item{summary.otherItems.count === 1 ? "" : "s"}
+              </span>
+              <Money minor={summary.otherItems.total} currency={currency} round />
+            </Link>
+          ) : null}
         </SectionCard>
 
         <SectionCard
-          title="Who paid this month"
+          title={inProgress ? "Who paid this month" : `Who paid in ${monthName}`}
           description={people.total ? `What each person put in, of ${money(people.total)}` : `Nobody has paid for anything in ${monthName} yet`}
           action={
-            <Button variant="ghost" size="sm" render={<Link href="/people" />}>
+            <Button variant="ghost" size="sm" render={<Link href={`/people?range=month`} />}>
               People <ArrowRightIcon data-icon="inline-end" />
             </Button>
           }
@@ -211,15 +236,12 @@ export default async function DashboardPage() {
             rows={peopleRows.map((p) => ({
               key: p.memberId,
               leading: <MemberAvatar name={p.displayName} color={p.color} size="sm" />,
-              label: (
-                <>
-                  {p.memberId === member.id ? "You" : p.displayName}
-                  {p.former ? <span className="font-normal text-muted-foreground"> · left</span> : null}
-                </>
-              ),
+              label: p.memberId === member.id ? "You" : p.displayName,
+              // Outside the truncated name, so it is never the part that gets cut off.
+              badge: p.former ? <span className="text-xs font-normal text-muted-foreground">left</span> : undefined,
               value: <Money minor={p.paid} currency={currency} round />,
-              ratio: maxPaid ? p.paid / maxPaid : 0,
-              hint: people.total ? `${Math.round(p.share * 100)}% of ${monthName}'s spend` : "Nothing yet",
+              ratio: p.share,
+              hint: people.total ? `${percent(p.share)} of ${monthName}'s spend` : "Nothing yet",
               href: `/expenses?member=${p.memberId}&month=${summary.month}`,
             }))}
           />

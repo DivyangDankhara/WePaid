@@ -22,6 +22,9 @@ import { currencySymbol, formatMoney, toInputValue, toMinor } from "@wepaid/core
 import { expenseInput, type ExpenseInput } from "@wepaid/core/application/validation";
 import { runAction } from "@/ui/web/lib/run-action";
 
+/** Item chips shown before "More items" (the most recently used first). */
+const FIRST_ITEMS = 8;
+
 export type FormItem = { id: string; name: string; emoji: string; isArchived: boolean };
 export type FormMember = { id: string; displayName: string; color: string };
 export type ExistingExpense = {
@@ -105,7 +108,8 @@ export function ExpenseForm({
   const form = useForm<ExpenseInput>({
     resolver: zodResolver(expenseInput),
     defaultValues: {
-      itemId: expense?.itemId ?? defaultItemId ?? (items.length === 1 ? items[0].id : ""),
+      // The most recently used item is the likeliest: preselected, and one tap to change if not.
+      itemId: expense?.itemId ?? defaultItemId ?? items.find((i) => !i.isArchived)?.id ?? "",
       paidByMemberId: expense?.paidByMemberId ?? currentMemberId,
       amount: expense ? toInputValue(expense.amountMinor, currency) : (defaultAmount ?? ""),
       date: expense?.date ?? defaultDate ?? "",
@@ -114,12 +118,16 @@ export function ExpenseForm({
     },
   });
 
+  // Said out loud (and shown) when someone tries to untick the last person, instead of nothing happening.
+  const [needOne, setNeedOne] = useState(false);
+  const [allItemsShown, setAllItemsShown] = useState(false);
   function toggleFor(memberId: string) {
-    setForWhom((prev) => {
-      const next = prev.includes(memberId) ? prev.filter((id) => id !== memberId) : [...prev, memberId];
-      return next.length === 0 ? prev : next; // never leave it empty
-    });
+    const next = forWhom.includes(memberId) ? forWhom.filter((id) => id !== memberId) : [...forWhom, memberId];
+    if (next.length === 0) return setNeedOne(true); // never leave it empty
+    setNeedOne(false);
+    setForWhom(next);
   }
+  const onlyMe = forWhom.length === 1 && forWhom[0] === currentMemberId;
 
   // "Today" comes from the device, not the server, and only after mount (no hydration mismatch).
   useEffect(() => {
@@ -165,7 +173,10 @@ export function ExpenseForm({
       return;
     }
     if (stay) {
-      form.reset({ ...values, amount: "", label: "", note: "" });
+      // Clear what was just saved, but keep anything typed while the save was on its way.
+      const typed = form.getValues();
+      const keep = (key: "amount" | "label" | "note") => (typed[key] !== values[key] ? (typed[key] ?? "") : "");
+      form.reset({ ...values, amount: keep("amount"), label: keep("label"), note: keep("note") });
       setShowNote(false);
       // After the reset has rendered: straight after it the field's ref isn't registered yet.
       // Back to the top first, so the next amount isn't left half under the header or a toast.
@@ -180,6 +191,8 @@ export function ExpenseForm({
   }
 
   const busy = form.formState.isSubmitting || leaving;
+  // Which button was pressed, so its own spinner turns (not the other one's).
+  const [pressed, setPressed] = useState<"add" | "another">("add");
   const dirty = form.formState.isDirty;
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -187,7 +200,10 @@ export function ExpenseForm({
 
   return (
     <form
-      onSubmit={form.handleSubmit((v) => submit(v, false))}
+      onSubmit={(event) => {
+        setPressed("add");
+        return form.handleSubmit((v) => submit(v, false))(event);
+      }}
       noValidate
       className="flex flex-col gap-6"
     >
@@ -233,16 +249,23 @@ export function ExpenseForm({
         <Controller
           control={form.control}
           name="itemId"
-          render={({ field, fieldState }) => (
+          render={({ field, fieldState }) => {
+            // The most recent items first; the rest behind "More items" so 20 items don't fill the
+            // screen. The chosen item is always shown, even when it is one of the older ones.
+            const chosen = chipItems.find((it) => it.id === field.value);
+            const firstFew = chipItems.slice(0, FIRST_ITEMS);
+            const visible = allItemsShown ? chipItems : chosen && !firstFew.includes(chosen) ? [...firstFew, chosen] : firstFew;
+            const hidden = chipItems.length - visible.length;
+            return (
             <Field data-invalid={!!fieldState.error}>
               <FieldLabel id={`${ids}-item`}>What was it for?</FieldLabel>
               <div
                 role="radiogroup"
                 aria-labelledby={`${ids}-item`}
                 className="grid grid-cols-3 gap-2 @md:grid-cols-4"
-                onKeyDown={(e) => handleRadioGroupKeyDown(e, chipItems.map((it) => it.id), field.value || undefined, field.onChange)}
+                onKeyDown={(e) => handleRadioGroupKeyDown(e, visible.map((it) => it.id), field.value || undefined, field.onChange)}
               >
-                {chipItems.map((it, index) => {
+                {visible.map((it, index) => {
                   const selected = field.value === it.id;
                   return (
                     <button
@@ -250,22 +273,33 @@ export function ExpenseForm({
                       type="button"
                       role="radio"
                       aria-checked={selected}
-                      tabIndex={radioTabIndex(selected, index, chipItems.some((i) => i.id === field.value))}
+                      tabIndex={radioTabIndex(selected, index, visible.some((i) => i.id === field.value))}
                       onClick={() => field.onChange(it.id)}
+                      title={it.name}
                       className={cn(
                         "flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-all",
                         selected
                           ? "border-foreground bg-foreground text-background shadow-sm"
                           : "border-border bg-card hover:bg-muted/60",
-                        it.isArchived && "opacity-60",
                       )}
                     >
                       <span className="text-2xl leading-none">{it.emoji}</span>
                       <span className="line-clamp-2 w-full break-words">{it.name}</span>
+                      {/* Said in words, not by fading the chip (which fought the selected style). */}
+                      {it.isArchived ? <span className="text-[0.75rem] font-normal opacity-80">archived</span> : null}
                     </button>
                   );
                 })}
               </div>
+              {hidden > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setAllItemsShown(true)}
+                  className="w-fit! text-sm font-medium underline-offset-4 hover:underline touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center"
+                >
+                  More items ({hidden})
+                </button>
+              ) : null}
               {!isEdit ? (
                 <Link
                   href="/items/new?next=expense"
@@ -277,7 +311,8 @@ export function ExpenseForm({
               ) : null}
               <FieldError errors={[fieldState.error]} />
             </Field>
-          )}
+            );
+          }}
         />
 
         {/* Label */}
@@ -361,14 +396,34 @@ export function ExpenseForm({
         <Field>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <FieldLabel id={`${ids}-for`}>Who was it for?</FieldLabel>
-            <button
-              type="button"
-              onClick={() => setForWhom(allIds)}
-              disabled={everyone}
-              className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:pointer-events-none disabled:opacity-0 touch:-my-3 touch:min-h-11 touch:px-2"
-            >
-              Select everyone
-            </button>
+            {/* Shortcuts for the two common answers. aria-disabled, not disabled or hidden: the button
+                you just pressed keeps focus instead of dropping it to the page. */}
+            <span className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  if (onlyMe || !allIds.includes(currentMemberId)) return;
+                  setNeedOne(false);
+                  setForWhom([currentMemberId]);
+                }}
+                aria-disabled={onlyMe}
+                className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline aria-disabled:cursor-default aria-disabled:no-underline aria-disabled:opacity-50 touch:-my-3 touch:min-h-11 touch:px-2"
+              >
+                Only me
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (everyone) return;
+                  setNeedOne(false);
+                  setForWhom(allIds);
+                }}
+                aria-disabled={everyone}
+                className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline aria-disabled:cursor-default aria-disabled:no-underline aria-disabled:opacity-50 touch:-my-3 touch:min-h-11 touch:px-2"
+              >
+                Everyone
+              </button>
+            </span>
           </div>
           <div role="group" aria-labelledby={`${ids}-for`} className="flex flex-wrap gap-2">
             {[...members, ...departed].map((m) => {
@@ -393,6 +448,9 @@ export function ExpenseForm({
               );
             })}
           </div>
+          <p role="status" className="text-xs text-muted-foreground">
+            {needOne ? "At least one person: it was for somebody." : ""}
+          </p>
           {/* A note only: household spending is not split, so this never changes anyone's totals. */}
           <p className="text-xs text-muted-foreground">
             {everyone
@@ -423,8 +481,8 @@ export function ExpenseForm({
 
       {/* Editing only happens in the sheet. */}
       <FormActions inSheet={isEdit}>
-        <Button type="submit" size="lg" disabled={busy} className="h-11 flex-1 lg:h-9">
-          {busy ? <Spinner /> : null}
+        <Button type="submit" size="lg" disabled={busy} className="h-11 lg:h-9">
+          {busy && pressed === "add" ? <Spinner /> : null}
           {isEdit ? "Save changes" : "Add expense"}
         </Button>
         {!isEdit ? (
@@ -433,9 +491,13 @@ export function ExpenseForm({
             size="lg"
             variant="outline"
             disabled={busy}
-            onClick={form.handleSubmit((v) => submit(v, true))}
+            onClick={(event) => {
+              setPressed("another");
+              return form.handleSubmit((v) => submit(v, true))(event);
+            }}
             className="h-11 lg:h-9"
           >
+            {busy && pressed === "another" ? <Spinner /> : null}
             Save & add another
           </Button>
         ) : null}

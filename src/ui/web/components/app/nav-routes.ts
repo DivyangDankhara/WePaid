@@ -79,7 +79,7 @@ export const SECTIONS = [
   {
     label: "Personal",
     links: [
-      { href: "/me", label: "Overview" },
+      { href: "/me", label: "Spending" },
       { href: "/me/expenses", label: "My expenses" },
       { href: "/me/categories", label: "Budgets" },
     ],

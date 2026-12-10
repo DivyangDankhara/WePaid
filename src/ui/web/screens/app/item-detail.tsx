@@ -5,6 +5,7 @@ import { PencilIcon, PlusIcon } from "lucide-react";
 import { BarList } from "@/ui/web/components/app/bar-list";
 import { EmptyState } from "@/ui/web/components/app/empty-state";
 import { ExpenseList } from "@/ui/web/components/app/expense-list";
+import { ItemArchiveButton } from "@/ui/web/components/app/item-danger-zone";
 import { MemberAvatar } from "@/ui/web/components/app/member-avatar";
 import { Money } from "@/ui/web/components/app/money";
 import { MonthlyChart } from "@/ui/web/components/app/monthly-chart";
@@ -20,6 +21,9 @@ import { requireMember } from "@/interface/web/session";
 
 // Resolving (and 404-ing) here, before the streamed shell, is what makes the
 // response a real 404 rather than a 200 with a not-found body.
+/** The item page shows the latest few; the full, filterable list is Expenses with this item. */
+const RECENT = 20;
+
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const ctx = await requireMember();
   const item = await app.items.get(ctx, (await params).id).catch(() => null);
@@ -40,7 +44,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
     app.summaries.item(ctx, id),
     app.household.listMembers(ctx),
     app.items.list(ctx),
-    app.expenses.list(ctx, { itemId: id, limit: 200 }),
+    app.expenses.list(ctx, { itemId: id, limit: RECENT }),
     app.expenses.labels(ctx),
   ]);
   const labelSuggestions = labelInfo.byItem;
@@ -48,8 +52,6 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   const expenseCount = summary.expenseCount;
   const { monthTotal, yearTotal, allTimeTotal: allTotal, ownership, series, labels, payers } = summary;
   const thisMonth = summary.month;
-  const maxLabel = labels[0]?.total ?? 0;
-  const maxPayer = payers[0]?.paid ?? 0;
 
   return (
     <div className="flex flex-col gap-6 py-4">
@@ -68,7 +70,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
             </p>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" render={<Link href={`/items/${item.id}/edit`} />}>
             <PencilIcon data-icon="inline-start" /> Edit
           </Button>
@@ -79,6 +81,14 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           ) : null}
         </div>
       </div>
+
+      {item.isArchived ? (
+        // An archived item says so, and how to bring it back, where you are looking at it.
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm">
+          <span className="text-muted-foreground">Archived: hidden when adding an expense. Its history and totals stay.</span>
+          <ItemArchiveButton itemId={item.id} name={item.name} isArchived />
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="This month" value={formatMoney(monthTotal, currency, { round: true })} />
@@ -103,7 +113,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         <MonthlyChart data={series} currency={currency} currentMonth={thisMonth} />
       </SectionCard>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <SectionCard title="By label" description="All time">
           {labels.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">Nothing to break down yet.</p>
@@ -113,7 +123,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
                 key: l.label,
                 label: l.label,
                 value: <Money minor={l.total} currency={currency} />,
-                ratio: maxLabel ? l.total / maxLabel : 0,
+                ratio: l.share,
                 hint: `${Math.round(l.share * 100)}% · ${l.count} expense${l.count === 1 ? "" : "s"}`,
                 href: `/expenses?item=${item.id}&label=${encodeURIComponent(l.label)}`,
               }))}
@@ -130,7 +140,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
                 leading: <MemberAvatar name={p.displayName} color={p.color} size="sm" />,
                 label: p.memberId === member.id ? "You" : p.displayName,
                 value: <Money minor={p.paid} currency={currency} />,
-                ratio: maxPayer ? p.paid / maxPayer : 0,
+                ratio: p.share,
                 hint: `${Math.round(p.share * 100)}% of this item`,
                 href: `/expenses?item=${item.id}&member=${p.memberId}`,
               }))}
@@ -166,11 +176,11 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
             dayTotals={dayTotals}
           />
         )}
-        {expenses.length >= 200 ? (
+        {expenseCount > expenses.length ? (
           <p className="mt-3 text-center text-sm text-muted-foreground">
-            Showing the latest 200.{" "}
-            <Link href={`/expenses?item=${item.id}`} className="underline underline-offset-4">
-              See all
+            The latest {expenses.length} of {expenseCount}.{" "}
+            <Link href={`/expenses?item=${item.id}`} className="font-medium text-foreground underline underline-offset-4 touch:inline-flex touch:min-h-11 touch:items-center">
+              See all {expenseCount} in Expenses
             </Link>
           </p>
         ) : null}

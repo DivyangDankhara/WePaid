@@ -4,7 +4,7 @@ test.describe.configure({ mode: "serial" });
 
 test("personal dashboard shows my spend, budget pacing and categories", async ({ page }) => {
   await page.goto("/me");
-  await expect(page.getByText(/Your spending ·/)).toBeVisible();
+  await expect(page.getByText(/^Your spending · \S+ \d{4}$/)).toBeVisible();
   await expect(page.getByRole("meter").first()).toBeVisible();
   await expect(page.getByText("By category")).toBeVisible();
   await expect(page.getByText("Paid for the household")).toBeVisible();

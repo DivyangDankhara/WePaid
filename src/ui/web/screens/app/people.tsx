@@ -9,6 +9,7 @@ import { SectionCard } from "@/ui/web/components/app/section-card";
 import { Badge } from "@/ui/web/components/ui/badge";
 import { formatDate, formatMonthLong } from "@wepaid/core/domain/dates";
 import { formatMoney } from "@wepaid/core/domain/money";
+import { wholePercents } from "@wepaid/core/domain/stats";
 import type { MemberSummary, PeopleRange } from "@wepaid/core/application/dto";
 import { app } from "@/interface/app";
 import { requireMember } from "@/interface/web/session";
@@ -43,7 +44,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const current = meFirst(s.members.filter((p) => !p.former));
   const former = s.members.filter((p) => p.former && p.paid > 0);
 
+  // Percentages that add up to 100 across everyone shown (rounded one by one they made 99%).
+  const shown = [...current, ...former];
+  const percents = new Map(wholePercents(shown.map((p) => p.paid)).map((pct, i) => [shown[i].memberId, pct]));
+
   const card = (p: MemberSummary) => {
+    const pct = percents.get(p.memberId) ?? 0;
     const isMe = p.memberId === member.id;
     const facts = [p.former && p.leftOn ? `left ${formatDate(p.leftOn)}` : p.since ? `member since ${formatDate(p.since)}` : null].filter(Boolean);
     return (
@@ -73,10 +79,10 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         {/* Their part of the household's spend: one hue, the number readable without the bar. */}
         <div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
-            <div data-slot="bar-fill" className="h-full rounded-full bg-brand" style={{ width: `${Math.round(p.share * 100)}%` }} />
+            <div data-slot="bar-fill" className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
           </div>
           <div className="mt-1.5 text-xs text-muted-foreground">
-            {s.total ? `${Math.round(p.share * 100)}% of ${spendOf}` : "Nothing spent yet"}
+            {s.total ? `${pct}% of ${spendOf}` : "Nothing spent yet"}
           </div>
         </div>
       </div>
@@ -131,6 +137,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
 
       <SectionCard title="Who paid for what" description={`Per item, per person — ${rangeLabel}`}>
         <MatrixTable
+          round
           matrix={{
             cells: new Map(Object.entries(s.matrix.cells).map(([k, v]) => [k, new Map(Object.entries(v))])),
             itemTotals: new Map(Object.entries(s.matrix.itemTotals)),

@@ -19,7 +19,7 @@ export function SidebarFooter({ name, color, email, hasHousehold = true }: { nam
         <DropdownMenuTrigger className="group flex w-full items-center gap-2.5 rounded-xl bg-background p-2 text-left ring-1 ring-foreground/10 transition-colors hover:bg-muted/60 data-popup-open:bg-muted/60">
           <MemberAvatar name={name} color={color} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">{name}</span>
+            <span className="block truncate text-sm font-medium" title={name}>{name}</span>
             <span className="block truncate text-xs text-muted-foreground" title={email}>
               {email}
             </span>

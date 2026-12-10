@@ -78,6 +78,10 @@ test("dashboard renders household data", async ({ page }) => {
   await expect(page.getByText("Who paid this month")).toBeVisible();
   await expect(page.getByText("Last 12 months")).toBeVisible();
   await expect(page.getByRole("link", { name: /Car/ }).first()).toBeVisible();
+  // Earlier months: the stepper moves Home back a month, and its cards say which month they are.
+  await page.getByRole("navigation", { name: "Month" }).getByRole("link", { name: /^Previous month/ }).click();
+  await expect(page).toHaveURL(/\/home\?month=\d{4}-\d{2}$/);
+  await expect(page.getByText(/^Where it went in /)).toBeVisible();
   // Household spending is not split: Home shows who paid, never ahead/behind.
   await expect(page.getByText(/\b(ahead|behind)\b/)).toHaveCount(0);
 });
@@ -133,12 +137,12 @@ test("add, edit and delete an expense; totals move by exactly that amount", asyn
   await expect.poll(() => readStat(page, "All time")).toBe(before);
 });
 
-test("validation blocks an empty amount and a missing item", async ({ page }) => {
+test("validation blocks an empty amount; the most recent item is already picked", async ({ page }) => {
   await page.goto("/expenses/new");
+  await expect(page.getByRole("radiogroup", { name: "What was it for?" }).getByRole("radio", { checked: true })).toHaveCount(1);
   await page.getByRole("button", { name: "Add expense", exact: true }).click();
   // A blank amount says what to do, not what is wrong with zero.
   await expect(page.getByText("Enter an amount", { exact: true })).toBeVisible();
-  await expect(page.getByText("Pick an item")).toBeVisible();
   await expect(page).toHaveURL(/\/expenses\/new$/);
 });
 
@@ -200,7 +204,7 @@ test("a new user joins via invite code; a wrong code is rejected", async ({ brow
   // Out of the household, their own money and friends are still theirs: onboarding leads there.
   await p2.getByRole("link", { name: "Your own money" }).click();
   await p2.waitForURL("**/me");
-  await expect(p2.getByText(/Your spending ·/)).toBeVisible();
+  await expect(p2.getByText(/^Your spending · \S+ \d{4}$/)).toBeVisible();
   await expect(p2.getByText("Paid for the household")).toBeVisible(); // the household they were in still counts
   await expect(p2.getByText("No household").first()).toBeVisible();
   await p2.goto("/friends");

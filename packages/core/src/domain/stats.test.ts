@@ -411,3 +411,12 @@ describe("costOfOwnership", () => {
     expect(planned).toMatchObject({ since: "2026-12-01", months: 1 });
   });
 });
+
+describe("wholePercents", () => {
+  it("adds up to exactly 100", async () => {
+    const { wholePercents } = await import("./stats");
+    expect(wholePercents([1, 1, 1])).toEqual([34, 33, 33]);
+    expect(wholePercents([120471, 36564, 119903]).reduce((a, b) => a + b, 0)).toBe(100);
+    expect(wholePercents([0, 0])).toEqual([0, 0]);
+  });
+});

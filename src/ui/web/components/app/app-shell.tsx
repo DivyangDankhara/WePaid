@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AppLifecycle } from "@/ui/web/components/app/app-lifecycle";
 import { Logo } from "@/ui/web/components/app/logo";
-import { AddFab, BottomTabs, SectionTabs, SidebarNav, TopBarStart } from "@/ui/web/components/app/nav";
+import { AddFab, BottomTabs, DesktopBack, SectionTabs, SidebarNav, TopBarStart } from "@/ui/web/components/app/nav";
 import { SidebarFooter } from "@/ui/web/components/app/sidebar-footer";
 
 /** Horizontal padding that also clears a landscape notch (installed PWA, viewport-fit=cover). */
@@ -44,7 +44,7 @@ export function AppShell({
           <Link href={hasHousehold ? "/home" : "/me"} className="inline-flex rounded-lg px-3 py-1">
             <Logo />
           </Link>
-          <div className="mt-1 truncate px-3 text-xs text-muted-foreground">{householdName ?? "No household"}</div>
+          <div className="mt-1 truncate px-3 text-xs text-muted-foreground" title={householdName ?? "No household"}>{householdName ?? "No household"}</div>
         </header>
         <div className="-mx-3 mt-6 min-h-0 flex-1 overflow-y-auto px-3 pb-4">
           <SidebarNav friendRequests={friendRequests} hasHousehold={hasHousehold} />
@@ -60,7 +60,7 @@ export function AppShell({
           Phones and tablets only: the brand and household, or a back button on deeper pages. The account
           is the Me tab's page. The header grows by the status-bar inset instead of squeezing its content into it.
         */}
-        <header className="sticky top-0 z-30 border-b bg-background/90 pt-(--safe-top) backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:hidden">
+        <header className="sticky top-0 z-30 border-b [@media(max-height:500px)]:static bg-background/90 pt-(--safe-top) backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:hidden">
           <div className={`mx-auto flex h-14 w-full max-w-5xl items-center gap-3 ${gutter}`}>
             <TopBarStart householdName={householdName} />
           </div>
@@ -69,8 +69,12 @@ export function AppShell({
         {/* Bottom padding clears the phone tab bar, and on desktop the floating add button. */}
         <main
           id="main-content"
-          className={`mx-auto w-full max-w-5xl flex-1 pt-2 pb-[calc(5.5rem+var(--safe-bottom))] lg:pt-8 lg:pb-28 ${gutter}`}
+          className={`mx-auto w-full max-w-5xl flex-1 2xl:max-w-6xl pt-2 pb-[calc(5.5rem+var(--safe-bottom))] lg:pt-8 lg:pb-28 ${gutter}`}
         >
+          {/* Desktop's way back (on phones it is in the header); visible from lg, where that header is hidden. */}
+          <div className="hidden lg:flex">
+            <DesktopBack />
+          </div>
           <SectionTabs />
           {children}
         </main>

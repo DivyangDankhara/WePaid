@@ -41,7 +41,9 @@ export function LoginForm({ next = null }: { next?: string | null }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Welcome back</CardTitle>
+        <CardTitle>
+          <h1 className="text-xl font-semibold">Welcome back</h1>
+        </CardTitle>
         <CardDescription>{next ? "Sign in to pick up where you left off." : "Sign in to your household."}</CardDescription>
       </CardHeader>
       <CardContent>
@@ -114,7 +116,9 @@ export function SignupForm({ next = null, join = false, code = null }: { next?: 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{join ? "Create your account to join" : "Create your account"}</CardTitle>
+        <CardTitle>
+          <h1 className="text-xl font-semibold">{join ? "Create your account to join" : "Create your account"}</h1>
+        </CardTitle>
         <CardDescription>
           {join
             ? "Next you’ll enter the invite code you were sent, and you’re in."

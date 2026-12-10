@@ -52,7 +52,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const filteredTotal = matching.total;
   const anyFilter = Object.values(filters).some(Boolean);
   // The filter UI only needs names — never ship other members' emails to the browser.
-  const filterMembers = allMembers.map((m) => ({ id: m.id, displayName: m.displayName }));
+  const filterMembers = allMembers.map((m) => ({ id: m.id, displayName: m.id === member.id ? "You" : m.displayName, former: !!m.leftAt }));
 
   const pageHref = (p: number) => {
     const next = new URLSearchParams();

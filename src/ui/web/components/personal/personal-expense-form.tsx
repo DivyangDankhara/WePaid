@@ -102,7 +102,10 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
       return;
     }
     if (stay) {
-      form.reset({ ...values, amount: "", label: "", note: "" });
+      // Clear what was just saved, but keep anything typed while the save was on its way.
+      const typed = form.getValues();
+      const keep = (key: "amount" | "label" | "note") => (typed[key] !== values[key] ? (typed[key] ?? "") : "");
+      form.reset({ ...values, amount: keep("amount"), label: keep("label"), note: keep("note") });
       setShowNote(false);
       // After the reset has rendered: straight after it the field's ref isn't registered yet.
       // Back to the top first, so the next amount isn't left half under the header or a toast.
@@ -117,13 +120,18 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
   }
 
   const busy = form.formState.isSubmitting || leaving;
+  // Which button was pressed, so its own spinner turns (not the other one's).
+  const [pressed, setPressed] = useState<"add" | "another">("add");
   const dirty = form.formState.isDirty;
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
 
   return (
-    <form onSubmit={form.handleSubmit((v) => submit(v, false))} noValidate className="flex flex-col gap-6">
+    <form onSubmit={(event) => {
+        setPressed("add");
+        return form.handleSubmit((v) => submit(v, false))(event);
+      }} noValidate className="flex flex-col gap-6">
       <Controller
         control={form.control}
         name="amount"
@@ -255,8 +263,8 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
 
       {/* Editing only happens in the sheet. */}
       <FormActions inSheet={isEdit}>
-        <Button type="submit" size="lg" disabled={busy} className="h-11 flex-1 lg:h-9">
-          {busy ? <Spinner /> : null}
+        <Button type="submit" size="lg" disabled={busy} className="h-11 lg:h-9">
+          {busy && pressed === "add" ? <Spinner /> : null}
           {isEdit ? "Save changes" : "Add expense"}
         </Button>
         {!isEdit ? (
@@ -265,9 +273,13 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
             size="lg"
             variant="outline"
             disabled={busy}
-            onClick={form.handleSubmit((v) => submit(v, true))}
+            onClick={(event) => {
+              setPressed("another");
+              return form.handleSubmit((v) => submit(v, true))(event);
+            }}
             className="h-11 lg:h-9"
           >
+            {busy && pressed === "another" ? <Spinner /> : null}
             Save & add another
           </Button>
         ) : null}

@@ -240,7 +240,8 @@ describe("rounding and signs", () => {
     expect(roundMinor(250, "INR")).toBe(300);
     expect(roundMinor(-250, "INR")).toBe(-300);
     expect(Object.is(roundMinor(-30, "INR"), -0)).toBe(false);
-    expect(formatMoney(-30, "INR", { round: true })).toBe("₹0");
+    expect(formatMoney(-30, "INR", { round: true })).toBe("-₹0.30"); // never rounded away to "₹0"
+    expect(formatMoney(5, "USD", { round: true })).toBe("$0.05");
     expect(formatMoney(-0, "INR")).toBe("₹0");
     expect(formatMoney(-250, "INR", { round: true })).toBe("-₹3");
   });

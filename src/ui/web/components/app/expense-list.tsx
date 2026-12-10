@@ -104,7 +104,7 @@ export function ExpenseList({
                       <div className="flex min-w-0 items-center gap-1.5 overflow-hidden text-xs text-muted-foreground">
                         {!hideItem ? (
                           <>
-                            {e.label ? <span className="min-w-0 truncate">{e.item.name}</span> : null}
+                            {e.label ? <span className="min-w-0 truncate" title={e.item.name}>{e.item.name}</span> : null}
                             {e.label ? <span aria-hidden className="shrink-0">·</span> : null}
                           </>
                         ) : null}

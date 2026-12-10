@@ -188,7 +188,9 @@ export function roundMinor(minor: number, currency: string): number {
 export function formatMoney(minor: number, currency = "INR", opts: FormatMoneyOptions = {}) {
   const { notation = "standard", trimZeros = true, signed = false, round = false } = opts;
   const decimals = minorUnitsFor(currency);
-  minor = round ? roundMinor(minor, currency) : minor || 0; // `|| 0` turns -0 into 0
+  // Rounding never turns money into nothing: $0.05 stays "$0.05", not "$0" (which reads as "nothing spent").
+  const tiny = minor !== 0 && Math.abs(minor) < 10 ** decimals;
+  minor = round && !tiny ? roundMinor(minor, currency) : minor || 0; // `|| 0` turns -0 into 0
   const value = fromMinor(minor, currency);
   const isWhole = minor % 10 ** decimals === 0;
   const fractionDigits = notation === "compact" ? 1 : trimZeros && isWhole ? 0 : decimals;

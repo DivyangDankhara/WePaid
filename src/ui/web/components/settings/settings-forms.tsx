@@ -50,6 +50,13 @@ import {
 
 // --- Household -----------------------------------------------------------------
 
+const noSubscription = () => () => {};
+const noZones: string[] = [];
+let zoneCache: string[] | null = null;
+/** The browser's IANA zones ("Region/City" only), read once. */
+const browserZones = () =>
+  (zoneCache ??= typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone").filter((z) => z.includes("/")) : noZones);
+
 export function HouseholdForm({
   name,
   currency,
@@ -67,8 +74,12 @@ export function HouseholdForm({
 }) {
   const form = useForm<HouseholdInput>({ resolver: zodResolver(householdInput), defaultValues: { name, currency, timeZone } });
   const zones = TIME_ZONES.some((z) => z.id === timeZone) ? TIME_ZONES : [{ id: timeZone, label: timeZone }, ...TIME_ZONES];
+  // Every zone the browser knows, after the suggested ones (the list only had 12). Read after
+  // hydration: the server's list can differ from the browser's, which would mismatch the options.
+  const allZones = useSyncExternalStore(noSubscription, browserZones, () => noZones).filter((z) => !zones.some((s) => s.id === z));
   const [confirming, setConfirming] = useState<HouseholdInput | null>(null);
   const saved = form.formState.defaultValues?.currency ?? currency;
+  const savedZone = form.formState.defaultValues?.timeZone ?? timeZone;
   const locked = allowedCurrencies.length < CURRENCIES.length;
 
   const save = async (values: HouseholdInput) => {
@@ -79,11 +90,14 @@ export function HouseholdForm({
       form.reset(values);
     }
   };
-  // A currency change relabels every amount; ask first.
+  // A currency change relabels every amount, and a time zone change moves "today" and the month
+  // boundaries for everyone: ask first.
   const onSubmit = form.handleSubmit(async (values) => {
-    if (values.currency !== saved) setConfirming(values);
+    if (values.currency !== saved || (values.timeZone && values.timeZone !== savedZone)) setConfirming(values);
     else await save(values);
   });
+  const currencyChange = confirming !== null && confirming.currency !== saved;
+  const zoneChange = confirming !== null && !!confirming.timeZone && confirming.timeZone !== savedZone;
   const label = (code: string) => CURRENCIES.find((c) => c.code === code)?.label ?? code;
 
   return (
@@ -118,11 +132,22 @@ export function HouseholdForm({
         <Field data-invalid={!!form.formState.errors.timeZone}>
           <FieldLabel htmlFor="hh-time-zone">Time zone</FieldLabel>
           <NativeSelect id="hh-time-zone" className="w-full" disabled={!canEdit} {...registerWithDefault(form, "timeZone")}>
-            {zones.map((z) => (
-              <NativeSelectOption key={z.id} value={z.id}>
-                {z.label}
-              </NativeSelectOption>
-            ))}
+            <optgroup label="Suggested">
+              {zones.map((z) => (
+                <NativeSelectOption key={z.id} value={z.id}>
+                  {z.label}
+                </NativeSelectOption>
+              ))}
+            </optgroup>
+            {allZones.length ? (
+              <optgroup label="All time zones">
+                {allZones.map((z) => (
+                  <NativeSelectOption key={z} value={z}>
+                    {z.replace(/_/g, " ")}
+                  </NativeSelectOption>
+                ))}
+              </optgroup>
+            ) : null}
           </NativeSelect>
           <FieldDescription>Decides when &ldquo;today&rdquo; and each month start for the household.</FieldDescription>
           <FieldError errors={[form.formState.errors.timeZone]} />
@@ -139,10 +164,16 @@ export function HouseholdForm({
         }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Relabel every amount as {confirming ? label(confirming.currency) : ""}?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {currencyChange ? `Relabel every amount as ${label(confirming!.currency)}?` : "Change the household's time zone?"}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Amounts are relabelled, not converted: every expense, share and purchase price keeps its number and only the currency
-              changes. Use this to fix a wrong currency, not to convert money.
+              {currencyChange
+                ? "Amounts are relabelled, not converted: every expense and purchase price keeps its number and only the currency changes. Use this to fix a wrong currency, not to convert money. "
+                : ""}
+              {zoneChange
+                ? `“Today” becomes ${formatDateFull(todayISO(new Date(), confirming!.timeZone!))} for everyone, and an expense recorded close to midnight may fall in a different month.`
+                : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -154,7 +185,7 @@ export function HouseholdForm({
                 if (values) await save(values);
               }}
             >
-              Relabel amounts
+              {currencyChange ? "Relabel amounts" : "Change time zone"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -164,8 +195,6 @@ export function HouseholdForm({
 }
 
 // --- Invite code -----------------------------------------------------------------
-
-const noSubscription = () => () => {};
 
 /** Copy the code, or hand it to the phone's share sheet with a line of instructions. */
 export function ShareInvite({
@@ -390,9 +419,8 @@ export function MembersList({
                   <AlertDialogHeader>
                     <AlertDialogTitle>Remove {m.displayName}?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      They lose access to the household. Everything they paid for, and their share of what was spent while they
-                      were here, stays in the history and totals. The invite code changes, so they can only come back if you share
-                      the new one.
+                      They lose access to the household. Everything they paid for stays in the history and totals. The invite code
+                      changes, so they can only come back if you share the new one.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
@@ -456,8 +484,8 @@ function MemberSinceEditor({ member }: { member: SettingsMember }) {
           <DialogHeader>
             <DialogTitle>When did {member.isMe ? "you" : member.displayName} join?</DialogTitle>
             <DialogDescription>
-              Shares of everyday household spend count from this date. Set it to the household&apos;s first day to include{" "}
-              {member.isMe ? "you" : "them"} in everything recorded before it too.
+              The date shown as &ldquo;member since&rdquo; on People and in Settings. Set it to the household&apos;s first day if{" "}
+              {member.isMe ? "you were" : "they were"} there from the start.
             </DialogDescription>
           </DialogHeader>
           <Field data-invalid={!!form.formState.errors.memberSince}>

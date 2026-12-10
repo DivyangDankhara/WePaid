@@ -32,11 +32,11 @@ export default async function ProfilePage() {
         <PageHeader title={ctx?.member.displayName ?? user.name} description={user.email} />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {ctx ? (
           <Membership ctx={ctx} />
         ) : (
-          <SectionCard title="Household" description="You are not in a household right now" className="lg:col-span-2">
+          <SectionCard title="Household" description="You are not in a household right now" className="md:col-span-2">
             <p className="text-sm text-muted-foreground">
               Your own money and what you share with friends are still here. Start a household, or join one with an invite code.
             </p>
@@ -56,14 +56,14 @@ export default async function ProfilePage() {
           <ChangePasswordForm />
         </SectionCard>
 
-        <SectionCard title="Where you're signed in" description="A session lasts a year from its last use" className="lg:col-span-2">
+        <SectionCard title="Where you're signed in" description="A session lasts a year from its last use" className="md:col-span-2">
           <SessionsCard />
           <div className="mt-4 text-sm text-muted-foreground">
             Signed in as {user.email} on this device. <SignOutButton />
           </div>
         </SectionCard>
 
-        <SectionCard title="Delete account" className="lg:col-span-2">
+        <SectionCard title="Delete account" className="md:col-span-2">
           <DeleteAccount email={user.email} ownerWithMembers={ownerWithMembers} />
         </SectionCard>
       </div>

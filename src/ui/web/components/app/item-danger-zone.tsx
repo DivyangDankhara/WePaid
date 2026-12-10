@@ -2,6 +2,7 @@
 
 import { ACTION_FAILED, runAction } from "@/ui/web/lib/run-action";
 import { useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { ArchiveIcon, ArchiveRestoreIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { deleteItem, setItemArchived } from "@/interface/web/actions/items";
@@ -31,10 +32,11 @@ export function ItemDangerZone({
   expenseCount: number;
 }) {
   const [pending, start] = useTransition();
+  const router = useRouter();
 
   return (
     <section className="rounded-xl border p-4">
-      <h2 className="text-sm font-medium">Archive or delete</h2>
+      <h2 className="text-base font-medium">Archive or delete</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         {isArchived
           ? "This item is archived: hidden from the add-expense screen, history kept."
@@ -47,8 +49,10 @@ export function ItemDangerZone({
           onClick={() =>
             start(async () => {
               const res = await runAction(() => setItemArchived(itemId, !isArchived), ACTION_FAILED);
-              if (!res.ok) toast.error(res.error, { id: res.error });
-              else toast.success(isArchived ? `${name} restored` : `${name} archived`);
+              if (!res.ok) return void toast.error(res.error, { id: res.error });
+              toast.success(isArchived ? `${name} restored` : `${name} archived`);
+              // From the edit page, back to the item, where the archived banner says what changed.
+              router.push(`/items/${itemId}`);
             })
           }
         >
@@ -96,5 +100,26 @@ export function ItemDangerZone({
         )}
       </div>
     </section>
+  );
+}
+
+/** Archive or unarchive from the item's own page, where people look for it (not only under Edit). */
+export function ItemArchiveButton({ itemId, name, isArchived }: { itemId: string; name: string; isArchived: boolean }) {
+  const [pending, start] = useTransition();
+  return (
+    <Button
+      variant="outline"
+      disabled={pending}
+      onClick={() =>
+        start(async () => {
+          const res = await runAction(() => setItemArchived(itemId, !isArchived), ACTION_FAILED);
+          if (!res.ok) toast.error(res.error, { id: res.error });
+          else toast.success(isArchived ? `${name} restored` : `${name} archived`);
+        })
+      }
+    >
+      {isArchived ? <ArchiveRestoreIcon data-icon="inline-start" /> : <ArchiveIcon data-icon="inline-start" />}
+      {isArchived ? "Unarchive" : "Archive"}
+    </Button>
   );
 }

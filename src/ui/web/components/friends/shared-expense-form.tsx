@@ -481,7 +481,7 @@ export function SharedExpenseForm({
       {serverError ? <p className="text-sm text-destructive">{serverError}</p> : null}
 
       <FormActions inSheet={!!onDone}>
-        <Button type="submit" size="lg" className="h-11 flex-1 lg:h-9 lg:flex-none" disabled={form.formState.isSubmitting || leaving}>
+        <Button type="submit" size="lg" className="h-11 lg:h-9" disabled={form.formState.isSubmitting || leaving}>
           {form.formState.isSubmitting || leaving ? <Spinner /> : null}
           {isEdit ? "Save changes" : "Add expense"}
         </Button>

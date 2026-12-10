@@ -229,7 +229,7 @@ export function ItemForm({
       </FieldGroup>
 
       <FormActions>
-        <Button type="submit" size="lg" disabled={busy} className="h-11 flex-1 lg:h-9">
+        <Button type="submit" size="lg" disabled={busy} className="h-11 lg:h-9">
           {busy ? <Spinner /> : null}
           {isEdit ? "Save changes" : "Add item"}
         </Button>

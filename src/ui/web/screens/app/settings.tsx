@@ -52,7 +52,7 @@ export default async function SettingsPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <SectionCard title="Household" description={isOwner ? "Name, currency and time zone" : "Name, currency and time zone (owner only)"}>
           <HouseholdForm
             name={household.name}
@@ -70,8 +70,8 @@ export default async function SettingsPage() {
 
         <SectionCard
           title="Members"
-          description={`${active.length} active${departed.length ? ` · ${departed.length} left` : ""}`}
-          className="lg:col-span-2"
+          description={`${active.length} active${departed.length ? ` · ${departed.length} former` : ""}`}
+          className="md:col-span-2"
         >
           <div id="members" />
           <MembersList members={active.map(toRow)} isOwner={isOwner} />
@@ -85,7 +85,7 @@ export default async function SettingsPage() {
           ) : null}
         </SectionCard>
 
-        <SectionCard title="Leave this household" className="lg:col-span-2">
+        <SectionCard title="Leave this household" className="md:col-span-2">
           <LeaveHousehold householdName={household.name} isOwner={isOwner} othersCount={active.length - 1} />
         </SectionCard>
       </div>

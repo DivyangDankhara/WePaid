@@ -17,7 +17,7 @@ import { formatMoney } from "@wepaid/core/domain/money";
 import { app } from "@/interface/app";
 import { requirePersonal } from "@/interface/web/session";
 
-export const metadata: Metadata = { title: "Me" };
+export const metadata: Metadata = { title: "Your spending" };
 
 export default async function PersonalDashboardPage() {
   const ctx = await requirePersonal();
@@ -49,7 +49,7 @@ export default async function PersonalDashboardPage() {
           <div className="text-sm text-muted-foreground">Your spending · {formatMonthLong(thisMonth)}</div>
           <h1 className="mt-0.5 text-4xl font-semibold tracking-tight sm:text-5xl">
             <span className="sr-only">Your spending in {formatMonthLong(thisMonth)}: </span>
-            {formatMoney(monthTotal, currency)}
+            {formatMoney(monthTotal, currency, { round: true })}
           </h1>
           {overall.budget ? (
             <div className="mt-3 max-w-md">
@@ -92,7 +92,7 @@ export default async function PersonalDashboardPage() {
               label="Total out of pocket"
               value={sameCurrency ? formatMoney(monthTotal + paidForHousehold, currency, { round: true }) : "—"}
               hint={sameCurrency ? "personal + household this month" : "ledgers use different currencies"}
-              className="col-span-2 sm:col-span-1"
+              wideOnPhone
             />
           </>
         ) : null}
@@ -132,7 +132,7 @@ export default async function PersonalDashboardPage() {
                       <ItemEmoji emoji={category.emoji} size="sm" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline justify-between gap-3">
-                          <span className="truncate text-sm font-medium">{category.name}</span>
+                          <span className="truncate text-sm font-medium" title={category.name}>{category.name}</span>
                           <span className="tnum shrink-0 text-sm">
                             <Money minor={spent} currency={currency} className="font-semibold" />
                             {status ? (

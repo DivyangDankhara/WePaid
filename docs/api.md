@@ -161,7 +161,7 @@ GET    /api/v1/labels         → { byItem: { [itemId]: string[] }, all: string[
 - A new label is saved in the spelling the household already uses ("groceries" becomes "Groceries").
 - `?label=` matches case-insensitively, and breakdowns group case variants together.
 - `all` has one entry per label; `byItem` suggests only labels used at least twice, then the category's starter labels.
-- `?q=` treats `%`, `_` and `\` literally.
+- `?q=` matches the label, the note, the item's name and the payer's name, and treats `%`, `_` and `\` literally.
 
 **Who an expense was for.** `participants` narrows who carries a share. The expense still counts toward every household total either way.
 - **Create:** leave `participantMemberIds` out for the normal case, the whole household. `participants` then comes back empty.
@@ -178,7 +178,7 @@ Any active member can edit or delete any household expense (trust-based househol
 ```http
 GET /api/v1/summary?month=YYYY-MM
 → { currency, month, today, monthTotal, lastMonth, lastMonthTotal, monthDeltaPct, lastMonthToDateTotal, monthToDateDeltaPct, yearTotal, allTimeTotal, expenseCount, itemCount,
-    topItems: [{ itemId, name, emoji, total, count, share }],
+    topItems: [{ itemId, name, emoji, total, count, share }], otherItems: { count, total },   // the top 6, and the rest
     people: { total, fairShare, prorated,
               members: [{ memberId, displayName, color, role, former, since, leftOn, paid, fairShare, delta, share, presence }] },
     series: [{ month, total, count } ×12] }

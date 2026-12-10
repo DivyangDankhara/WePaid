@@ -11,8 +11,8 @@ import { formatMonthLong } from "@wepaid/core/domain/dates";
 const SELECT = "w-full max-md:[&>select]:text-base sm:w-auto";
 
 type Props = {
-  items: { id: string; name: string; emoji: string }[];
-  members: { id: string; displayName: string }[];
+  items: { id: string; name: string; emoji: string; isArchived?: boolean }[];
+  members: { id: string; displayName: string; former?: boolean }[];
   months: string[];
   labels: string[];
   /** Locks the item filter (used on the item page). */
@@ -23,6 +23,16 @@ export function ExpenseFilters({ items, members, months, labels, fixedItemId }: 
   const { params, q, setQ, setFilter: set, clear } = useUrlFilters();
 
   const active = ["item", "member", "month", "year", "label", "q"].filter((k) => params.get(k));
+  // A filter from a link can name something the lists don't offer (an old month, a removed label):
+  // show it as the selected option, so the select never reads "Any…" while the list is filtered.
+  const extra = (key: string, known: string[], describe: (v: string) => string) => {
+    const v = params.get(key);
+    return v && !known.includes(v) ? <NativeSelectOption value={v}>{describe(v)}</NativeSelectOption> : null;
+  };
+  const currentItems = items.filter((i) => !i.isArchived);
+  const archivedItems = items.filter((i) => i.isArchived);
+  const currentMembers = [...members.filter((m) => !m.former && m.displayName === "You"), ...members.filter((m) => !m.former && m.displayName !== "You")];
+  const formerMembers = members.filter((m) => m.former);
 
   // Phones: the search on its own row, then the selects two by two (four ragged rows otherwise).
   // Wider: one row, with the search capped so five controls fit beside each other.
@@ -33,7 +43,7 @@ export function ExpenseFilters({ items, members, months, labels, fixedItemId }: 
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search labels and notes"
+          placeholder="Search items, people, labels, notes"
           className="pl-8"
           type="search"
           enterKeyHint="search"
@@ -43,20 +53,40 @@ export function ExpenseFilters({ items, members, months, labels, fixedItemId }: 
       {!fixedItemId ? (
         <NativeSelect className={SELECT} value={params.get("item") ?? ""} onChange={(e) => set("item", e.target.value)} aria-label="Filter by item">
           <NativeSelectOption value="">All items</NativeSelectOption>
-          {items.map((i) => (
+          {currentItems.map((i) => (
             <NativeSelectOption key={i.id} value={i.id}>
               {i.emoji} {i.name}
             </NativeSelectOption>
           ))}
+          {archivedItems.length ? (
+            <optgroup label="Archived">
+              {archivedItems.map((i) => (
+                <NativeSelectOption key={i.id} value={i.id}>
+                  {i.emoji} {i.name}
+                </NativeSelectOption>
+              ))}
+            </optgroup>
+          ) : null}
+          {extra("item", items.map((i) => i.id), () => "An item that no longer exists")}
         </NativeSelect>
       ) : null}
       <NativeSelect className={SELECT} value={params.get("member") ?? ""} onChange={(e) => set("member", e.target.value)} aria-label="Filter by payer">
         <NativeSelectOption value="">Anyone paid</NativeSelectOption>
-        {members.map((m) => (
+        {currentMembers.map((m) => (
           <NativeSelectOption key={m.id} value={m.id}>
             {m.displayName}
           </NativeSelectOption>
         ))}
+        {formerMembers.length ? (
+          <optgroup label="Former members">
+            {formerMembers.map((m) => (
+              <NativeSelectOption key={m.id} value={m.id}>
+                {m.displayName}
+              </NativeSelectOption>
+            ))}
+          </optgroup>
+        ) : null}
+        {extra("member", members.map((m) => m.id), () => "Someone not in the household")}
       </NativeSelect>
       <NativeSelect className={SELECT} value={params.get("month") ?? ""} onChange={(e) => set("month", e.target.value)} aria-label="Filter by month">
         <NativeSelectOption value="">Any month</NativeSelectOption>
@@ -65,8 +95,9 @@ export function ExpenseFilters({ items, members, months, labels, fixedItemId }: 
             {formatMonthLong(m)}
           </NativeSelectOption>
         ))}
+        {extra("month", months, (v) => (/^\d{4}-\d{2}$/.test(v) ? formatMonthLong(v) : v))}
       </NativeSelect>
-      {labels.length ? (
+      {labels.length || params.get("label") ? (
         <NativeSelect className={SELECT} value={params.get("label") ?? ""} onChange={(e) => set("label", e.target.value)} aria-label="Filter by label">
           <NativeSelectOption value="">Any label</NativeSelectOption>
           {labels.map((l) => (
@@ -74,6 +105,7 @@ export function ExpenseFilters({ items, members, months, labels, fixedItemId }: 
               {l}
             </NativeSelectOption>
           ))}
+          {extra("label", labels, (v) => v)}
         </NativeSelect>
       ) : null}
       {active.length ? (

@@ -416,3 +416,12 @@ describe("low-severity rules (Dec 2026 review)", () => {
     await expect(app.items.create(ctx, { name: "Garden", category: "space", emoji: "G" })).rejects.toMatchObject({ status: 400 });
   });
 });
+
+describe("search", () => {
+  it("finds expenses by item name and by payer name, not only label and note", async () => {
+    await app.expenses.create(ctx, { itemId, paidByMemberId: ids["u-wife"], amount: "10", date: "2026-09-01", label: "Gas" });
+    expect((await app.expenses.list(ctx, { q: "kitch" })).length).toBe(1);
+    expect((await app.expenses.list(ctx, { q: "Wife" })).length).toBe(1);
+    expect((await app.expenses.list(ctx, { q: "nothing-like-this" })).length).toBe(0);
+  });
+});

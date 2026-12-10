@@ -85,7 +85,7 @@ export default async function GroupDetailPage({
                 {owing.map((b) => (
                   <li key={b.userId} className="flex items-center gap-2.5 py-2.5 first:pt-0 last:pb-0">
                     <MemberAvatar name={b.name} color={b.color} size="xs" />
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{b.name}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium" title={b.name}>{b.name}</span>
                     <BalanceLabel balances={b.balances} size="sm" className="shrink-0 items-end text-right" />
                   </li>
                 ))}
