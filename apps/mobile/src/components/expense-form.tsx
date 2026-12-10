@@ -1,6 +1,6 @@
-import { router, Stack } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { router, Stack, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View, type TextInput } from 'react-native';
 import type { ApiExpenseDetail } from '@wepaid/core/api/client';
 import { expenseInput, type ExpenseInput } from '@wepaid/core/application/validation';
 import { ITEM_CATEGORY_META } from '@wepaid/core/domain/constants';
@@ -11,10 +11,12 @@ import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { DateField } from '@/components/date-field';
 import { Field } from '@/components/field';
-import { ErrorState, Loading } from '@/components/states';
+import { ErrorState, Loading, Problem } from '@/components/states';
 import { AppText } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { fieldErrorsOf, messageFor } from '@/lib/api';
+import { takeCreatedItem } from '@/lib/created-item';
+import { focusFirstError } from '@/lib/focus-first-error';
 import { success } from '@/lib/haptics';
 import { useItems, useLabels, useMembers, useSaveExpense } from '@/lib/queries';
 import { useHousehold } from '@/lib/session';
@@ -45,10 +47,29 @@ export function ExpenseForm({ expense, onSaved }: Props) {
   }));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [problem, setProblem] = useState<string | null>(null);
+  const amountRef = useRef<TextInput>(null);
+  const labelRef = useRef<TextInput>(null);
+  const noteRef = useRef<TextInput>(null);
+  const fields: Parameters<typeof focusFirstError>[0] = [
+    ['amount', amountRef],
+    ['label', labelRef],
+    ['note', noteRef],
+  ];
   const set = <K extends keyof ExpenseInput>(key: K, value: ExpenseInput[K]) => {
     setValues((v) => ({ ...v, [key]: value }));
     setErrors((e) => ({ ...e, [key]: undefined }));
   };
+
+  // Back from "New item": that item is the one this expense is for.
+  useFocusEffect(
+    useCallback(() => {
+      const created = takeCreatedItem();
+      if (created) {
+        setValues((v) => ({ ...v, itemId: created }));
+        setErrors((e) => ({ ...e, itemId: undefined }));
+      }
+    }, []),
+  );
 
   if (items.isPending || members.isPending) return <Loading />;
   if (items.isError || members.isError) {
@@ -82,6 +103,7 @@ export function ExpenseForm({ expense, onSaved }: Props) {
     const checked = validate(expenseInput, input);
     if (!checked.ok) {
       setErrors(checked.errors);
+      focusFirstError(fields, checked.errors);
       return;
     }
     // Send what was typed ("1,500.50"): the server parses it in the household's currency.
@@ -91,8 +113,10 @@ export function ExpenseForm({ expense, onSaved }: Props) {
         onSaved();
       },
       onError: (error) => {
-        setErrors(fieldErrorsOf(error));
+        const fieldErrors = fieldErrorsOf(error);
+        setErrors(fieldErrors);
         setProblem(messageFor(error));
+        if (Object.values(fieldErrors).some(Boolean)) focusFirstError(fields, fieldErrors);
       },
     });
   };
@@ -106,9 +130,10 @@ export function ExpenseForm({ expense, onSaved }: Props) {
             <Pressable
               onPress={submit}
               disabled={save.isPending}
-              accessibilityRole="button"
-              accessibilityLabel={expense ? 'Save changes' : 'Add expense'}
-              accessibilityState={{ disabled: save.isPending, busy: save.isPending }}
+              role="button"
+              aria-label={expense ? 'Save changes' : 'Add expense'}
+              aria-disabled={save.isPending}
+              aria-busy={save.isPending}
               hitSlop={12}
               style={styles.headerSave}>
               {save.isPending ? <ActivityIndicator /> : <AppText variant="label" tone="brand">{expense ? 'Save' : 'Add'}</AppText>}
@@ -117,6 +142,7 @@ export function ExpenseForm({ expense, onSaved }: Props) {
         }}
       />
       <Field
+        ref={amountRef}
         label="Amount"
         size="large"
         value={values.amount}
@@ -128,13 +154,23 @@ export function ExpenseForm({ expense, onSaved }: Props) {
         prefix={<AppText variant="title" tone="muted">{currencySymbol(household.currency)}</AppText>}
       />
 
-      <View style={styles.group} accessibilityRole="radiogroup" accessibilityLabel="Item">
+      <View style={styles.group} role="radiogroup" aria-label="Item">
         <AppText variant="label">Item</AppText>
         <View style={styles.chips}>
           {itemOptions.map((i) => (
             <Chip key={i.id} label={i.name} leading={i.emoji} selected={i.id === itemId} onPress={() => set('itemId', i.id)} />
           ))}
-          <Chip label="New item" leading="＋" onPress={() => router.push('/item/new')} accessibilityLabel="Add a new item" />
+          <Chip
+            label="New item"
+            leading="＋"
+            role="button"
+            accessibilityLabel="Add a new item"
+            onPress={() => {
+              // Keep the item that was picked for you (the only one) picked, whatever the list becomes.
+              if (!values.itemId && itemId) set('itemId', itemId);
+              router.push({ pathname: '/item/new', params: { for: 'expense' } });
+            }}
+          />
         </View>
         {errors.itemId ? (
           <AppText variant="caption" tone="destructive">
@@ -143,7 +179,7 @@ export function ExpenseForm({ expense, onSaved }: Props) {
         ) : null}
       </View>
 
-      <View style={styles.group} accessibilityRole="radiogroup" accessibilityLabel="Paid by">
+      <View style={styles.group} role="radiogroup" aria-label="Paid by">
         <AppText variant="label">Paid by</AppText>
         <View style={styles.chips}>
           {payers.map((m) => (
@@ -161,6 +197,7 @@ export function ExpenseForm({ expense, onSaved }: Props) {
 
       <View style={styles.group}>
         <Field
+          ref={labelRef}
           label="Label (optional)"
           value={values.label ?? ''}
           onChangeText={(t) => set('label', t)}
@@ -169,25 +206,21 @@ export function ExpenseForm({ expense, onSaved }: Props) {
           error={errors.label}
         />
         {suggestions.length ? (
-          <View style={styles.chips} accessibilityLabel="Suggested labels">
+          <View style={styles.chips} role="list" aria-label="Suggested labels">
             {suggestions.map((s) => (
-              <Chip key={s} label={s} selected={values.label === s} onPress={() => set('label', values.label === s ? '' : s)} />
+              <Chip key={s} label={s} role="checkbox" selected={values.label === s} onPress={() => set('label', values.label === s ? '' : s)} />
             ))}
           </View>
         ) : null}
       </View>
 
-      <Field label="Note (optional)" value={values.note ?? ''} onChangeText={(t) => set('note', t)} multiline error={errors.note} />
+      <Field ref={noteRef} label="Note (optional)" value={values.note ?? ''} onChangeText={(t) => set('note', t)} multiline error={errors.note} />
 
       {forOnly.length ? (
         <AppText variant="caption">For {forOnly.join(', ')} only. Change who it was for on the web.</AppText>
       ) : null}
 
-      {problem ? (
-        <AppText variant="muted" tone="destructive" accessibilityLiveRegion="assertive">
-          {problem}
-        </AppText>
-      ) : null}
+      <Problem>{problem}</Problem>
       <Button title={expense ? 'Save changes' : 'Add expense'} variant="brand" onPress={submit} loading={save.isPending} />
     </View>
   );

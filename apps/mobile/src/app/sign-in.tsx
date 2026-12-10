@@ -1,6 +1,6 @@
-import { Link } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Link, useLocalSearchParams } from 'expo-router';
+import { useRef, useState } from 'react';
+import { StyleSheet, View, type TextInput } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { signInInput } from '@wepaid/core/application/validation';
 
@@ -10,25 +10,35 @@ import { Field } from '@/components/field';
 import { Logo } from '@/components/logo';
 import { PasswordToggle } from '@/components/password-toggle';
 import { Screen } from '@/components/screen';
+import { Problem } from '@/components/states';
 import { AppText } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { messageFor } from '@/lib/api';
+import { focusFirstError } from '@/lib/focus-first-error';
 import { useSession } from '@/lib/session';
 import { validate, type FieldErrors } from '@/lib/validate';
 
 export default function SignInScreen() {
   const { signIn } = useSession();
-  const [email, setEmail] = useState('');
+  // From sign-up's "Sign in instead": the email typed there.
+  const params = useLocalSearchParams<{ email?: string }>();
+  const [email, setEmail] = useState(typeof params.email === 'string' ? params.email : '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const emailRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
 
   const submit = async () => {
     setProblem(null);
     const checked = validate(signInInput, { email: email.trim(), password });
-    if (!checked.ok) return setErrors(checked.errors);
+    if (!checked.ok) {
+      setErrors(checked.errors);
+      focusFirstError([['email', emailRef], ['password', passwordRef]], checked.errors);
+      return;
+    }
     setErrors({});
     setBusy(true);
     try {
@@ -58,7 +68,10 @@ export default function SignInScreen() {
           label="Email"
           value={email}
           onChangeText={setEmail}
+          ref={emailRef}
           autoCapitalize="none"
+          autoCorrect={false}
+          spellCheck={false}
           autoComplete="email"
           keyboardType="email-address"
           textContentType="emailAddress"
@@ -69,18 +82,18 @@ export default function SignInScreen() {
           label="Password"
           value={password}
           onChangeText={setPassword}
+          ref={passwordRef}
           secureTextEntry={!showPassword}
+          autoCapitalize="none"
+          autoCorrect={false}
+          spellCheck={false}
           autoComplete="current-password"
           textContentType="password"
           onSubmitEditing={submit}
           error={errors.password}
           suffix={<PasswordToggle visible={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
         />
-        {problem ? (
-          <AppText variant="muted" tone="destructive" accessibilityLiveRegion="assertive">
-            {problem}
-          </AppText>
-        ) : null}
+        <Problem>{problem}</Problem>
         <Button title="Sign in" variant="brand" onPress={submit} loading={busy} />
       </Animated.View>
 

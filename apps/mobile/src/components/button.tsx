@@ -26,8 +26,9 @@ export function Button({ title, variant = 'primary', loading = false, disabled, 
 
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !!inactive, busy: loading }}
+      role="button"
+      aria-disabled={!!inactive}
+      aria-busy={loading}
       disabled={inactive}
       style={({ pressed }) => [
         styles.base,

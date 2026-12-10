@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { StyleSheet, View, type TextInput } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { signUpInput } from '@wepaid/core/application/validation';
 
@@ -10,9 +10,13 @@ import { Field } from '@/components/field';
 import { Logo } from '@/components/logo';
 import { PasswordToggle } from '@/components/password-toggle';
 import { Screen } from '@/components/screen';
+import { Problem } from '@/components/states';
 import { AppText } from '@/components/text';
 import { Spacing } from '@/constants/theme';
+import { ApiClientError } from '@wepaid/core/api/client';
+
 import { fieldErrorsOf, messageFor } from '@/lib/api';
+import { focusFirstError } from '@/lib/focus-first-error';
 import { useSession } from '@/lib/session';
 import { validate, type FieldErrors } from '@/lib/validate';
 
@@ -25,19 +29,43 @@ export default function SignUpScreen() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Someone who already has an account: said on the Email field, with a way to sign in instead (as on the web).
+  const [emailTaken, setEmailTaken] = useState(false);
+  const nameRef = useRef<TextInput>(null);
+  const emailRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
+  const fields: Parameters<typeof focusFirstError>[0] = [
+    ['name', nameRef],
+    ['email', emailRef],
+    ['password', passwordRef],
+  ];
 
   const submit = async () => {
     setProblem(null);
+    setEmailTaken(false);
     const checked = validate(signUpInput, { name, email: email.trim(), password });
-    if (!checked.ok) return setErrors(checked.errors);
+    if (!checked.ok) {
+      setErrors(checked.errors);
+      focusFirstError(fields, checked.errors);
+      return;
+    }
     setErrors({});
     setBusy(true);
     try {
       await signUp(checked.data.name, checked.data.email, checked.data.password);
     } catch (error) {
-      setErrors(fieldErrorsOf(error));
-      setProblem(messageFor(error));
       setBusy(false);
+      if (error instanceof ApiClientError && (error.code === 'USER_ALREADY_EXISTS' || error.code === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL')) {
+        const taken = { email: 'An account with this email already exists.' };
+        setEmailTaken(true);
+        setErrors(taken);
+        focusFirstError(fields, taken);
+        return;
+      }
+      const fieldErrors = fieldErrorsOf(error);
+      setErrors(fieldErrors);
+      setProblem(messageFor(error));
+      focusFirstError(fields, fieldErrors);
     }
   };
 
@@ -56,6 +84,7 @@ export default function SignUpScreen() {
 
       <Animated.View entering={FadeInDown.delay(120).springify()} style={styles.form}>
         <Field
+          ref={nameRef}
           label="Your name"
           value={name}
           onChangeText={setName}
@@ -68,18 +97,32 @@ export default function SignUpScreen() {
           label="Email"
           value={email}
           onChangeText={setEmail}
+          ref={emailRef}
           autoCapitalize="none"
+          autoCorrect={false}
+          spellCheck={false}
           autoComplete="email"
           keyboardType="email-address"
           textContentType="emailAddress"
           placeholder="you@example.com"
           error={errors.email}
         />
+        {emailTaken ? (
+          <Link href={{ pathname: '/sign-in', params: { email: email.trim() } }} replace style={styles.taken}>
+            <AppText variant="label" tone="brand">
+              Sign in instead
+            </AppText>
+          </Link>
+        ) : null}
         <Field
           label="Password"
           value={password}
           onChangeText={setPassword}
+          ref={passwordRef}
           secureTextEntry={!showPassword}
+          autoCapitalize="none"
+          autoCorrect={false}
+          spellCheck={false}
           autoComplete="new-password"
           textContentType="newPassword"
           hint="At least 8 characters."
@@ -87,11 +130,7 @@ export default function SignUpScreen() {
           error={errors.password}
           suffix={<PasswordToggle visible={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
         />
-        {problem && !Object.values(errors).some(Boolean) ? (
-          <AppText variant="muted" tone="destructive" accessibilityLiveRegion="assertive">
-            {problem}
-          </AppText>
-        ) : null}
+        <Problem>{problem && !Object.values(errors).some(Boolean) ? problem : null}</Problem>
         <Button title="Create account" variant="brand" onPress={submit} loading={busy} />
       </Animated.View>
 
@@ -113,5 +152,6 @@ const styles = StyleSheet.create({
   form: { gap: Spacing.four, marginTop: Spacing.two },
   footer: { alignItems: 'center' },
   link: { paddingVertical: Spacing.three },
+  taken: { alignSelf: 'flex-start', paddingVertical: Spacing.two, marginTop: -Spacing.two },
   strong: { fontWeight: '600' },
 });

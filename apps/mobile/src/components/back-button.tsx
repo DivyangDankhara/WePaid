@@ -11,8 +11,8 @@ export function BackButton({ onPress, fallback = '/welcome' }: { onPress?: () =>
   const back = onPress ?? (() => (router.canGoBack() ? router.back() : router.replace(fallback)));
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Back"
+      role="button"
+      aria-label="Back"
       onPress={back}
       hitSlop={8}
       style={({ pressed }) => [styles.button, { backgroundColor: theme.muted, opacity: pressed ? 0.7 : 1 }]}>
@@ -21,7 +21,21 @@ export function BackButton({ onPress, fallback = '/welcome' }: { onPress?: () =>
   );
 }
 
+/** A text button in a modal's navigation bar ("Cancel"): closes it, or goes Home when there is no history. */
+export function HeaderTextButton({ title, onPress }: { title: string; onPress?: () => void }) {
+  const close = onPress ?? (() => (router.canGoBack() ? router.back() : router.replace('/')));
+  return (
+    <Pressable role="button" aria-label={title} onPress={close} hitSlop={12} style={({ pressed }) => [styles.text, { opacity: pressed ? 0.6 : 1 }]}>
+      <AppText variant="label" tone="brand" style={styles.textLabel}>
+        {title}
+      </AppText>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  text: { minHeight: TouchTarget, minWidth: TouchTarget, justifyContent: 'center' },
+  textLabel: { fontSize: 16 },
   button: { width: TouchTarget - 4, height: TouchTarget - 4, borderRadius: TouchTarget, alignItems: 'center', justifyContent: 'center' },
   arrow: { fontSize: 22, lineHeight: 26, fontWeight: '600' },
 });

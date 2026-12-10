@@ -8,7 +8,7 @@ import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { ExpenseRow } from '@/components/expense-row';
 import { Screen } from '@/components/screen';
-import { Empty, ErrorState, Loading } from '@/components/states';
+import { Empty, ErrorState, HomeSkeleton } from '@/components/states';
 import { AppText } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -35,7 +35,7 @@ export default function HomeScreen() {
     </Card>
   );
 
-  if (summary.isPending) return <Loading />;
+  if (summary.isPending) return <HomeSkeleton />;
   if (summary.isError) return <ErrorState error={summary.error} onRetry={() => summary.refetch()} />;
 
   const s = summary.data;
@@ -51,7 +51,10 @@ export default function HomeScreen() {
       ? s.lastMonthTotal === 0
         ? 'Nothing recorded last month'
         : null
-      : `${s.monthDeltaPct > 0 ? '+' : ''}${s.monthDeltaPct}% vs ${formatMonth(s.lastMonth)} (${money(s.lastMonthTotal)})`;
+      : // A real minus (U+2212), not a hyphen.
+        `${s.monthDeltaPct > 0 ? '+' : s.monthDeltaPct < 0 ? '−' : ''}${Math.abs(s.monthDeltaPct)}% vs ${formatMonth(s.lastMonth)} (${money(s.lastMonthTotal)})`;
+  // "<1%" rather than "0%" for a share that isn't nothing.
+  const percent = (share: number) => (share > 0 && share < 0.005 ? '<1%' : `${Math.round(share * 100)}%`);
 
   return (
     <Screen topInset onRefresh={refresh} refreshing={summary.isRefetching}>
@@ -121,11 +124,14 @@ export default function HomeScreen() {
               <AppText variant="muted">Nothing recorded this month yet.</AppText>
             ) : (
               s.topItems.map((item) => (
-                <View key={item.itemId} style={styles.item} accessible accessibilityLabel={`${item.name}: ${money(item.total)}, ${Math.round(item.share * 100)}%`}>
+                <View key={item.itemId} style={styles.item} accessible accessibilityLabel={`${item.name}: ${money(item.total)}, ${percent(item.share)} of the month`}>
                   <View style={styles.itemLine}>
                     <AppText style={styles.emoji}>{item.emoji}</AppText>
                     <AppText variant="label" style={styles.flex} numberOfLines={1}>
                       {item.name}
+                    </AppText>
+                    <AppText variant="caption" numeric>
+                      {percent(item.share)}
                     </AppText>
                     <AppText variant="label" numeric>
                       {money(item.total)}
@@ -146,6 +152,14 @@ export default function HomeScreen() {
               recent.data.map((e) => (
                 <ExpenseRow key={e.id} expense={e} currency={currency} meId={member.id} onPress={() => router.push(`/expense/${e.id}`)} />
               ))
+            ) : recent.isError ? (
+              // A failed request is not "no expenses".
+              <View style={styles.recentProblem}>
+                <AppText variant="muted" style={styles.flex}>
+                  Couldn&apos;t load recent expenses.
+                </AppText>
+                <Button title="Try again" variant="outline" onPress={() => recent.refetch()} />
+              </View>
             ) : (
               <AppText variant="muted">{recent.isPending ? 'Loading…' : 'No expenses yet.'}</AppText>
             )}
@@ -167,4 +181,5 @@ const styles = StyleSheet.create({
   emoji: { fontSize: 18, lineHeight: 22 },
   track: { height: 8, borderRadius: Radius.pill, overflow: 'hidden' },
   bar: { height: 8, borderRadius: Radius.pill },
+  recentProblem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
 });

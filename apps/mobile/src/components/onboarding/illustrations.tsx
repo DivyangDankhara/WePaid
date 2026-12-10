@@ -49,16 +49,16 @@ const TILES = [
 /** Slide 1: the things a household shares, around the home. */
 export function SharedThings() {
   return (
-    <View style={styles.stage} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+    <View style={styles.stage} aria-hidden>
       {TILES.map((t, i) => (
-        <Animated.View
-          key={t.emoji}
-          entering={ZoomIn.delay(120 + i * 70).springify()}
-          style={[styles.abs, { left: t.left, top: t.top, transform: [{ rotate: t.rotate }] }]}>
-          <Float delay={t.delay} style={[styles.tile, FloatShadow, { width: t.size, height: t.size, borderRadius: t.size * 0.3 }]}>
-            <AppText style={{ fontSize: t.size * 0.48, lineHeight: t.size * 0.62 }}>{t.emoji}</AppText>
-          </Float>
-        </Animated.View>
+        // The rotation sits on a plain View: an entering animation owns the transform of the view it is on.
+        <View key={t.emoji} style={[styles.abs, { left: t.left, top: t.top, transform: [{ rotate: t.rotate }] }]}>
+          <Animated.View entering={ZoomIn.delay(120 + i * 70).springify()}>
+            <Float delay={t.delay} style={[styles.tile, FloatShadow, { width: t.size, height: t.size, borderRadius: t.size * 0.3 }]}>
+              <AppText style={{ fontSize: t.size * 0.48, lineHeight: t.size * 0.62 }}>{t.emoji}</AppText>
+            </Float>
+          </Animated.View>
+        </View>
       ))}
       <Animated.View entering={ZoomIn.springify()} style={[styles.abs, styles.home, FloatShadow]}>
         <AppText style={styles.homeEmoji}>🏠</AppText>
@@ -86,10 +86,12 @@ function MiniExpense({ emoji, title, who, amount, style }: { emoji: string; titl
 /** Slide 2: whoever paid records it; it's in the list at once. */
 export function QuickAdd() {
   return (
-    <View style={styles.stage} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      <Animated.View entering={FadeInDown.delay(80).springify()} style={[styles.abs, { top: 30, left: 26, transform: [{ rotate: '-5deg' }] }]}>
-        <MiniExpense emoji="🍳" title="Kitchen · Groceries" who="Sam paid" amount="₹942" style={{ opacity: 0.92 }} />
-      </Animated.View>
+    <View style={styles.stage} aria-hidden>
+      <View style={[styles.abs, { top: 30, left: 26, transform: [{ rotate: '-5deg' }] }]}>
+        <Animated.View entering={FadeInDown.delay(80).springify()}>
+          <MiniExpense emoji="🍳" title="Kitchen · Groceries" who="Sam paid" amount="₹942" style={{ opacity: 0.92 }} />
+        </Animated.View>
+      </View>
       <Animated.View entering={FadeInDown.delay(260).springify()} style={[styles.abs, { top: 112, left: 10 }]}>
         <Float>
           <MiniExpense emoji="🚗" title="Car · Fuel" who="Priya paid · Today" amount="₹1,500" />
@@ -113,7 +115,7 @@ const PEOPLE = [
 /** Slide 3: who paid what this month, so nobody has to keep score in their head. */
 export function WhoPaid() {
   return (
-    <View style={styles.stage} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+    <View style={styles.stage} aria-hidden>
       <Animated.View entering={FadeInDown.delay(80).springify()} style={[styles.abs, styles.people, FloatShadow]}>
         <AppText style={[styles.peopleHead, { color: ink.muted }]}>September · ₹17,758</AppText>
         {PEOPLE.map((p, i) => (

@@ -21,7 +21,7 @@ export function Celebration({ title, description, emoji, children }: Props) {
         </LinearGradient>
       </Animated.View>
       <Animated.View entering={FadeInDown.delay(180).springify()} style={styles.text}>
-        <AppText variant="title" style={styles.title} accessibilityRole="header" accessibilityLiveRegion="polite">
+        <AppText variant="title" style={styles.title} accessibilityRole="header" aria-live="polite">
           {title}
         </AppText>
         <AppText variant="muted" style={styles.description}>

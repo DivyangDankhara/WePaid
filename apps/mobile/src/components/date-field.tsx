@@ -34,7 +34,7 @@ export function DateField({ label, value, onChange, error }: Props) {
     });
 
   return (
-    <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel={label}>
+    <View style={styles.wrap} role="radiogroup" aria-label={label}>
       <AppText variant="label">{label}</AppText>
       <View style={styles.row}>
         <Chip label="Today" selected={value === today} onPress={() => onChange(today)} />

@@ -84,6 +84,8 @@ Rules the code keeps:
 - Amounts are sent as typed (`"1,500.50"`) and parsed by the server. They are always shown with `formatMoney`.
 - A new expense's date is the phone's `todayISO()`; "Today" and "Yesterday" in the list follow the household's time zone.
 - Touch targets are at least 48 pt, and every control has a screen-reader label and role.
+- Accessibility props are the cross-platform ones (`role`, `aria-label`, `aria-checked`, `aria-disabled`, `aria-busy`, `aria-hidden`, `aria-live`), which React Native and react-native-web both understand; the legacy `accessibilityState`/`importantForAccessibility` props are dropped by the web preview. iOS has no live regions, so form problems are also announced (`src/lib/announce.ts`), and a failed submit moves focus to the first invalid field.
+- The web preview is not a screen-reader test: check VoiceOver and TalkBack on a device before a release.
 
 ## How it sits in the repo
 

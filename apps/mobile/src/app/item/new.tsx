@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { itemInput } from '@wepaid/core/application/validation';
@@ -8,16 +8,20 @@ import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { Field } from '@/components/field';
 import { Screen } from '@/components/screen';
+import { Problem } from '@/components/states';
 import { AppText } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { fieldErrorsOf, messageFor } from '@/lib/api';
 import { success } from '@/lib/haptics';
+import { rememberCreatedItem } from '@/lib/created-item';
 import { useCreateItem } from '@/lib/queries';
 import { validate, type FieldErrors } from '@/lib/validate';
 
 /** A quick way to add a shared thing from the phone. Purchase price and date are on the web. */
 export default function NewItemScreen() {
   const create = useCreateItem();
+  // Opened from the expense form: the new item is picked there on return.
+  const { for: opener } = useLocalSearchParams<{ for?: string }>();
   const [name, setName] = useState('');
   const [category, setCategory] = useState<ItemCategory>('vehicle');
   const [emoji, setEmoji] = useState<string>(ITEM_CATEGORY_META.vehicle.defaultEmoji);
@@ -37,8 +41,9 @@ export default function NewItemScreen() {
     if (!checked.ok) return setErrors(checked.errors);
     setErrors({});
     create.mutate(input, {
-      onSuccess: () => {
+      onSuccess: (item) => {
         success();
+        if (opener === 'expense') rememberCreatedItem(item.id);
         router.back();
       },
       onError: (error) => {
@@ -51,7 +56,7 @@ export default function NewItemScreen() {
   return (
     <Screen keyboard>
       <Field label="Name" value={name} onChangeText={setName} placeholder="e.g. Car, Kitchen, Geyser" autoFocus error={errors.name} />
-      <View style={styles.group} accessibilityRole="radiogroup" accessibilityLabel="Kind">
+      <View style={styles.group} role="radiogroup" aria-label="Kind">
         <AppText variant="label">Kind</AppText>
         <View style={styles.chips}>
           {ITEM_CATEGORIES.map((c) => (
@@ -59,7 +64,7 @@ export default function NewItemScreen() {
           ))}
         </View>
       </View>
-      <View style={styles.group} accessibilityRole="radiogroup" accessibilityLabel="Emoji">
+      <View style={styles.group} role="radiogroup" aria-label="Emoji">
         <AppText variant="label">Emoji</AppText>
         <View style={styles.chips}>
           {ITEM_EMOJIS.map((e) => (
@@ -72,11 +77,7 @@ export default function NewItemScreen() {
           </AppText>
         ) : null}
       </View>
-      {problem ? (
-        <AppText variant="muted" tone="destructive">
-          {problem}
-        </AppText>
-      ) : null}
+      <Problem>{problem}</Problem>
       <Button title="Add item" variant="brand" onPress={submit} loading={create.isPending} />
     </Screen>
   );

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { Platform, StyleSheet, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 
 import { AppText } from '@/components/text';
@@ -21,9 +21,11 @@ type FieldProps = TextInputProps & {
   /** Shown inside the box after the text, e.g. a show/hide toggle. */
   suffix?: ReactNode;
   size?: 'default' | 'large';
+  /** The text box, e.g. to focus the first invalid field after a failed submit. */
+  ref?: Ref<TextInput>;
 };
 
-export function Field({ label, error, hint, prefix, suffix, size = 'default', style, onFocus, onBlur, ...input }: FieldProps) {
+export function Field({ label, error, hint, prefix, suffix, size = 'default', style, onFocus, onBlur, ref, ...input }: FieldProps) {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
   const borderColor = error ? theme.destructive : focused ? theme.brand : theme.input;
@@ -41,7 +43,9 @@ export function Field({ label, error, hint, prefix, suffix, size = 'default', st
         ]}>
         {prefix}
         <TextInput
-          accessibilityLabel={label}
+          ref={ref}
+          // "Email, invalid": React Native has no aria-invalid, so the label says it and the hint says why.
+          aria-label={error ? `${label}, invalid` : label}
           accessibilityHint={error ?? hint}
           placeholderTextColor={theme.mutedForeground}
           style={[styles.input, size === 'large' && styles.inputLarge, { color: theme.foreground }, style]}
@@ -58,7 +62,7 @@ export function Field({ label, error, hint, prefix, suffix, size = 'default', st
         {suffix}
       </View>
       {error ? (
-        <AppText variant="caption" tone="destructive" accessibilityLiveRegion="polite">
+        <AppText variant="caption" tone="destructive" aria-live="polite">
           {error}
         </AppText>
       ) : hint ? (
