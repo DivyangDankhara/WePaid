@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRightIcon, PlusIcon, SlidersHorizontalIcon, WalletIcon } from "lucide-react";
+import { ArrowRightIcon, PlusIcon, WalletIcon } from "lucide-react";
 import { EmptyState } from "@/ui/web/components/app/empty-state";
 import { ItemEmoji } from "@/ui/web/components/app/item-emoji";
 import { Money } from "@/ui/web/components/app/money";
@@ -47,7 +47,7 @@ export default async function PersonalDashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="text-sm text-muted-foreground">Your spending · {formatMonthLong(thisMonth)}</div>
-          <h1 className="mt-0.5 text-4xl font-semibold tracking-tight sm:text-5xl">
+          <h1 className="tnum mt-0.5 text-4xl font-semibold tracking-tight sm:text-5xl">
             <span className="sr-only">Your spending in {formatMonthLong(thisMonth)}: </span>
             {formatMoney(monthTotal, currency, { round: true })}
           </h1>
@@ -71,18 +71,14 @@ export default async function PersonalDashboardPage() {
             </p>
           )}
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" render={<Link href="/me/categories" />}>
-            <SlidersHorizontalIcon data-icon="inline-start" /> Budgets
-          </Button>
-        </div>
       </div>
 
+      {/* Never in a household: nothing paid for one, so no household tiles. After leaving, only while the
+          month still has something paid for it, and named as the household you left. Without them a lone
+          "Last month" tile in a three-column grid looked broken: it becomes a line instead. */}
+      {householdCurrency !== null && !(s.householdLeft && paidForHousehold === 0) ? (
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatTile label="Last month" value={formatMoney(lastMonthTotal, currency, { round: true })} hint={formatMonth(lastMonth)} />
-        {/* Never in a household: nothing paid for one, so no household tiles. After leaving, only while the
-            month still has something paid for it, and named as the household you left. */}
-        {householdCurrency !== null && !(s.householdLeft && paidForHousehold === 0) ? (
           <>
             <StatTile
               label={s.householdLeft ? `Paid for ${s.householdName ?? "your old household"}` : "Paid for the household"}
@@ -96,8 +92,12 @@ export default async function PersonalDashboardPage() {
               wideOnPhone
             />
           </>
-        ) : null}
       </div>
+      ) : (
+        <p className="-mt-2 text-sm text-muted-foreground">
+          Last month ({formatMonth(lastMonth)}): <span className="tnum font-medium text-foreground">{formatMoney(lastMonthTotal, currency, { round: true })}</span>
+        </p>
+      )}
 
       {!hasAny ? (
         <EmptyState
@@ -149,7 +149,7 @@ export default async function PersonalDashboardPage() {
                             <BudgetMeter status={status} currency={currency} label={`${name} budget`} size="sm" className="mt-1.5" decorative />
                             <div className="mt-1 flex justify-between text-xs text-muted-foreground">
                               <PaceLabel status={status} />
-                              <span>
+                              <span className="tnum">
                                 {status.remaining >= 0
                                   ? `${formatMoney(status.remaining, currency)} left`
                                   : `${formatMoney(-status.remaining, currency)} over`}
@@ -177,10 +177,10 @@ export default async function PersonalDashboardPage() {
           </SectionCard>
 
           <section>
-            <div className="mb-2 flex items-baseline justify-between px-1">
+            <div className="mb-2 flex items-baseline justify-between">
               <h2 className="text-base font-medium">Recent</h2>
               <Link href="/me/expenses" className="text-sm text-muted-foreground hover:text-foreground touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center">
-                All personal expenses →
+                All personal expenses <ArrowRightIcon data-icon="inline-end" />
               </Link>
             </div>
             <PersonalExpenseList

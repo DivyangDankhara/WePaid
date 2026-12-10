@@ -111,8 +111,16 @@ export function MatrixTable({ matrix, items, members, currency, currentMemberId,
 
       {/* Tablet and up: the grid. A named, focusable region, so it can be scrolled with the keyboard. */}
       <div role="region" aria-label="Who paid for what, by item and person" tabIndex={0} className="-mx-4 hidden overflow-x-auto px-4 sm:block">
-        <table className="w-full min-w-[32rem] border-separate border-spacing-0 text-sm">
+        {/* Fixed layout: every person's column is the same width, so the heat-map cells are the same size. */}
+        <table className="w-full min-w-[32rem] table-fixed border-separate border-spacing-0 text-sm">
           <caption className="sr-only">Amount each person paid, by item</caption>
+          <colgroup>
+            <col className="w-40" />
+            {cols.map((m) => (
+              <col key={m.id} />
+            ))}
+            <col className="w-28" />
+          </colgroup>
           <thead>
             <tr>
               <th scope="col" className="sticky left-0 z-10 bg-card py-2 pr-3 text-left text-xs font-medium text-muted-foreground">Item</th>

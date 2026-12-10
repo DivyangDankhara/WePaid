@@ -27,7 +27,7 @@ export default async function CategoriesPage() {
       <PageHeader title="Categories & budgets" description="How your personal spending is grouped, and what you allow yourself per month." />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_1.6fr]">
         <SectionCard
-          title="Monthly budget"
+          title="Overall budget"
           description={
             overall.budget
               ? `${formatMonthLong(thisMonth)}: ${formatMoney(overall.spent, profile.currency)} of ${formatMoney(overall.budget, profile.currency)}`

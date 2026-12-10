@@ -42,7 +42,8 @@ export function BarList({ rows, className }: { rows: BarRow[]; className?: strin
                   <div
                     data-slot="bar-fill"
                     className="h-full rounded-full bg-brand transition-[width] duration-500"
-                    style={{ width: `${Math.max(2, Math.round(r.ratio * 100))}%`, backgroundColor: r.color }}
+                    // Nothing draws no bar (not a 2% stub); anything above nothing is at least visible.
+                    style={{ width: `${r.ratio > 0 ? Math.max(2, Math.round(r.ratio * 100)) : 0}%`, backgroundColor: r.color }}
                   />
                 </div>
                 {r.hint ? <div className="mt-1 text-xs text-muted-foreground">{r.hint}</div> : null}

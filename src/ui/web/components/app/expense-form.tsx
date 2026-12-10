@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { EARLIEST_ENTRY_DATE } from "@wepaid/core/domain/constants";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -11,6 +12,7 @@ import { createExpense, updateExpense } from "@/interface/web/actions/expenses";
 import { FormActions } from "@/ui/web/components/app/form-actions";
 import { handleRadioGroupKeyDown, radioTabIndex } from "@/ui/web/components/app/radio-group-keys";
 import { MemberAvatar } from "@/ui/web/components/app/member-avatar";
+import { AmountPreview, amountTextSize } from "@/ui/web/components/app/amount-field-extras";
 import { Button } from "@/ui/web/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/ui/web/components/ui/field";
 import { Input } from "@/ui/web/components/ui/input";
@@ -93,7 +95,14 @@ export function ExpenseForm({
    */
   const allIds = members.map((m) => m.id);
   const wasEveryone = !expense?.participantMemberIds?.length;
-  const [forWhom, setForWhom] = useState<string[]>(wasEveryone ? allIds : expense!.participantMemberIds!);
+  const [forWhom, setForWhomState] = useState<string[]>(wasEveryone ? allIds : expense!.participantMemberIds!);
+  // The latest list, read by toggles: two quick taps before a re-render would otherwise both see the
+  // old list, and together could untick the last person.
+  const forWhomRef = useRef(forWhom);
+  const setForWhom = (next: string[]) => {
+    forWhomRef.current = next;
+    setForWhomState(next);
+  };
   // Compare who is in the set, not how many: a departed member on the list
   // makes it the same length as the active roster without being "everyone".
   const everyone = forWhom.length === allIds.length && allIds.every((id) => forWhom.includes(id));
@@ -125,7 +134,8 @@ export function ExpenseForm({
   const [needOne, setNeedOne] = useState(false);
   const [allItemsShown, setAllItemsShown] = useState(false);
   function toggleFor(memberId: string) {
-    const next = forWhom.includes(memberId) ? forWhom.filter((id) => id !== memberId) : [...forWhom, memberId];
+    const current = forWhomRef.current;
+    const next = current.includes(memberId) ? current.filter((id) => id !== memberId) : [...current, memberId];
     if (next.length === 0) return setNeedOne(true); // never leave it empty
     setNeedOne(false);
     setForWhom(next);
@@ -149,7 +159,6 @@ export function ExpenseForm({
   const label = useWatch({ control: form.control, name: "label" });
   const suggestions = (labelSuggestions[itemId] ?? []).slice(0, 8);
   const selectedItem = items.find((i) => i.id === itemId);
-  const previewMinor = toMinor(amount ?? "", currency);
 
   /** Set once a save succeeded and the page is moving on: keeps the button busy until it has gone. */
   const [leaving, setLeaving] = useState(false);
@@ -234,15 +243,10 @@ export function ExpenseForm({
                 autoFocus={!isEdit}
                 placeholder="0"
                 aria-invalid={!!fieldState.error}
-                className="tnum min-w-0 flex-1 bg-transparent text-5xl font-semibold tracking-tight placeholder:text-muted-foreground"
+                className={cn("tnum min-w-0 flex-1 bg-transparent font-semibold tracking-tight placeholder:text-muted-foreground", amountTextSize(field.value))}
               />
             </div>
-            {fieldState.error || previewMinor ? (
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <FieldError errors={[fieldState.error]} className="text-xs" />
-                <span className="tnum ml-auto">{previewMinor ? formatMoney(previewMinor, currency) : ""}</span>
-              </div>
-            ) : null}
+            <AmountPreview value={amount} currency={currency} error={fieldState.error} />
           </Field>
         )}
       />
@@ -325,7 +329,7 @@ export function ExpenseForm({
           </FieldLabel>
           <Input id="label" maxLength={TEXT_LIMITS.label} placeholder="Fuel, Service, Groceries…" autoComplete="off" {...form.register("label")} />
           {suggestions.length ? (
-            <div className="flex flex-wrap gap-1.5 pt-1">
+            <div role="group" aria-label="Suggested labels" className="flex flex-wrap gap-1.5 pt-1">
               {suggestions.map((s) => {
                 const active = (label ?? "").trim().toLowerCase() === s.toLowerCase();
                 return (
@@ -391,7 +395,7 @@ export function ExpenseForm({
           />
           <Field data-invalid={!!form.formState.errors.date} className="@lg:w-44">
             <FieldLabel htmlFor="date">When?</FieldLabel>
-            <Input id="date" type="date" max={today} {...form.register("date")} />
+            <Input id="date" type="date" min={EARLIEST_ENTRY_DATE} max={today} {...form.register("date")} />
             <FieldError errors={[form.formState.errors.date]} />
           </Field>
         </div>
@@ -473,7 +477,11 @@ export function ExpenseForm({
         ) : (
           <button
             type="button"
-            onClick={() => setShowNote(true)}
+            onClick={() => {
+              setShowNote(true);
+              // Straight into the note: revealing it is a request to type one.
+              requestAnimationFrame(() => form.setFocus("note"));
+            }}
             className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center"
           >
             + Add a note

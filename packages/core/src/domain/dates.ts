@@ -151,10 +151,12 @@ export function isValidISODate(s: string): boolean {
 
 // --- display -----------------------------------------------------------------
 
-const dayFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
-const dayYearFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
-const monthFmt = new Intl.DateTimeFormat("en-GB", { month: "short" });
-const monthYearFmt = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric" });
+/**
+ * Short months from a fixed table, not Intl: en-GB writes September "Sept" among three-letter
+ * months, and runtimes (Node, Hermes, browsers) disagree. Same in every app and every year.
+ */
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const shortMonth = (iso: string) => SHORT_MONTHS[Number(iso.slice(5, 7)) - 1];
 const longMonthYearFmt = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" });
 
 function parseLocal(iso: string): Date {
@@ -167,18 +169,18 @@ function parseLocal(iso: string): Date {
 const currentYear = (now: Date, timeZone?: string) => (timeZone ? todayISO(now, timeZone).slice(0, 4) : String(now.getFullYear()));
 
 export function formatDate(iso: string, now = new Date(), timeZone?: string): string {
-  const d = parseLocal(iso);
-  return iso.slice(0, 4) === currentYear(now, timeZone) ? dayFmt.format(d) : dayYearFmt.format(d);
+  const day = `${Number(iso.slice(8, 10))} ${shortMonth(iso)}`;
+  return iso.slice(0, 4) === currentYear(now, timeZone) ? day : `${day} ${iso.slice(0, 4)}`;
 }
 
+/** "2026-09-21" → "21 Sep 2026", whatever the year. */
 export function formatDateFull(iso: string): string {
-  return dayYearFmt.format(parseLocal(iso));
+  return `${Number(iso.slice(8, 10))} ${shortMonth(iso)} ${iso.slice(0, 4)}`;
 }
 
 /** "2026-09" → "Sep" or "Sep 2025" if not the current year. */
 export function formatMonth(key: string, now = new Date(), timeZone?: string): string {
-  const d = parseLocal(key);
-  return key.slice(0, 4) === currentYear(now, timeZone) ? monthFmt.format(d) : monthYearFmt.format(d);
+  return key.slice(0, 4) === currentYear(now, timeZone) ? shortMonth(key) : `${shortMonth(key)} ${key.slice(0, 4)}`;
 }
 
 export function formatMonthLong(key: string): string {
@@ -193,5 +195,5 @@ export function relativeDay(iso: string, now = new Date(), timeZone?: string): s
   const today = todayISO(now, timeZone);
   if (iso === today) return "Today";
   if (iso === addDaysISO(today, -1)) return "Yesterday";
-  return formatDate(iso, now);
+  return formatDate(iso, now, timeZone);
 }

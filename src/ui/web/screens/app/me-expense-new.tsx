@@ -20,7 +20,7 @@ export default async function NewPersonalExpensePage({ searchParams }: { searchP
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-6 py-4">
-      <PageHeader title="Add expense" description="Just yours — not shared with the household." actions={ctx.household ? <LedgerSwitch current="personal" /> : undefined} />
+      <PageHeader title="Add expense" description={ctx.household ? "Just yours — not shared with the household." : "Just yours — nobody else sees it."} actions={ctx.household ? <LedgerSwitch current="personal" /> : undefined} />
       <PersonalExpenseForm
         categories={ordered}
         labelSuggestions={labelSuggestions}

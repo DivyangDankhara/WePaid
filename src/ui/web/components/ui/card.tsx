@@ -60,7 +60,8 @@ function CardAction({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-action"
       className={cn(
-        "col-start-2 row-span-2 row-start-1 self-start justify-self-end",
+        // Touch: its 44px targets keep their hit area but not their height, so the text sits on the title line.
+        "col-start-2 row-span-2 row-start-1 self-start justify-self-end touch:*:-my-2.5",
         className
       )}
       {...props}

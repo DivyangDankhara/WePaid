@@ -124,7 +124,9 @@ export function SignupForm({ next = null, join = false, code = null }: { next?: 
         </CardTitle>
         <CardDescription>
           {join
-            ? "Next you’ll enter the invite code you were sent, and you’re in."
+            ? code
+              ? "Your invite code comes with you: next, check it and join."
+              : "Next you’ll enter the invite code you were sent, and you’re in."
             : "Then create a household or join one with an invite code."}
         </CardDescription>
       </CardHeader>

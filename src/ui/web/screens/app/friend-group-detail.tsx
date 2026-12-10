@@ -44,7 +44,7 @@ export default async function GroupDetailPage({
     <div className="flex flex-col gap-6 py-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="text-3xl">{group.emoji}</span>
+          <span aria-hidden className="text-3xl">{group.emoji}</span>
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">{group.name}</h1>
             <p className="text-sm text-muted-foreground">

@@ -81,14 +81,16 @@ export function CategoryManager({
       <ItemEmoji emoji={c.emoji} size="sm" />
       <div className="min-w-0 flex-1">
         {/* Wraps instead of truncating: at 360px "Entertainment" would otherwise read "Entertai…". */}
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        {/* Phones: the amount always on its own line under the name, so rows don't jump between heights. */}
+        <div className="flex flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-x-3">
           <span className="min-w-0 text-sm font-medium break-words">{c.name}</span>
-          <span className="tnum ml-auto shrink-0 text-sm">
+          <span className="tnum shrink-0 text-sm sm:ml-auto">
             <Money minor={c.spent} currency={currency} className="font-semibold" />
             {c.monthlyBudgetMinor ? (
               <span className="text-muted-foreground">
                 {" "}
-                / <Money minor={c.monthlyBudgetMinor} currency={currency} />
+                <span aria-hidden>/</span>
+                <span className="sr-only">of</span> <Money minor={c.monthlyBudgetMinor} currency={currency} />
               </span>
             ) : null}
           </span>
@@ -99,7 +101,7 @@ export function CategoryManager({
             {/* The pace in words too, so being over budget is never shown by colour alone. */}
             <div className="mt-1 flex justify-between text-xs text-muted-foreground">
               <PaceLabel status={c.status} />
-              <span>
+              <span className="tnum">
                 {c.status.remaining >= 0
                   ? `${formatMoney(c.status.remaining, currency)} left`
                   : `${formatMoney(-c.status.remaining, currency)} over`}
@@ -108,7 +110,7 @@ export function CategoryManager({
           </>
         ) : (
           <div className="mt-1 text-xs text-muted-foreground">
-            {c.count} expense{c.count === 1 ? "" : "s"} this month · no budget
+            {c.count} expense{c.count === 1 ? "" : "s"} · no budget
           </div>
         )}
       </div>
@@ -137,7 +139,7 @@ export function CategoryManager({
           {c.isArchived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
         </Button>
         {c.isArchived && deletableIds.includes(c.id) ? (
-          <Button variant="ghost" size="icon-sm" aria-label={`Delete ${c.name}`} disabled={pending} onClick={() => setDeleting(c)}>
+          <Button variant="ghost" size="icon-sm" aria-label={`Delete ${c.name}`} disabled={pending} onClick={() => setDeleting(c)} className="text-destructive hover:text-destructive">
             <Trash2Icon />
           </Button>
         ) : null}

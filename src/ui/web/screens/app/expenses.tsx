@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { PlusIcon, ReceiptTextIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, PlusIcon, ReceiptTextIcon } from "lucide-react";
 import { EmptyState } from "@/ui/web/components/app/empty-state";
 import { ExpenseFilters } from "@/ui/web/components/app/expense-filters";
 import { ExpenseList } from "@/ui/web/components/app/expense-list";
@@ -123,10 +123,10 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
             dayTotals={dayTotals}
           />
           {page > 1 || hasMore ? (
-            <div className="flex items-center justify-between text-sm">
+            <nav aria-label="Pages" className="flex items-center justify-between text-sm">
               {page > 1 ? (
                 <Button variant="outline" size="sm" render={<Link href={pageHref(page - 1)} />}>
-                  ← Newer
+                  <ArrowLeftIcon data-icon="inline-start" /> Newer
                 </Button>
               ) : (
                 <span />
@@ -134,12 +134,12 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
               <span className="text-muted-foreground">Page {page}</span>
               {hasMore ? (
                 <Button variant="outline" size="sm" render={<Link href={pageHref(page + 1)} />}>
-                  Older →
+                  Older <ArrowRightIcon data-icon="inline-end" />
                 </Button>
               ) : (
                 <span />
               )}
-            </div>
+            </nav>
           ) : null}
         </>
       )}

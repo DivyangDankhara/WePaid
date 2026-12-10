@@ -123,7 +123,10 @@ function JoinForm({ initialCode, autoFocus }: { initialCode: string; autoFocus: 
     <Card>
       <CardHeader>
         <CardTitle>Join a household</CardTitle>
-        <CardDescription>Ask whoever set it up for the 8-character invite code.</CardDescription>
+        <CardDescription>
+          {/* Arrived from an invite link: the code is already filled in below. */}
+          {initialCode ? "Your invite code is filled in. Check it and join." : "Ask whoever set it up for the 8-character invite code."}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <form id="join-household" onSubmit={onSubmit} noValidate>
@@ -138,7 +141,7 @@ function JoinForm({ initialCode, autoFocus }: { initialCode: string; autoFocus: 
                 autoCorrect="off"
                 spellCheck={false}
                 autoFocus={autoFocus}
-                className="tnum text-center text-lg font-semibold tracking-[0.3em] uppercase"
+                className="tnum h-11 text-center text-lg font-semibold tracking-[0.3em] uppercase sm:text-lg touch:text-lg"
                 {...registerWithDefault(form, "code")}
               />
               <FieldError errors={[form.formState.errors.code]} />

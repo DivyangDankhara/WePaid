@@ -12,7 +12,7 @@ import { CheckIcon, UserPlusIcon, XIcon } from "lucide-react";
 import { useToday } from "@/ui/web/lib/use-today";
 import { friendRequestInput, groupInput, settlementInput, type FriendRequestInput, type GroupInput, type SettlementInput, TEXT_LIMITS } from "@wepaid/core/application/validation";
 import type { CurrencyAmount } from "@wepaid/core/domain/balances";
-import { CURRENCIES, GROUP_EMOJI } from "@wepaid/core/domain/constants";
+import { CURRENCIES, GROUP_EMOJI, EARLIEST_ENTRY_DATE } from "@wepaid/core/domain/constants";
 import { formatDateFull, todayISO } from "@wepaid/core/domain/dates";
 import { currencySymbol, formatMoney, toInputValue, toMinor } from "@wepaid/core/domain/money";
 import { createGroup, deleteGroup, deleteSettlement, recordSettlement, removeFriend, respondToFriendRequest, sendFriendRequest, sendFriendRequestTo, updateGroup } from "@/interface/web/actions/friends";
@@ -136,7 +136,7 @@ export function RemoveFriendButton({ friendshipId, name, blockedReason }: { frie
   }
   return (
     <ConfirmButton
-      trigger={{ variant: "outline", size: "sm" }}
+      trigger={{ variant: "destructive", size: "sm" }}
       title={`Remove ${name}?`}
       description="Your shared history stays, and you can still settle anything between you, but they leave your friends list."
       confirmLabel="Remove friend"
@@ -300,7 +300,7 @@ export function SettleUpForm({
         </Field>
         <Field>
           <FieldLabel htmlFor="settle-date">When</FieldLabel>
-          <Input id="settle-date" type="date" max={today} aria-invalid={!!form.formState.errors.date} {...form.register("date")} />
+          <Input id="settle-date" type="date" min={EARLIEST_ENTRY_DATE} max={today} aria-invalid={!!form.formState.errors.date} {...form.register("date")} />
           {form.formState.errors.date ? <FieldError>{form.formState.errors.date.message}</FieldError> : null}
         </Field>
       </FieldGroup>
@@ -388,6 +388,29 @@ export function GroupSettleUp({
   );
 }
 
+/** A first guess at a group's icon from its name, so new groups don't all get the same one. */
+const GROUP_EMOJI_WORDS: [RegExp, (typeof GROUP_EMOJI)[number]][] = [
+  [/trip|goa|beach|holiday|vacation/i, "🏖️"],
+  [/flat|home|house|rent|room/i, "🏠"],
+  [/dinner|lunch|food|meal|restaurant|brunch/i, "🍽️"],
+  [/flight|travel|abroad/i, "✈️"],
+  [/party|birthday|wedding/i, "🎉"],
+  [/trek|hike|mountain|camp/i, "⛰️"],
+  [/movie|film|cinema/i, "🎬"],
+  [/cricket|match|sport/i, "🏏"],
+  [/couple|date/i, "💑"],
+  [/family|parents|kids/i, "👨‍👩‍👧"],
+  [/drinks|beer|bar|pub/i, "🍻"],
+  [/car|drive|road/i, "🚙"],
+];
+function suggestGroupEmoji(name: string): string {
+  const hit = GROUP_EMOJI_WORDS.find(([re]) => re.test(name));
+  if (hit) return hit[1];
+  // No keyword: a steady pick from the name, so "Solo" and "Friday crew" differ.
+  const sum = [...name.trim()].reduce((n, ch) => n + (ch.codePointAt(0) ?? 0), 0);
+  return GROUP_EMOJI[sum % GROUP_EMOJI.length];
+}
+
 /** Create or edit a group: a name, an emoji, and who is in it. */
 export function GroupForm({
   people,
@@ -407,7 +430,7 @@ export function GroupForm({
   const isEdit = !!group;
   const [serverError, setServerError] = useState<string | null>(null);
   const [memberIds, setMemberIds] = useState<string[]>(group?.memberIds ?? []);
-  const [emoji, setEmoji] = useState(group?.emoji ?? GROUP_EMOJI[0]);
+  const [picked, setPicked] = useState<string | null>(group?.emoji ?? null);
 
   const form = useForm<GroupInput>({
     resolver: zodResolver(groupInput),
@@ -418,13 +441,14 @@ export function GroupForm({
       memberIds: group?.memberIds ?? [],
     },
   });
+  const groupName = useWatch({ control: form.control, name: "name" });
 
   /** Set once a save succeeded and the page is moving on: keeps the button busy until it has gone. */
   const [leaving, setLeaving] = useState(false);
 
   async function submit(values: GroupInput) {
     setServerError(null);
-    const payload = { ...values, emoji, memberIds };
+    const payload = { ...values, emoji: picked ?? suggestGroupEmoji(values.name), memberIds };
     if (group) {
       const res = await runAction(() => updateGroup(group.id, payload));
       if (!res.ok) return setServerError(res.error);
@@ -463,7 +487,8 @@ export function GroupForm({
 
       <Field>
         <FieldLabel id="group-icon-label">Icon</FieldLabel>
-        <IconPicker icons={GROUP_EMOJI} value={emoji} onChange={setEmoji} label="Group icon" />
+        {/* Follows the name ("Goa trip" → 🏖️) until one is picked. */}
+        <IconPicker icons={GROUP_EMOJI} value={picked ?? suggestGroupEmoji(groupName ?? "")} onChange={setPicked} label="Group icon" />
       </Field>
 
       <Field>
@@ -516,7 +541,8 @@ function DeleteGroupButton({ id, name, deletable }: { id: string; name: string; 
   }
   return (
     <ConfirmButton
-      trigger={{ variant: "ghost" }}
+      // Away from Save, at the far end of the row.
+      trigger={{ variant: "destructive", className: "ml-auto" }}
       title={`Delete ${name}?`}
       description="Only an empty group can be deleted — one with expenses or settlements keeps its history."
       confirmLabel="Delete group"

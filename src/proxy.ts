@@ -10,7 +10,12 @@ import { REQUEST_PATH_HEADER } from "@/interface/web/request-path";
  *   answers with its JSON error, pages with a plain 400, instead of the 500 Next.js produces itself.
  *   Answering here also means the response carries the security headers from next.config.ts.
  *
- * Nothing here reads the session or the database; authorization stays in the use cases.
+ * - The landing page: someone with a session cookie goes straight to /home, so `/` itself can be
+ *   a static page (cached, no per-request render). Only the cookie's presence is looked at: /home
+ *   checks it properly and sends a stale one to sign-in, and someone without a household on to
+ *   onboarding.
+ *
+ * Nothing here validates the session or reads the database; authorization stays in the use cases.
  */
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -30,6 +35,11 @@ export function proxy(request: NextRequest) {
   }
   if (!decodable) {
     return new NextResponse("Bad request: this address has invalid percent-encoding.", { status: 400, headers: { "content-type": "text/plain; charset=utf-8" } });
+  }
+
+  // Better Auth's cookie, with the __Secure- prefix it gets over HTTPS.
+  if (pathname === "/" && request.cookies.getAll().some((c) => c.name.endsWith("better-auth.session_token") && c.value)) {
+    return NextResponse.redirect(new URL("/home", request.url));
   }
 
   const headers = new Headers(request.headers);

@@ -32,7 +32,7 @@ export default async function ProfilePage() {
         <PageHeader title={ctx?.member.displayName ?? user.name} description={user.email} />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
         {ctx ? (
           <Membership ctx={ctx} />
         ) : (
@@ -58,8 +58,9 @@ export default async function ProfilePage() {
 
         <SectionCard title="Where you're signed in" description="A session lasts a year from its last use" className="md:col-span-2">
           <SessionsCard />
-          <div className="mt-4 text-sm text-muted-foreground">
-            Signed in as {user.email} on this device. <SignOutButton />
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+            <span>Signed in as {user.email} on this device.</span>
+            <SignOutButton />
           </div>
         </SectionCard>
 

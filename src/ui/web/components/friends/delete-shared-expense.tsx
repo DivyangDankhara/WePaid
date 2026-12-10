@@ -12,7 +12,7 @@ export function DeleteSharedExpenseButton({ id, then = "/friends" }: { id: strin
   const router = useRouter();
   return (
     <ConfirmButton
-      trigger={{ variant: "outline", size: "sm" }}
+      trigger={{ variant: "destructive", size: "sm" }}
       title="Delete this expense?"
       description="It disappears for everyone on it, and the balances it created go with it. This cannot be undone."
       confirmLabel="Delete"

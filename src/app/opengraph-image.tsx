@@ -26,7 +26,7 @@ export default function OpenGraphImage() {
               width: 64,
               height: 64,
               borderRadius: 16,
-              background: "#e5602c",
+              background: "#ef6c22",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",

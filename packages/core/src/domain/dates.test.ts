@@ -111,7 +111,7 @@ describe("dates", () => {
     const now = new Date(2026, 8, 21);
     expect(relativeDay("2026-09-21", now)).toBe("Today");
     expect(relativeDay("2026-09-20", now)).toBe("Yesterday");
-    expect(relativeDay("2026-09-01", now)).toMatch(/^1 Sept?$/);
+    expect(relativeDay("2026-09-01", now)).toBe("1 Sep");
     expect(relativeDay("2025-12-25", now)).toBe("25 Dec 2025");
   });
 });

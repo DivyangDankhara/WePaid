@@ -32,6 +32,9 @@ import {
   stepsBack,
 } from "@/ui/web/components/app/nav-routes";
 
+/** One elevation for both "+" buttons (phone bar and desktop FAB): a dark shadow, never a white glow in dark mode. */
+const ADD_ELEVATION = "shadow-lg shadow-black/20 dark:shadow-black/60";
+
 type NavLink = {
   href: string;
   label: string;
@@ -274,7 +277,7 @@ export function BottomTabs({ friendRequests = 0, me, hasHousehold = true }: NavC
             // On a form page the sticky Save row sits right on the bar, so the "+" stays inside it
             // instead of rising over the row's buttons.
             className={cn(
-              "inline-flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background transition-transform active:scale-95",
+              "inline-flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground ring-4 ring-background/75 transition-transform active:scale-95", ADD_ELEVATION,
               isFormPage(pathname) ? "size-10 shadow-none ring-0" : "-mt-6",
             )}
           >
@@ -397,7 +400,7 @@ export function AddFab({ hasHousehold = true }: { hasHousehold?: boolean }) {
   return (
     <Link
       href={addHrefFor(pathname, hasHousehold)}
-      className="fixed right-[max(2rem,var(--safe-right))] bottom-[max(2rem,var(--safe-bottom))] z-40 hidden h-12 items-center gap-2 rounded-full bg-primary pr-5 pl-4 text-sm font-semibold text-primary-foreground shadow-lg shadow-foreground/15 ring-1 ring-foreground/5 transition-[transform,background-color] hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0 lg:inline-flex"
+      className={cn("fixed right-[max(2rem,var(--safe-right))] bottom-[max(2rem,var(--safe-bottom))] z-40 hidden h-12 items-center gap-2 rounded-full bg-primary pr-5 pl-4 text-sm font-semibold text-primary-foreground transition-[transform,background-color] hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0 lg:inline-flex", ADD_ELEVATION)}
     >
       <PlusIcon className="size-5" strokeWidth={2.5} /> {ADD_LABEL[ledgerFor(pathname, hasHousehold)]}
     </Link>

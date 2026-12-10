@@ -53,12 +53,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
     const isMe = p.memberId === member.id;
     const facts = [p.former && p.leftOn ? `left ${formatDate(p.leftOn)}` : p.since ? `member since ${formatDate(p.since)}` : null].filter(Boolean);
     return (
-      <div key={p.memberId} className="flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+      <li key={p.memberId} className="flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
         <div className="flex items-center gap-3">
           <MemberAvatar name={p.displayName} color={p.color} size="lg" />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <span className="truncate font-medium">{isMe ? "You" : p.displayName}</span>
+              <h3 className="truncate font-medium">{isMe ? "You" : p.displayName}</h3>
               {p.role === "owner" && !p.former ? (
                 <Badge variant="secondary" className="h-5 text-xs">
                   Owner
@@ -85,7 +85,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
             {s.total ? `${pct}% of ${spendOf}` : "Nothing spent yet"}
           </div>
         </div>
-      </div>
+      </li>
     );
   };
 
@@ -95,7 +95,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         title="People"
         description="What each person has paid for the household."
         actions={
-          <div className="inline-flex rounded-lg bg-muted p-0.5 text-sm">
+          <nav aria-label="Period" className="inline-flex rounded-lg bg-muted p-0.5 text-sm">
             {RANGES.map((r) => (
               <Link
                 key={r}
@@ -109,26 +109,26 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                 {r === "month" ? "This month" : r === "year" ? "This year" : "All time"}
               </Link>
             ))}
-          </div>
+          </nav>
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{current.map(card)}</div>
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{current.map(card)}</ul>
 
       {former.length ? (
         <section aria-labelledby="former-title" className="flex flex-col gap-3">
-          <div className="px-1">
+          <div>
             <h2 id="former-title" className="text-base font-medium">
               Former members
             </h2>
             <p className="text-sm text-muted-foreground">What they paid while they were part of the household.</p>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{former.map(card)}</div>
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{former.map(card)}</ul>
         </section>
       ) : null}
 
       {s.total > 0 ? (
-        <p className="px-1 text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {rangeLabel}: <Money minor={s.total} currency={currency} round className="font-medium text-foreground" /> spent by the
           household.
           {s.departedPaid > 0 ? ` Includes ${money(s.departedPaid)} paid by people who have since left.` : ""}

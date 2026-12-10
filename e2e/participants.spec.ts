@@ -37,6 +37,8 @@ test("an expense can note that it was for some of the household", async ({ page 
 test("the last person cannot be removed from an expense", async ({ page }) => {
   await page.goto("/expenses/new");
   const boxes = page.getByRole("group", { name: "Who was it for" }).getByRole("checkbox");
+  // The page streams in behind a skeleton: count once the form is there.
+  await expect(boxes.first()).toBeVisible();
   const total = await boxes.count();
 
   // Untick everyone; the final one has to stay on.

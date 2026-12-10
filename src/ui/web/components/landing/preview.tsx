@@ -169,7 +169,7 @@ export function ItemStatsPreview({ className }: { className?: string }) {
     ["This month", "₹7,129"],
     ["This year", "₹94,292"],
     ["All time", "₹1,39,072"],
-    ["Cost of ownership", "₹9,24,072", "₹26,402 / month incl. purchase"],
+    ["Cost of ownership", "₹9,24,072", "₹26,402 a month, incl. purchase"],
   ];
   return (
     <div aria-hidden className={cn(frame(), className)}>

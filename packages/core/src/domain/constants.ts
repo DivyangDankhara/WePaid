@@ -66,7 +66,7 @@ export const CURRENCIES = [
   { code: "AUD", label: "Australian Dollar", locale: "en-AU" },
   { code: "CAD", label: "Canadian Dollar", locale: "en-CA" },
   { code: "SGD", label: "Singapore Dollar", locale: "en-SG" },
-  { code: "JPY", label: "Japanese Yen (¥)", locale: "ja-JP" },
+  { code: "JPY", label: "Japanese Yen (¥)", locale: "en-JP" }, // en-JP: "¥1,500" with the half-width sign; ja-JP prints the full-width "￥"
 ] as const;
 
 /**

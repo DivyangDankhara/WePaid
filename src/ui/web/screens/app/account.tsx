@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Me" };
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="px-1 text-base font-medium">{title}</h2>
+      <h2 className="text-base font-medium">{title}</h2>
       {children}
     </section>
   );

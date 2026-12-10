@@ -56,8 +56,8 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   return (
     <div className="flex flex-col gap-6 py-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-4">
-          <span className="inline-flex size-16 shrink-0 items-center justify-center rounded-2xl bg-muted text-4xl leading-none">{item.emoji}</span>
+        <div className="flex min-w-0 items-start gap-4">
+          <span aria-hidden className="inline-flex size-16 shrink-0 items-center justify-center rounded-2xl bg-muted text-4xl leading-none">{item.emoji}</span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="min-w-0 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">{item.name}</h1>
@@ -66,8 +66,8 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
               {item.purchaseDate ? `Since ${formatDateFull(item.purchaseDate)}` : expenseCount ? `${expenseCount} expense${expenseCount === 1 ? "" : "s"}` : "No expenses yet"}
-              {item.notes ? ` · ${item.notes}` : ""}
             </p>
+            {item.notes ? <p className="mt-1 line-clamp-3 text-sm whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]" title={item.notes}>{item.notes}</p> : null}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -94,19 +94,26 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         <StatTile label="This month" value={formatMoney(monthTotal, currency, { round: true })} />
         <StatTile label="This year" value={formatMoney(yearTotal, currency, { round: true })} />
         <StatTile label="All time" value={formatMoney(allTotal, currency, { round: true })} hint={`${expenseCount} expense${expenseCount === 1 ? "" : "s"}`} />
-        <StatTile
-          label="Cost of ownership"
-          value={formatMoney(ownership.total, currency, { round: true })}
-          hint={
-            // A price with no purchase date would be spread over the months since the first
-            // expense ("₹74,444 / month"): no monthly figure until the date is known.
-            item.purchasePriceMinor != null && !item.purchaseDate
-              ? "Add the purchase date in Edit for a monthly figure"
-              : ownership.since
-                ? `${formatMoney(ownership.perMonth, currency)} / month${ownership.purchase ? " incl. purchase" : ""}`
-                : "Add a purchase price in Edit"
-          }
-        />
+        {item.purchasePriceMinor == null ? (
+          // Without a purchase price "cost of ownership" is just All time again: show the monthly rate.
+          <StatTile
+            label="Per month"
+            value={ownership.since ? formatMoney(ownership.perMonth, currency, { round: true }) : "—"}
+            hint="Add a purchase price in Edit for the cost of ownership"
+          />
+        ) : (
+          <StatTile
+            label="Cost of ownership"
+            value={formatMoney(ownership.total, currency, { round: true })}
+            hint={
+              // A price with no purchase date would be spread over the months since the first
+              // expense ("₹74,444 / month"): no monthly figure until the date is known.
+              !item.purchaseDate
+                ? "Add the purchase date in Edit for a monthly figure"
+                : `${formatMoney(ownership.perMonth, currency)} a month, incl. purchase`
+            }
+          />
+        )}
       </div>
 
       <SectionCard title="Last 12 months" description={`What ${item.name} cost, month by month`}>
@@ -150,7 +157,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
       </div>
 
       <section>
-        <h2 className="mb-2 px-1 text-base font-medium">Expenses</h2>
+        <h2 className="mb-2 text-base font-medium">Expenses</h2>
         {expenses.length === 0 ? (
           <EmptyState
             title="No expenses yet"

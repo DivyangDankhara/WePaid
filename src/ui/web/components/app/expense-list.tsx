@@ -73,7 +73,7 @@ export function ExpenseList({
       <div className={cn("flex flex-col gap-5", className)}>
         {groups.map((g) => (
           <section key={g.date}>
-            <header className="flex items-baseline justify-between px-1 pb-1.5 text-xs text-muted-foreground">
+            <header className="flex items-baseline justify-between pb-1.5 text-xs text-muted-foreground">
               {/* A heading per day, so a long list can be walked by date with a screen reader. */}
               <h3 id={`day-${g.date}`} className="font-medium">
                 {relativeDay(g.date, undefined, timeZone)}

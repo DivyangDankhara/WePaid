@@ -42,7 +42,7 @@ export function AccountNameForm({ name, email }: { name: string; email: string }
         <Field data-invalid={!!form.formState.errors.name}>
           <FieldLabel htmlFor="account-name">Full name</FieldLabel>
           <Input id="account-name" maxLength={TEXT_LIMITS.name} autoComplete="name" {...registerWithDefault(form, "name")} />
-          <FieldDescription>Your account name. Each household can still call you something shorter.</FieldDescription>
+          <FieldDescription>Your account name, as friends see it. A household can still call you something shorter.</FieldDescription>
           <FieldError errors={[form.formState.errors.name]} />
         </Field>
         <Field>

@@ -35,7 +35,7 @@ export function MonthlyBars({
           tickFormatter={(m: string) => formatMonth(m).split(" ")[0]}
           tickLine={false}
           axisLine={false}
-          tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+          tick={{ fill: "var(--muted-foreground)", fontSize: 12, style: { fontVariantNumeric: "tabular-nums" } }}
           ticks={monthTicks}
           interval={0}
         />
@@ -46,7 +46,7 @@ export function MonthlyBars({
           tickLine={false}
           axisLine={false}
           width={axisWidth}
-          tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+          tick={{ fill: "var(--muted-foreground)", fontSize: 12, style: { fontVariantNumeric: "tabular-nums" } }}
         />
         <Tooltip
           cursor={{ fill: "var(--muted)", opacity: 0.5 }}

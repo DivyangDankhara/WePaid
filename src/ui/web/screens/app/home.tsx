@@ -166,7 +166,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               </Link>
             )}
           </nav>
-          <h1 className="mt-0.5 text-4xl font-semibold tracking-tight sm:text-5xl">
+          <h1 className="tnum mt-0.5 text-4xl font-semibold tracking-tight sm:text-5xl">
             <span className="sr-only">Household spending in {formatMonthLong(summary.month)}: </span>
             {money(summary.monthTotal)}
           </h1>
@@ -271,10 +271,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </Link>
 
       <section>
-        <div className="mb-2 flex items-baseline justify-between px-1">
+        <div className="mb-2 flex items-baseline justify-between">
           <h2 className="text-base font-medium">Recent</h2>
           <Link href="/expenses" className="text-sm text-muted-foreground hover:text-foreground touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center">
-            All expenses →
+            All expenses <ArrowRightIcon data-icon="inline-end" />
           </Link>
         </div>
         {recent.length === 0 ? (

@@ -37,7 +37,7 @@ import { Input } from "@/ui/web/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/ui/web/components/ui/native-select";
 import { Spinner } from "@/ui/web/components/ui/spinner";
 import { useToday } from "@/ui/web/lib/use-today";
-import { CURRENCIES, MEMBER_COLORS, TIME_ZONES } from "@wepaid/core/domain/constants";
+import { CURRENCIES, MEMBER_COLORS, TIME_ZONES, EARLIEST_ENTRY_DATE } from "@wepaid/core/domain/constants";
 import { formatDateFull, todayISO } from "@wepaid/core/domain/dates";
 import {
   householdInput,
@@ -411,7 +411,7 @@ export function MembersList({
                 </AlertDialogContent>
               </AlertDialog>
               <AlertDialog>
-                <AlertDialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Remove ${m.displayName}`} disabled={pending} />}>
+                <AlertDialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Remove ${m.displayName}`} disabled={pending} className="text-destructive hover:text-destructive" />}>
                   <UserMinusIcon />
                 </AlertDialogTrigger>
                 <AlertDialogContent>
@@ -496,7 +496,7 @@ function MemberSinceEditor({ member }: { member: SettingsMember }) {
           </DialogHeader>
           <Field data-invalid={!!form.formState.errors.memberSince}>
             <FieldLabel htmlFor={`since-${member.id}`}>Member since</FieldLabel>
-            <Input id={`since-${member.id}`} type="date" max={member.sinceLimit ?? today} {...registerWithDefault(form, "memberSince")} />
+            <Input id={`since-${member.id}`} type="date" min={EARLIEST_ENTRY_DATE} max={member.sinceLimit ?? today} {...registerWithDefault(form, "memberSince")} />
             <FieldError errors={[form.formState.errors.memberSince]} />
           </Field>
           <DialogFooter>

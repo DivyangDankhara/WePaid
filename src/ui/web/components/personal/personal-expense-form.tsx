@@ -1,5 +1,6 @@
 "use client";
 
+import { EARLIEST_ENTRY_DATE } from "@wepaid/core/domain/constants";
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -9,6 +10,7 @@ import { cn } from "cn";
 import { createPersonalExpense, updatePersonalExpense } from "@/interface/web/actions/personal";
 import { FormActions } from "@/ui/web/components/app/form-actions";
 import { handleRadioGroupKeyDown, radioTabIndex } from "@/ui/web/components/app/radio-group-keys";
+import { AmountPreview, amountTextSize } from "@/ui/web/components/app/amount-field-extras";
 import { Button } from "@/ui/web/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/ui/web/components/ui/field";
 import { Input } from "@/ui/web/components/ui/input";
@@ -80,7 +82,6 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
   const label = useWatch({ control: form.control, name: "label" });
   const suggestions = (labelSuggestions[categoryId] ?? []).slice(0, 8);
   const selected = categories.find((c) => c.id === categoryId);
-  const previewMinor = toMinor(amount ?? "", currency);
 
   /** Set once a save succeeded and the page is moving on: keeps the button busy until it has gone. */
   const [leaving, setLeaving] = useState(false);
@@ -155,15 +156,10 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
                 autoFocus={!isEdit}
                 placeholder="0"
                 aria-invalid={!!fieldState.error}
-                className="tnum min-w-0 flex-1 bg-transparent text-5xl font-semibold tracking-tight placeholder:text-muted-foreground"
+                className={cn("tnum min-w-0 flex-1 bg-transparent font-semibold tracking-tight placeholder:text-muted-foreground", amountTextSize(field.value))}
               />
             </div>
-            {fieldState.error || previewMinor ? (
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <FieldError errors={[fieldState.error]} className="text-xs" />
-                <span className="tnum ml-auto">{previewMinor ? formatMoney(previewMinor, currency) : ""}</span>
-              </div>
-            ) : null}
+            <AmountPreview value={amount} currency={currency} error={fieldState.error} />
           </Field>
         )}
       />
@@ -216,7 +212,7 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
           </FieldLabel>
           <Input id="p-label" maxLength={TEXT_LIMITS.label} placeholder="Swiggy, Metro, Netflix…" autoComplete="off" {...form.register("label")} />
           {suggestions.length ? (
-            <div className="flex flex-wrap gap-1.5 pt-1">
+            <div role="group" aria-label="Suggested labels" className="flex flex-wrap gap-1.5 pt-1">
               {suggestions.map((s) => {
                 const active = (label ?? "").trim().toLowerCase() === s.toLowerCase();
                 return (
@@ -241,7 +237,7 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
 
         <Field data-invalid={!!form.formState.errors.date} className="@md:w-44">
           <FieldLabel htmlFor="p-date">When?</FieldLabel>
-          <Input id="p-date" type="date" max={today} {...form.register("date")} />
+          <Input id="p-date" type="date" min={EARLIEST_ENTRY_DATE} max={today} {...form.register("date")} />
           <FieldError errors={[form.formState.errors.date]} />
         </Field>
 
@@ -254,7 +250,10 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
         ) : (
           <button
             type="button"
-            onClick={() => setShowNote(true)}
+            onClick={() => {
+              setShowNote(true);
+              requestAnimationFrame(() => form.setFocus("note"));
+            }}
             className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center"
           >
             + Add a note

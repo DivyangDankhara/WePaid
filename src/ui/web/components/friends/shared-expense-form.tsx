@@ -10,13 +10,14 @@ import { cn } from "cn";
 import { CheckIcon, UsersIcon } from "lucide-react";
 import { useToday } from "@/ui/web/lib/use-today";
 import { amountProblemMessage as amountMessage, sharedExpenseInput, type SharedExpenseInput, TEXT_LIMITS } from "@wepaid/core/application/validation";
-import { CURRENCIES } from "@wepaid/core/domain/constants";
+import { CURRENCIES, EARLIEST_ENTRY_DATE } from "@wepaid/core/domain/constants";
 import { todayISO } from "@wepaid/core/domain/dates";
 import { currencySymbol, formatMoney, parseMinor, toInputValue, toMinor } from "@wepaid/core/domain/money";
 import { remainderOrder, splitEquallyBy } from "@wepaid/core/domain/split";
 import { createSharedExpense, updateSharedExpense } from "@/interface/web/actions/friends";
 import { FormActions } from "@/ui/web/components/app/form-actions";
 import { MemberAvatar } from "@/ui/web/components/app/member-avatar";
+import { amountTextSize } from "@/ui/web/components/app/amount-field-extras";
 import { Button } from "@/ui/web/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/ui/web/components/ui/field";
 import { Input } from "@/ui/web/components/ui/input";
@@ -254,7 +255,7 @@ export function SharedExpenseForm({
             autoFocus={!isEdit}
             placeholder="0"
             aria-label="Amount"
-            className="tnum w-full min-w-0 bg-transparent text-4xl font-semibold tracking-tight placeholder:text-muted-foreground"
+            className={cn("tnum w-full min-w-0 bg-transparent font-semibold tracking-tight placeholder:text-muted-foreground", amountTextSize(amount, "4xl"))}
           />
           <NativeSelect aria-label="Currency" size="sm" className="shrink-0 self-center" {...form.register("currency", { onChange: () => setCurrencyPicked(true) })}>
             {currencies.map((code) => (
@@ -284,7 +285,7 @@ export function SharedExpenseForm({
               </>
             ) : (
               <>
-                Add a friend first, or invite someone to your household.{" "}
+                Add a friend first: they see only what you share with them.{" "}
                 <Link href="/friends" className="font-medium text-foreground underline underline-offset-4">
                   Add a friend
                 </Link>
@@ -438,7 +439,7 @@ export function SharedExpenseForm({
         </Field>
         <Field>
           <FieldLabel htmlFor="date">When</FieldLabel>
-          <Input id="date" type="date" max={today} {...form.register("date")} />
+          <Input id="date" type="date" min={EARLIEST_ENTRY_DATE} max={today} {...form.register("date")} />
           {form.formState.errors.date ? <FieldError>{form.formState.errors.date.message}</FieldError> : null}
         </Field>
       </FieldGroup>
@@ -460,7 +461,7 @@ export function SharedExpenseForm({
             <option value="">No group — just these people</option>
             {groups.map((g) => (
               <option key={g.id} value={g.id}>
-                {g.emoji} {g.name}
+                {g.name}
               </option>
             ))}
           </NativeSelect>
@@ -474,7 +475,10 @@ export function SharedExpenseForm({
           {form.formState.errors.note ? <FieldError>{form.formState.errors.note.message}</FieldError> : null}
         </Field>
       ) : (
-        <button type="button" onClick={() => setShowNote(true)} className="self-start text-sm text-muted-foreground hover:text-foreground touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center">
+        <button type="button" onClick={() => {
+              setShowNote(true);
+              requestAnimationFrame(() => form.setFocus("note"));
+            }} className="self-start text-sm text-muted-foreground hover:text-foreground touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center">
           + Add a note
         </button>
       )}

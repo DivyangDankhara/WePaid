@@ -4,6 +4,7 @@ import { ArrowLeftRightIcon } from "lucide-react";
 import { formatDate } from "@wepaid/core/domain/dates";
 import { formatMoney } from "@wepaid/core/domain/money";
 import { MemberAvatar } from "@/ui/web/components/app/member-avatar";
+import { RelativeDay } from "@/ui/web/components/app/relative-day";
 import { DeleteSettlementButton } from "@/ui/web/components/friends/delete-settlement";
 
 type Expense = {
@@ -134,7 +135,7 @@ function ExpenseRow({
     <li>
       <Link href={`/friends/expenses/${e.id}`} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-3 hover:bg-muted/60">
         <div className="w-10 shrink-0 text-center">
-          <div className="text-xs text-muted-foreground">{formatDate(e.date)}</div>
+          <div className="text-xs text-muted-foreground"><RelativeDay date={e.date} /></div>
         </div>
         {/* Text wraps instead of truncating: at 360px an ellipsis used to eat the bill total. */}
         <div className="min-w-0 flex-1">
@@ -174,7 +175,7 @@ function SettlementRow({ settlement: s, meId }: { settlement: Settlement; meId: 
   const who = iPaid ? `You paid ${s.to.name}` : `${s.from.name} paid you`;
   return (
     <li className="flex items-center gap-3 py-3">
-      <div className="w-10 shrink-0 text-center text-xs text-muted-foreground">{formatDate(s.date)}</div>
+      <div className="w-12 shrink-0 text-center text-xs text-muted-foreground"><RelativeDay date={s.date} /></div>
       <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
         <ArrowLeftRightIcon className="size-3.5" />
       </span>

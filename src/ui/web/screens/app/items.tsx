@@ -48,7 +48,7 @@ export default async function ItemsPage() {
             <Money minor={y?.total ?? 0} currency={currency} className="text-lg font-semibold" />
           </div>
           <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-brand" style={{ width: `${maxYear ? Math.max(2, ((y?.total ?? 0) / maxYear) * 100) : 0}%` }} />
+            <div className="h-full rounded-full bg-brand" style={{ width: `${maxYear && y?.total ? Math.max(2, (y.total / maxYear) * 100) : 0}%` }} />
           </div>
         </div>
         <div className="flex items-baseline justify-between text-xs text-muted-foreground">
