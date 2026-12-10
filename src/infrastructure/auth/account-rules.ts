@@ -9,7 +9,23 @@ import { allowAccountAttempt } from "@/infrastructure/auth/account-throttle";
  * schemas as the forms, so the messages match:
  *   name: trimmed, 1–60 characters (stored trimmed)
  *   new password: 8+ characters that aren't all whitespace, at most 128
+ *   image: nothing reads it yet, so only null or an https:// URL of at most 2,048 characters (no
+ *   `javascript:` waiting for the first avatar, no megabytes sent back on every get-session)
  */
+const MAX_IMAGE_URL = 2048;
+
+function checkImage(value: unknown) {
+  if (value === undefined || value === null) return;
+  let ok = typeof value === "string" && value.length <= MAX_IMAGE_URL;
+  if (ok) {
+    try {
+      ok = new URL(value as string).protocol === "https:";
+    } catch {
+      ok = false;
+    }
+  }
+  if (!ok) throw APIError.from("BAD_REQUEST", { code: "INVALID_IMAGE", message: `The image must be an https:// address of at most ${MAX_IMAGE_URL} characters` });
+}
 const signUpName = signUpInput.shape.name;
 const accountName = accountNameInput.shape.name;
 const newPassword = signUpInput.shape.password;
@@ -55,11 +71,13 @@ async function applyAccountRules(ctx: HookContext) {
   if (!body || typeof body !== "object") return;
   switch (ctx.path) {
     case "/sign-up/email": {
+      checkImage(body.image);
       const name = check(signUpName, body.name, "INVALID_NAME");
       check(newPassword, body.password, "INVALID_PASSWORD");
       return { context: { body: { ...body, name } } };
     }
     case "/update-user": {
+      checkImage(body.image);
       if (body.name === undefined) return;
       const name = check(accountName, body.name, "INVALID_NAME");
       return { context: { body: { ...body, name } } };

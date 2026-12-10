@@ -118,3 +118,36 @@ describe("session resolution", () => {
     }
   });
 });
+
+describe("cross-site writes with the session cookie", () => {
+  const cookie = () => ({ cookie: `better-auth.session_token=${encodeURIComponent(token)}` });
+  const create = (headers: Record<string, string>) =>
+    call(household.POST, "POST", "/api/v1/household", { headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ name: "Home", currency: "INR" }) });
+
+  it("refuses a cookie-authenticated write from another origin, even with no body", async () => {
+    const res = await create({ ...cookie(), origin: "http://evil.example" });
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe("forbidden");
+    // A body-less form post (what an auto-submitted <form> sends) is refused the same way.
+    const bare = await call(household.POST, "POST", "/api/v1/household", {
+      headers: { ...cookie(), origin: "http://evil.example", "content-type": "application/x-www-form-urlencoded" },
+    });
+    expect(bare.status).toBe(403);
+    expect((await create({ ...cookie(), "sec-fetch-site": "cross-site" })).status).toBe(403);
+  });
+
+  it("accepts the app's own origin, trusted shells, bearer clients and clients that send no Origin", async () => {
+    for (const headers of [
+      { ...cookie(), origin: "http://test.local" },
+      { ...cookie(), origin: "capacitor://localhost" },
+      { ...cookie() },
+      { ...bearer(), origin: "http://evil.example" },
+    ]) {
+      expect((await create(headers)).status, JSON.stringify(Object.keys(headers))).not.toBe(403);
+    }
+  });
+
+  it("never blocks reads", async () => {
+    expect((await call(me.GET, "GET", "/api/v1/me", { headers: { ...cookie(), origin: "http://evil.example" } })).status).toBe(200);
+  });
+});

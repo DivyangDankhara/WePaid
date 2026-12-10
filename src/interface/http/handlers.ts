@@ -2,7 +2,7 @@ import "server-only";
 
 import type { z } from "zod";
 import type { MemberContext, UserContext } from "@wepaid/core/application/context";
-import { ApiError, noHousehold, unauthorized } from "@wepaid/core/application/errors";
+import { ApiError, RateLimitError, forbidden, noHousehold, unauthorized } from "@wepaid/core/application/errors";
 import type { PersonalContext } from "@wepaid/core/application/use-cases/personal";
 import { memberOf, personalOf, resolveUser } from "@/interface/context";
 
@@ -70,9 +70,10 @@ export function noContent(req: Request): Response {
 
 export function errorResponse(req: Request, err: unknown): Response {
   if (err instanceof ApiError) {
+    const retry: Record<string, string> = err instanceof RateLimitError ? { "X-Retry-After": String(err.retryAfterSeconds), "Retry-After": String(err.retryAfterSeconds) } : {};
     return Response.json(
       { error: { code: err.code, message: err.message, ...(err.fieldErrors ? { fieldErrors: err.fieldErrors } : {}) } },
-      { status: err.status, headers: corsHeaders(req) },
+      { status: err.status, headers: { ...corsHeaders(req), ...retry } },
     );
   }
   console.error("[api] unhandled", err);
@@ -85,9 +86,32 @@ type Params = Record<string, string>;
 type RouteArgs = { params: Promise<Params> };
 type Handler<C> = (ctx: C, req: Request, params: Params) => Promise<Response>;
 
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/**
+ * Cross-site request forgery: a page on another site can make the browser send a form POST with the
+ * session cookie (SameSite=Lax stops that only across sites, not from a sibling subdomain or another
+ * port on localhost). So a cookie-authenticated write must come from WePaid's own origin or a trusted
+ * one. Bearer clients (the mobile app, scripts) send no cookie and are not affected, nor are requests
+ * with no Origin header at all, which a browser never sends on a cross-origin POST.
+ */
+function assertTrustedWrite(req: Request) {
+  if (SAFE_METHODS.has(req.method)) return;
+  if (req.headers.get("authorization")) return;
+  if (!/(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=/.test(req.headers.get("cookie") ?? "")) return;
+  const origin = req.headers.get("origin");
+  if (origin === null) {
+    if (req.headers.get("sec-fetch-site") === "cross-site") throw forbidden("Cross-site requests are not accepted");
+    return;
+  }
+  if (origin === new URL(req.url).origin || allowedOrigins().has(origin)) return;
+  throw forbidden("Requests from other sites are not accepted");
+}
+
 function wrap<C>(resolve: (req: Request) => Promise<C>, handler: Handler<C>) {
   return async (req: Request, args?: RouteArgs): Promise<Response> => {
     try {
+      assertTrustedWrite(req);
       const ctx = await resolve(req);
       const params = args?.params ? await args.params : {};
       return await handler(ctx, req, params);

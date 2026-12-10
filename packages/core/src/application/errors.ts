@@ -24,6 +24,17 @@ export const forbidden = (message = "Not allowed") => new ApiError(403, "forbidd
 export const noHousehold = () => new ApiError(403, "no_household", "You are not in a household yet");
 export const notFound = (what = "Resource") => new ApiError(404, "not_found", `${what} not found`);
 export const conflict = (message: string) => new ApiError(409, "conflict", message);
+/** Too many attempts: 429, with how long to wait (sent as `X-Retry-After`, in seconds). */
+export class RateLimitError extends ApiError {
+  constructor(
+    message: string,
+    public readonly retryAfterSeconds: number,
+  ) {
+    super(429, "rate_limited", message);
+    this.name = "RateLimitError";
+  }
+}
+export const tooManyAttempts = (message: string, retryAfterSeconds: number) => new RateLimitError(message, retryAfterSeconds);
 export const badRequest = (message: string, fieldErrors?: FieldErrors) =>
   new ApiError(400, "validation_error", message, fieldErrors);
 

@@ -1,6 +1,6 @@
 import { parseAmountOrThrow } from "@wepaid/core/application/amount";
 import type { UserContext } from "@wepaid/core/application/context";
-import { badRequest, conflict, forbidden, notFound, parseOrThrow } from "@wepaid/core/application/errors";
+import { badRequest, conflict, forbidden, notFound, parseOrThrow, tooManyAttempts } from "@wepaid/core/application/errors";
 import type {
   BalanceSource,
   GroupWithMembers,
@@ -128,6 +128,12 @@ type ExpenseData = ReturnType<typeof sharedExpenseInput.parse>;
  * it is simply "not found" — never a crash further down.
  */
 const isId = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 200;
+
+/** Friend requests by email per person: 30 an hour. */
+export const FRIEND_LOOKUPS = { windowMs: 60 * 60 * 1000, max: 30 };
+/** After a decline, the sender can't ask that person again for 30 days (they can still be asked by them). */
+export const DECLINE_COOLDOWN = { windowMs: 30 * 24 * 60 * 60 * 1000, max: 1 };
+const declinedKey = (requesterId: string, declinerId: string) => `friend-declined:${requesterId}:${declinerId}`;
 
 export function createFriendUseCases(repos: Repositories) {
   /** Friendships are stored once per pair, keyed by the sorted ids. */
@@ -352,6 +358,12 @@ export function createFriendUseCases(repos: Repositories) {
 
   /** Ask `otherUserId` to be friends, or accept their pending request if they asked first. */
   async function sendRequest(ctx: UserContext, otherUserId: string): Promise<{ status: "sent" | "accepted" }> {
+    // A declined request holds for a while: the person who said no isn't asked again and again.
+    const declined = declinedKey(ctx.userId, otherUserId);
+    const theyAskedFirst = (await repos.friends.findFriendship(ctx.userId, otherUserId))?.requestedByUserId === otherUserId;
+    if (!theyAskedFirst && (await repos.limits.blocked(declined, DECLINE_COOLDOWN))) {
+      throw tooManyAttempts("They declined your last request. You can ask again in a few weeks.", await repos.limits.retryAfterSeconds(declined, DECLINE_COOLDOWN));
+    }
     const other = { userId: otherUserId };
     /** A row already exists for the pair: work out what this request means against it. */
     const resolve = async (existing: Friendship): Promise<{ status: "sent" | "accepted" }> => {
@@ -453,6 +465,12 @@ export function createFriendUseCases(repos: Repositories) {
     async requestFriend(ctx: UserContext, input: unknown): Promise<{ status: "sent" | "accepted" }> {
       const { email } = parseOrThrow(friendRequestInput, input);
       if (email === ctx.user.email.toLowerCase()) throw badRequest("That is your own email", { email: ["You cannot add yourself"] });
+      // The answer says whether an email has an account, so lookups are counted: enough for a person
+      // adding their friends, far too slow for checking a list of addresses.
+      const lookups = `friend-lookup:${ctx.userId}`;
+      if (!(await repos.limits.hit(lookups, FRIEND_LOOKUPS))) {
+        throw tooManyAttempts("Too many friend requests at once. Wait a while and try again.", await repos.limits.retryAfterSeconds(lookups, FRIEND_LOOKUPS));
+      }
 
       const other = await repos.friends.findUserByEmail(email);
       if (!other) throw badRequest("Nobody is using WePaid with that email yet", { email: ["No account with that email"] });
@@ -478,7 +496,10 @@ export function createFriendUseCases(repos: Repositories) {
       // Only the person who *received* the request may accept it.
       if (f.requestedByUserId === ctx.userId) throw forbidden("You cannot accept your own request");
       if (accept) await repos.friends.acceptFriendship(f.id);
-      else await repos.friends.deleteFriendship(f.id);
+      else {
+        await repos.friends.deleteFriendship(f.id);
+        await repos.limits.hit(declinedKey(f.requestedByUserId, ctx.userId), DECLINE_COOLDOWN);
+      }
     },
 
     /** Cancel a request you sent, or remove an accepted friend. History stays. */

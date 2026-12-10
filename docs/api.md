@@ -17,14 +17,14 @@
   | 400 | `invalid_url` | the path's percent-encoding is broken (e.g. `%E0%A4` on its own) |
   | 401 | `unauthenticated` | missing/invalid token or session |
   | 403 | `no_household` | endpoint needs a household; join or create one first |
-  | 403 | `forbidden` | owner-only action |
+  | 403 | `forbidden` | owner-only action; or a write authenticated by the session **cookie** whose `Origin` is neither this site nor a `TRUSTED_ORIGINS` entry (bearer clients are never affected) |
   | 404 | `not_found` | not yours or doesn't exist (same response either way) |
   | 405 | `method_not_allowed` | the path exists but not with this method |
   | 409 | `conflict` | e.g. already in a household, item has expenses |
   | 413 | `payload_too_large` | a JSON body over 64 KB |
   | 404 | `not_found` | also returned for any unknown `/api/v1` path, for every method |
   | 415 | `unsupported_media_type` | a request body that isn't `application/json` (an empty body needs no content type) |
-  | 429 | `rate_limited` | too many sign-in attempts: `/api/auth/*` answers in Better Auth's shape, and the client reports it as `rate_limited`; wait `X-Retry-After` seconds |
+  | 429 | `rate_limited` | too many attempts; wait `X-Retry-After` seconds. Sign-in: `/api/auth/*` answers in Better Auth's shape, and the client reports it as `rate_limited`. `/api/v1`: more than 10 wrong invite codes in 15 minutes on `POST /household/join`; more than 30 friend requests by email an hour, or asking again within 30 days of being declined, on `POST /friends` |
   | 500 | `internal` | the server failed; nothing about the request was wrong. Safe to retry a read. |
 
 - **Money**: always integer *minor units* (`amountMinor` = paise/cents) in responses. Inputs take a human string, parsed strictly in the ledger's currency:
@@ -50,7 +50,7 @@ POST /api/auth/sign-in/email      { "email", "password" }                → 200
 GET  /api/auth/get-session        Authorization: Bearer …                → { session, user } or null
 POST /api/auth/sign-out           Authorization: Bearer …
 POST /api/auth/change-password    { "currentPassword", "newPassword", "revokeOtherSessions": true }
-POST /api/auth/update-user        { "name" }
+POST /api/auth/update-user        { "name", "image"? }   (image: null or an https:// URL, at most 2,048 characters)
 GET  /api/auth/list-sessions      Authorization: Bearer …                → [{ id, token, userAgent, createdAt, updatedAt, expiresAt }]
 POST /api/auth/revoke-session     { "token" }                            (sign one device out)
 POST /api/auth/revoke-other-sessions                                     (sign out everywhere but here)
@@ -61,7 +61,7 @@ Store the token securely (Keychain / EncryptedSharedPreferences). A session last
 - **Send the whole token.** `Authorization: Bearer` must carry the full `set-auth-token` value (`<token>.<signature>`); a bare session token is rejected with 401.
 - **Sign-out is immediate.** Signing out, or changing the password with `revokeOtherSessions`, stops a session at once, cookie or bearer.
 - **Account rules.** Names are trimmed and must be 1–60 characters. Passwords need at least 8 non-space characters, and at most 128. A violation returns `400 { code: "INVALID_NAME" | "INVALID_PASSWORD", message }`.
-- **Rate limits** apply per client IP in production: sign-in 10/min, sign-up 10 per 10 min, change-password 5/min, update-user 20/min. Past the limit you get a `429` with an `X-Retry-After` header in seconds. Counters live in the database (`rate_limit` table), so they hold across serverless instances and restarts. Behind a reverse proxy, set `AUTH_TRUSTED_PROXIES` / `AUTH_IP_HEADERS`; otherwise every user shares one bucket. `AUTH_RATE_LIMIT=on|off` overrides the default.
+- **Rate limits** (`/api/auth`) apply per client IP in production: sign-in 10/min, sign-up 10 per 10 min, change-password 5/min, update-user 20/min. Past the limit you get a `429` with an `X-Retry-After` header in seconds. Counters live in the database (`rate_limit` table), so they hold across serverless instances and restarts. Behind a reverse proxy, set `AUTH_TRUSTED_PROXIES` / `AUTH_IP_HEADERS`; otherwise every user shares one bucket. `AUTH_RATE_LIMIT=on|off` overrides the default.
 - **Error shape.** `/api/auth/*` errors use Better Auth's shape, `{ code?, message }`, not the `/api/v1` one: 401 `INVALID_EMAIL_OR_PASSWORD`, 422 `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`, 403 `INVALID_ORIGIN`. The client below maps both shapes.
 - **Non-browser clients.** Scripts and apps that send no `Origin` work as they are, including Node/Bun/Deno `fetch` and React Native. Browsers keep full cross-site protection.
 
