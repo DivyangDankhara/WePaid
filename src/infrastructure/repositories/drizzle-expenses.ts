@@ -63,7 +63,7 @@ export const drizzleExpenses: ExpenseRepository = {
   async list(householdId, f = {}) {
     const rows = await db.query.expenses.findMany({
       where: await conditions(householdId, f),
-      orderBy: [desc(schema.expenses.date), desc(schema.expenses.createdAt)],
+      orderBy: [desc(schema.expenses.date), desc(schema.expenses.createdAt), desc(schema.expenses.id)], // id: a fixed order for ties, so pages never repeat or skip a row
       limit: f.limit ?? 200,
       offset: f.offset ?? 0,
       with: {

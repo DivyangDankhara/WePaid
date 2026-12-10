@@ -1,22 +1,11 @@
-import { z } from "zod";
-import { isValidMonthKey } from "@wepaid/core/domain/dates";
+import { expenseListQuery } from "@wepaid/core/application/validation";
 import { app } from "@/interface/app";
 import { json, noContent, parseQuery, readJson, withMember } from "@/interface/http/handlers";
 
-const listQuery = z.object({
-  item: z.string().optional(),
-  member: z.string().optional(),
-  month: z.string().refine(isValidMonthKey, "Use a month like 2026-09").optional(),
-  year: z.string().regex(/^\d{4}$/, "Use a year like 2026").optional(),
-  label: z.string().optional(),
-  q: z.string().optional(),
-  limit: z.coerce.number().int().min(1).max(500).default(100),
-  offset: z.coerce.number().int().min(0).default(0),
-});
 
 /** Newest first, with item and payer embedded. */
 export const listExpenses = withMember(async (ctx, req) => {
-  const f = parseQuery(req, listQuery);
+  const f = parseQuery(req, expenseListQuery);
   const rows = await app.expenses.list(ctx, { itemId: f.item, memberId: f.member, month: f.month, year: f.year, label: f.label, q: f.q, limit: f.limit + 1, offset: f.offset });
   return json(req, rows.slice(0, f.limit), { headers: { "X-Has-More": rows.length > f.limit ? "1" : "0" } });
 });

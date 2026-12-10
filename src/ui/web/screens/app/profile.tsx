@@ -8,6 +8,7 @@ import { SectionCard } from "@/ui/web/components/app/section-card";
 import { SignOutButton } from "@/ui/web/components/onboarding/sign-out-button";
 import { AccountNameForm, ChangePasswordForm } from "@/ui/web/components/profile/account-forms";
 import { DeleteAccount } from "@/ui/web/components/profile/delete-account";
+import { SessionsCard } from "@/ui/web/components/profile/sessions-card";
 import { LeaveHousehold } from "@/ui/web/components/profile/leave-household";
 import { ProfileForm } from "@/ui/web/components/settings/settings-forms";
 import { Badge } from "@/ui/web/components/ui/badge";
@@ -55,8 +56,9 @@ export default async function ProfilePage() {
           <ChangePasswordForm />
         </SectionCard>
 
-        <SectionCard title="Session" className="lg:col-span-2">
-          <div className="text-sm text-muted-foreground">
+        <SectionCard title="Where you're signed in" description="A session lasts a year from its last use" className="lg:col-span-2">
+          <SessionsCard />
+          <div className="mt-4 text-sm text-muted-foreground">
             Signed in as {user.email} on this device. <SignOutButton />
           </div>
         </SectionCard>

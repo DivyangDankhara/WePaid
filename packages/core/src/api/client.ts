@@ -91,6 +91,15 @@ export function createApi(config: HttpConfig) {
       changePassword: (currentPassword: string, newPassword: string) =>
         http.post("/api/auth/change-password", { currentPassword, newPassword, revokeOtherSessions: true }).then(() => undefined),
       updateName: (name: string) => http.post<{ status: boolean }>("/api/auth/update-user", { name }).then((r) => r.data),
+      /** Where this account is signed in (a session lasts a year from its last use). */
+      sessions: () =>
+        http
+          .get<{ id: string; token: string; userAgent: string | null; createdAt: string; updatedAt: string; expiresAt: string }[]>("/api/auth/list-sessions")
+          .then((r) => r.data),
+      /** Sign one device out. */
+      revokeSession: (token: string) => http.post<{ status: boolean }>("/api/auth/revoke-session", { token }).then((r) => r.data),
+      /** Sign out everywhere except this device. */
+      revokeOtherSessions: () => http.post<{ status: boolean }>("/api/auth/revoke-other-sessions").then((r) => r.data),
     },
 
     /** No-auth reference data: currencies, time zones, categories, emoji, colours. */

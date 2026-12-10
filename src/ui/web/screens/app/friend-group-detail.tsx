@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PlusIcon } from "lucide-react";
+import { orNotFound } from "@/ui/web/lib/or-not-found";
 import { app } from "@/interface/app";
 import { requireUser } from "@/interface/web/session";
 import { MemberAvatar } from "@/ui/web/components/app/member-avatar";
@@ -10,7 +11,11 @@ import { GroupForm, GroupSettleUp } from "@/ui/web/components/friends/friend-for
 import { SharedActivityList } from "@/ui/web/components/friends/shared-expense-list";
 import { Button } from "@/ui/web/components/ui/button";
 
-export const metadata: Metadata = { title: "Group" };
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const ctx = await requireUser();
+  const { group } = await orNotFound(app.friends.getGroup(ctx, (await params).id, { limit: 1 }));
+  return { title: group.name };
+}
 
 const PAGE = 50;
 
@@ -26,7 +31,7 @@ export default async function GroupDetailPage({
   const ctx = await requireUser();
   const limit = Math.max(PAGE, Math.trunc(Number(show)) || PAGE);
   const [{ group, expenses, settlements, totals, balances, hasMoreExpenses, hasMoreSettlements }, participants] = await Promise.all([
-    app.friends.getGroup(ctx, id, { limit }),
+    orNotFound(app.friends.getGroup(ctx, id, { limit })),
     app.friends.listParticipants(ctx),
   ]);
   /** Members you are not friends with still show in the editor — they stay unless you untick them. */

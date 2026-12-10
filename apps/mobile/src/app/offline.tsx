@@ -10,14 +10,14 @@ import { useSession } from '@/lib/session';
 
 /** WePaid could not be reached. The session is still there: this is not the sign-in screen. */
 export default function OfflineScreen() {
-  const { problem, refresh, signOut } = useSession();
+  const { problem, unreachable = true, refresh, signOut } = useSession();
   const [busy, setBusy] = useState(false);
 
   return (
     <Screen topInset>
       <View style={styles.body}>
         <AppText variant="title" accessibilityRole="header">
-          Can&apos;t reach WePaid
+          {unreachable ? "Can't reach WePaid" : 'WePaid had a problem'}
         </AppText>
         <AppText variant="muted">{problem ?? 'Check your connection and try again.'}</AppText>
         {__DEV__ ? (

@@ -28,7 +28,11 @@ export default function ExpensesScreen() {
   if (pages.isError && !pages.data) return <ErrorState error={pages.error} onRetry={() => pages.refetch()} />;
 
   const sections: Section[] = [];
+  // Offset pages can overlap when someone adds an expense between them: show each expense once.
+  const seen = new Set<string>();
   for (const expense of pages.data.pages.flatMap((p) => p.data)) {
+    if (seen.has(expense.id)) continue;
+    seen.add(expense.id);
     const last = sections.at(-1);
     if (last?.date === expense.date) {
       last.data.push(expense);

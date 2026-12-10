@@ -156,6 +156,9 @@ function createDbClient(): Client {
     return serializeTransactions(createClient({ url, timeout: BUSY_TIMEOUT_MS }), { readsBypass: true });
   }
   if (isMemory(url)) return serializeTransactions(createClient({ url }), { readsBypass: false });
+  // Remote libSQL (Turso): not serialised here. The server runs each batch and interactive
+  // transaction itself, so concurrent writers are ordered there; the local serialisation above
+  // exists because one local file is shared by every request in this process.
   return createClient({ url, authToken: process.env.DATABASE_AUTH_TOKEN });
 }
 
@@ -168,11 +171,12 @@ export const db = drizzle(client, { schema });
 export { schema };
 
 /**
- * Pragmas for a local database file, run once at boot (before migrations):
- * WAL lets readers carry on while a transaction writes, and is stored in the
- * file itself; `synchronous=NORMAL` is the recommended pairing with WAL (safe
- * against application crashes); `busy_timeout` repeats the client option for
- * this connection. No-op for :memory: (tests) and remote libSQL.
+ * Pragmas for a local database file, run once at boot (before migrations). WAL lets readers carry
+ * on while a transaction writes, and is stored in the file itself, so it holds for every
+ * connection. `synchronous` and `busy_timeout` are per connection: libSQL's local client has no
+ * hook to run them on each new one, so they apply to the connection that runs this; any other
+ * keeps `synchronous=FULL` (safe, a little slower) and the client's own `timeout` option as its
+ * busy timeout. No-op for :memory: (tests) and remote libSQL.
  */
 export async function configureDatabase() {
   if (!isLocalFile(databaseUrl())) return;

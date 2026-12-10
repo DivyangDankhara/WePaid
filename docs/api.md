@@ -19,9 +19,13 @@
   | 403 | `no_household` | endpoint needs a household; join or create one first |
   | 403 | `forbidden` | owner-only action |
   | 404 | `not_found` | not yours or doesn't exist (same response either way) |
+  | 405 | `method_not_allowed` | the path exists but not with this method |
   | 409 | `conflict` | e.g. already in a household, item has expenses |
+  | 413 | `payload_too_large` | a JSON body over 64 KB |
   | 404 | `not_found` | also returned for any unknown `/api/v1` path, for every method |
   | 415 | `unsupported_media_type` | a request body that isn't `application/json` (an empty body needs no content type) |
+  | 429 | `rate_limited` | too many sign-in attempts: `/api/auth/*` answers in Better Auth's shape, and the client reports it as `rate_limited`; wait `X-Retry-After` seconds |
+  | 500 | `internal` | the server failed; nothing about the request was wrong. Safe to retry a read. |
 
 - **Money**: always integer *minor units* (`amountMinor` = paise/cents) in responses. Inputs take a human string, parsed strictly in the ledger's currency:
   - plain digits with one `.` decimal (`"1500"`, `"1500.50"`);
@@ -47,9 +51,12 @@ GET  /api/auth/get-session        Authorization: Bearer …                → {
 POST /api/auth/sign-out           Authorization: Bearer …
 POST /api/auth/change-password    { "currentPassword", "newPassword", "revokeOtherSessions": true }
 POST /api/auth/update-user        { "name" }
+GET  /api/auth/list-sessions      Authorization: Bearer …                → [{ id, token, userAgent, createdAt, updatedAt, expiresAt }]
+POST /api/auth/revoke-session     { "token" }                            (sign one device out)
+POST /api/auth/revoke-other-sessions                                     (sign out everywhere but here)
 ```
 
-Store the token securely (Keychain / EncryptedSharedPreferences). A session lasts a year and starts a fresh year once a day of use (any authenticated request renews it in the database; `GET /api/auth/get-session` also re-issues the web cookie). Only sign-out, a password change with `revokeOtherSessions`, or a year unused ends it.
+Store the token securely (Keychain / EncryptedSharedPreferences). A session lasts a year and starts a fresh year once a day of use (any authenticated request renews it in the database; `GET /api/auth/get-session` also re-issues the web cookie). Only sign-out, revoking it (`revoke-session`, `revoke-other-sessions`, or Your profile → "Where you're signed in" on the web), a password change with `revokeOtherSessions`, or a year unused ends it.
 
 - **Send the whole token.** `Authorization: Bearer` must carry the full `set-auth-token` value (`<token>.<signature>`); a bare session token is rejected with 401.
 - **Sign-out is immediate.** Signing out, or changing the password with `revokeOtherSessions`, stops a session at once, cookie or bearer.

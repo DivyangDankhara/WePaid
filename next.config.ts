@@ -31,6 +31,11 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@libsql/client", "libsql"],
   // Don't advertise the framework and version.
   poweredByHeader: false,
+  experimental: {
+    // The proxy (src/proxy.ts) buffers request bodies; 10 MB by default. The API refuses anything
+    // over 64 KB (readJson), so buffering more than this only costs memory.
+    proxyClientMaxBodySize: "128kb",
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

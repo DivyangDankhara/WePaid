@@ -9,7 +9,7 @@ import {
   ITEM_CATEGORIES,
   SPLIT_MODES,
 } from "@wepaid/core/domain/constants";
-import { canonicalTimeZone, isValidISODate, isValidTimeZone, latestEntryDateISO } from "@wepaid/core/domain/dates";
+import { canonicalTimeZone, isValidISODate, isValidMonthKey, isValidTimeZone, latestEntryDateISO } from "@wepaid/core/domain/dates";
 import { MAX_AMOUNT_INPUT_LENGTH, parseMinor } from "@wepaid/core/domain/money";
 
 /**
@@ -86,7 +86,7 @@ export const expenseInput = z.object({
    * Who the expense was for. Omit (or send every active member) for the normal
    * case — the whole household — which stores no participant rows.
    */
-  participantMemberIds: z.array(z.string().min(1)).optional(),
+  participantMemberIds: z.array(z.string().min(1).max(64)).max(200, "That is a lot of people").optional(),
 });
 export type ExpenseInput = z.input<typeof expenseInput>;
 
@@ -240,7 +240,7 @@ export const groupInput = z.object({
   emoji: emojiField,
   currency: currencyCode,
   /** Everyone except you; you are always a member of a group you create. */
-  memberIds: z.array(z.string().min(1)).max(50, "That is a lot of people"),
+  memberIds: z.array(z.string().min(1).max(64)).max(50, "That is a lot of people"),
 });
 export type GroupInput = z.input<typeof groupInput>;
 
@@ -263,7 +263,7 @@ export const sharedExpenseInput = z.object({
   label: optionalText(40),
   note: optionalText(500, { multiline: true }),
   splitMode: z.enum(SPLIT_MODES),
-  participants: z.array(participantInput).min(2, "Pick at least one other person"),
+  participants: z.array(participantInput).min(2, "Pick at least one other person").max(50, "That is a lot of people"),
 });
 export type SharedExpenseInput = z.input<typeof sharedExpenseInput>;
 
@@ -281,3 +281,31 @@ export type SettlementInput = z.input<typeof settlementInput>;
 
 /** The amount error messages, for forms that check an amount against their currency before sending. */
 export { amountProblemMessage } from "@wepaid/core/application/amount";
+
+// --- Query strings and small bodies (shared by the HTTP API and anything else that lists) ---------
+
+const monthKeyParam = z.string().refine(isValidMonthKey, "Use a month like 2026-09");
+/** `?limit=&offset=`, as every list takes them. */
+const page = (defaultLimit: number) => ({
+  limit: z.coerce.number().int().min(1).max(500).default(defaultLimit),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export const monthQuery = z.object({ month: monthKeyParam.optional() });
+export const expenseListQuery = z.object({
+  item: z.string().optional(),
+  member: z.string().optional(),
+  month: monthKeyParam.optional(),
+  year: z.string().regex(/^\d{4}$/, "Use a year like 2026").optional(),
+  label: z.string().optional(),
+  q: z.string().optional(),
+  ...page(100),
+});
+export const personalExpenseListQuery = z.object({ category: z.string().optional(), month: monthKeyParam.optional(), q: z.string().optional(), ...page(100) });
+export const sharedExpenseListQuery = z.object({ group: z.string().optional(), with: z.string().optional(), month: monthKeyParam.optional(), q: z.string().optional(), ...page(100) });
+/** A ledger or group view: that many expenses and settlements each. */
+export const historyQuery = z.object(page(50));
+export const settlementListQuery = z.object({ group: z.string().optional(), with: z.string().optional(), ...page(100) });
+export const peopleRangeQuery = z.object({ range: z.enum(["month", "year", "all"]).default("year") });
+export const archivedInput = z.object({ archived: z.boolean() });
+export const respondInput = z.object({ accept: z.boolean() });

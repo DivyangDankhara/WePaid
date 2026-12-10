@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { formatDateFull } from "@wepaid/core/domain/dates";
 import { formatMoney } from "@wepaid/core/domain/money";
+import { orNotFound } from "@/ui/web/lib/or-not-found";
 import { app } from "@/interface/app";
 import { requireUser } from "@/interface/web/session";
 import { PageHeader } from "@/ui/web/components/app/page-header";
@@ -9,12 +10,16 @@ import { SharedExpenseForm } from "@/ui/web/components/friends/shared-expense-fo
 import { ShareBreakdown } from "@/ui/web/components/friends/shared-expense-list";
 import { DeleteSharedExpenseButton } from "@/ui/web/components/friends/delete-shared-expense";
 
-export const metadata: Metadata = { title: "Shared expense" };
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const ctx = await requireUser();
+  const expense = await orNotFound(app.friends.getExpense(ctx, (await params).id));
+  return { title: expense.label || "Shared expense" };
+}
 
 export default async function SharedExpensePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await requireUser();
-  const expense = await app.friends.getExpense(ctx, id);
+  const expense = await orNotFound(app.friends.getExpense(ctx, id));
   const [me, participants, groups] = await Promise.all([app.friends.self(ctx), app.friends.listParticipants(ctx), app.friends.listGroups(ctx)]);
 
   /**

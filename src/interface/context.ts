@@ -17,12 +17,3 @@ export const memberOf = (user: UserContext): Promise<MemberContext | null> => ap
 /** The user plus their personal ledger (created on first use). */
 export const personalOf = (user: UserContext): Promise<PersonalContext> => app.personal.withProfile(user);
 
-export async function resolveMember(headers: Headers): Promise<MemberContext | null> {
-  const user = await resolveUser(headers);
-  return user ? memberOf(user) : null;
-}
-
-export async function resolvePersonal(headers: Headers): Promise<PersonalContext | null> {
-  const user = await resolveUser(headers);
-  return user ? personalOf(user) : null;
-}

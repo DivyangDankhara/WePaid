@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PlusIcon } from "lucide-react";
+import { orNotFound } from "@/ui/web/lib/or-not-found";
 import { app } from "@/interface/app";
 import { requireUser } from "@/interface/web/session";
 import { MemberAvatar } from "@/ui/web/components/app/member-avatar";
@@ -11,7 +12,12 @@ import { SharedActivityList } from "@/ui/web/components/friends/shared-expense-l
 import { Badge } from "@/ui/web/components/ui/badge";
 import { Button } from "@/ui/web/components/ui/button";
 
-export const metadata: Metadata = { title: "Friend" };
+// Resolved before the streamed shell, so an unknown person is a real 404 (and the tab says who it is).
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const ctx = await requireUser();
+  const { friend } = await orNotFound(app.friends.friendLedger(ctx, (await params).id, { limit: 1 }));
+  return { title: friend.name };
+}
 
 /** Everything you have shared with one person, and the balance it adds up to. */
 const PAGE = 50;
@@ -27,11 +33,11 @@ export default async function FriendDetailPage({
   const [{ id }, { show }] = await Promise.all([params, searchParams]);
   const ctx = await requireUser();
   const limit = Math.max(PAGE, Math.trunc(Number(show)) || PAGE);
-  const { friend, canShare, currency, balances, expenses, settlements, hasMoreExpenses, hasMoreSettlements } = await app.friends.friendLedger(
+  const { friend, canShare, currency, balances, expenses, settlements, hasMoreExpenses, hasMoreSettlements } = await orNotFound(app.friends.friendLedger(
     ctx,
     id,
     { limit },
-  );
+  ));
   const friends = await app.friends.listFriends(ctx);
   const friendship = friends.find((f) => f.userId === id);
 

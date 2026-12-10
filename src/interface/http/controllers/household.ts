@@ -1,4 +1,3 @@
-import { conflict } from "@wepaid/core/application/errors";
 import { app } from "@/interface/app";
 import { json, noContent, query, readJson, withMember, withUser } from "@/interface/http/handlers";
 
@@ -6,10 +5,7 @@ import { json, noContent, query, readJson, withMember, withUser } from "@/interf
 export const getHousehold = withMember(async (ctx, req) => json(req, { household: ctx.household, me: ctx.member, members: await app.household.listMembers(ctx) }));
 
 /** POST /household — create (caller must not already be in one). */
-export const createHousehold = withUser(async (user, req) => {
-  if (await app.household.membershipOf(user)) throw conflict("You are already in a household");
-  return json(req, await app.household.create(user, await readJson(req)), { status: 201 });
-});
+export const createHousehold = withUser(async (user, req) => json(req, await app.household.create(user, await readJson(req)), { status: 201 }));
 
 /** PATCH /household — owner: rename / change currency. */
 export const updateHousehold = withMember(async (ctx, req) => json(req, await app.household.update(ctx, await readJson(req))));
@@ -33,13 +29,7 @@ export const leaveHousehold = withMember(async (ctx, req) => {
 });
 
 /** GET /household/members?includeFormer=1 — never exposes other members' emails. */
-export const listMembers = withMember(async (ctx, req) => {
-  const rows = query(req).includeFormer === "1" ? await app.household.listMembersIncludingFormer(ctx) : await app.household.listMembers(ctx);
-  return json(
-    req,
-    rows.map((m) => ({ id: m.id, displayName: m.displayName, color: m.color, role: m.role, joinedAt: m.joinedAt, leftAt: m.leftAt, isMe: m.id === ctx.member.id })),
-  );
-});
+export const listMembers = withMember(async (ctx, req) => json(req, await app.household.listMembersPublic(ctx, { includeFormer: query(req).includeFormer === "1" })));
 
 /** GET/PATCH /household/members/me */
 export const getMe = withMember(async (ctx, req) => json(req, ctx.member));

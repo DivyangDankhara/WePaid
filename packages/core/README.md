@@ -1,6 +1,6 @@
 # `@wepaid/core`
 
-WePaid's business logic as one workspace package, shared by the web app (repo root) and the mobile app (`apps/mobile`, to come; it consumes this folder as source, see [docs/mobile.md](../../docs/mobile.md)). It's pure TypeScript whose only dependency is `zod`: no database, no Next.js, no React. Consumers compile it from source; there is no build step.
+WePaid's business logic as one workspace package, shared by the web app (repo root) and the mobile app (`apps/mobile`; it consumes this folder as source, see [docs/mobile.md](../../docs/mobile.md)). It's pure TypeScript whose only dependency is `zod`: no database, no Next.js, no React. Consumers compile it from source; there is no build step.
 
 ```
 packages/core/src/
@@ -19,7 +19,7 @@ packages/core/src/
 | | `@wepaid/core/api/client` | `createApi({ baseUrl, tokens })`, one typed method per endpoint. |
 | **Web app** | all of it | The use cases run on the server via `src/infrastructure/container.ts`. |
 
-The mobile app must **never** import use cases or ports. The server enforces every rule; the phone is a client of `/api/v1`. When the Expo app exists, give it the same allowlist in its lint config. Inside this package, the ESLint layer rules in the root `eslint.config.mjs` keep `domain` pure and the API client free of everything but its allowlist.
+The mobile app must **never** import use cases or ports. The server enforces every rule; the phone is a client of `/api/v1`. `apps/mobile/eslint.config.js` applies the same allowlist. Inside this package, the ESLint layer rules in the root `eslint.config.mjs` keep `domain` pure and the API client free of everything but its allowlist.
 
 ## Using the API client
 

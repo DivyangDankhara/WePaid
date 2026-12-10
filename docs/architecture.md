@@ -36,7 +36,8 @@ apps/mobile/                 the Expo app: a pure client of /api/v1 (not an npm 
                                         ▼
             ┌─────────────────────── application ─────────────────────┐
             │  use-cases/*   expenses, items, household, personal,     │
-            │                summaries — ALL logic + authorization     │
+            │                friends, accounts, summaries — ALL logic  │
+            │                + authorization                           │
             │  ports/*       Repositories, SessionGateway (interfaces) │
             │  validation.ts zod schemas · errors.ts ApiError · dto.ts │
             └───────────────────────────┬─────────────────────────────┘
@@ -141,7 +142,7 @@ so individual screens don't need to repeat them:
 
 ### `packages/core/src/api` — the mobile app's client
 Contains a framework-free typed client for `/api/v1` (`api/client.ts`,
-`api/http.ts`, `api/types.ts`) and a README describing how to bootstrap the app.
+`api/http.ts`, `api/types.ts`); `packages/core/README.md` describes how to bootstrap an app with it.
 It may import only `@wepaid/core/domain/*` and `@wepaid/core/application/{dto,validation}`, and must stay runnable in React Native.
 
 ### `src/app` — routing only
@@ -170,13 +171,13 @@ repository, or a controller bypasses the container. Test files are exempt.
 | `domain` | nothing outside `domain` |
 | `application` | `domain` |
 | `infrastructure` | `application`, `domain` |
-| `interface` | `application`, `domain`, `@/infrastructure/container` only |
+| `interface` | `application`, `domain`, and from `infrastructure` only the composition root (`@/infrastructure/container`); `repositories`, `db` and `auth` are denied by name |
 | `ui/web` | `interface`, `application` (dto/validation), `domain`, `ui/web` — an allowlist |
 | `core/api` | `domain`, `application` (dto/validation), its own files — an allowlist; no npm packages |
 | `app` | `ui/web/screens`, `interface/http` — an allowlist; only `app/api/auth/**` may import `infrastructure/auth/better-auth` |
 | `proxy.ts` | `next/server` and `interface/web/request-path` only: it runs before routing and must not load the app, the database or auth |
 
-Relative `../` imports are banned in `ui` and `app`, so an import can't slip past these rules by path.
+In every layer, a `..` anywhere in an import path and file-system paths (`src/…`, `/…`) are refused, so an import can't slip past these rules by path; `import()` is refused too, except the web UI lazily loading its own modules by a literal `@/ui/web/` path. The API client may not use browser globals (`URL`, `window`, `localStorage`…). `src/lint/layer-rules.test.ts` checks the rules themselves.
 
 ## Tests that guard the seams
 
@@ -185,8 +186,9 @@ Relative `../` imports are banned in `ui` and `app`, so an import can't slip pas
 - `src/interface/web/actions/actions.test.ts` — the web transport over an
   in-memory DB (authorization, edge cases).
 - `src/interface/http/api.test.ts` — the HTTP transport: real Better Auth
-  sign-in, bearer token, route handlers invoked as plain functions. This is the
-  contract a mobile app relies on.
+  sign-in, bearer token, route handlers invoked as plain functions.
+- `src/integration/mobile-client.test.ts` — the contract the mobile app relies
+  on: `@wepaid/core`'s own client driving the real handlers.
 - `e2e/*` — the web UI in a real browser (Playwright, desktop + phone).
 
 ## Where to add things

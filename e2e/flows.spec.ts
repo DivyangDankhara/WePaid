@@ -51,6 +51,12 @@ test.describe("signed out", () => {
     const res = await request.get("/api/v1/expenses/%E0%A4");
     expect(res.status()).toBe(400);
     expect(await res.json()).toEqual({ error: { code: "invalid_url", message: "The URL's percent-encoding is invalid" } });
+    // Better Auth's routes and pages too: a 400 with the security headers, not a bare 500.
+    const auth = await request.get("/api/auth/get-session/%E0%A4");
+    expect(auth.status()).toBe(400);
+    const page = await request.get("/items/%E0%A4");
+    expect(page.status()).toBe(400);
+    expect(page.headers()["x-frame-options"]).toBe("DENY");
   });
 
   test("pages and the API refuse framing and don't advertise the framework", async ({ request }) => {

@@ -33,6 +33,7 @@ describe("layer rules", () => {
     ['import { app } from "@/interface/app";\nexport const x = app;', "src/ui/web/components/x.tsx"],
     ['import { authClient } from "better-auth/react";\nexport const x = authClient;', "src/ui/web/components/x.tsx"],
     ['import { formatMoney } from "@wepaid/core/domain/money";\nexport const x = formatMoney;', "packages/core/src/api/x.ts"],
+    ['export const load = () => import("@/ui/web/components/app/monthly-bars");', "src/ui/web/components/x.tsx"],
   ];
   it.each(allowed)("allows %s in %s", async (code, file) => {
     expect(await problems(code, file)).toEqual([]);
