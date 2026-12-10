@@ -93,7 +93,7 @@ beforeAll(async () => {
     .insert(schema.members)
     .values([
       { householdId: hh.id, userId: "u-alex", role: "owner", displayName: "Alex", color: "#2a78d6" },
-      { householdId: hh.id, userId: "u-sam", role: "member", displayName: "Sam", color: "#eb6834" },
+      { householdId: hh.id, userId: "u-sam", role: "member", displayName: "Sam", color: "#b9480f" },
     ])
     .returning();
   await db.insert(schema.members).values({ householdId: otherHh.id, userId: "u-zed", role: "owner", displayName: "Zed", color: "#1baf7a" });

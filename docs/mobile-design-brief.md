@@ -68,7 +68,7 @@ The tab bar has three tabs: **Home, Expenses, Account**. A prominent add button 
 - **Household:** "12B Rosewood", INR, Asia/Kolkata. Invite code `QFWKC4EU`.
 - **Members** (colour is theirs everywhere):
   - Alex (you, owner) `#2a78d6`;
-  - Sam `#eb6834`;
+  - Sam `#b9480f` (burnt orange; was `#eb6834`, too close to the brand);
   - Priya `#1baf7a`.
 
   More members take `#eda100`, `#e87ba4`, `#008300`, `#4a3aa7`, `#e34948` in that order.

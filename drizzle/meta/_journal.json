@@ -71,6 +71,13 @@
       "when": 1796879126019,
       "tag": "0009_glorious_magus",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796924900897,
+      "tag": "0010_member_burnt_orange",
+      "breakpoints": true
     }
   ]
 }
