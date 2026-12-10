@@ -40,7 +40,7 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
           action={
             // Straight back here with the new item picked once it is saved.
             <Button render={<Link href="/items/new?next=expense" />}>
-              <PlusIcon data-icon="inline-start" /> Add an item
+              <PlusIcon data-icon="inline-start" /> Add item
             </Button>
           }
         />

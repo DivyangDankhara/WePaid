@@ -56,12 +56,12 @@ export default async function FriendDetailPage({
         </div>
         {canShare ? (
           <Button render={<Link href={`/friends/new?with=${friend.userId}`} />}>
-            <PlusIcon data-icon="inline-start" /> Add expense
+            <PlusIcon data-icon="inline-start" /> Add shared expense
           </Button>
         ) : null}
       </div>
 
-      <div className="rounded-xl border p-4 sm:p-5">
+      <div className="rounded-xl bg-card p-4 ring-1 ring-foreground/10 sm:p-5">
         <BalanceSentence balances={balances} name={friend.name} />
       </div>
 

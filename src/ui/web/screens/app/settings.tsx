@@ -78,7 +78,7 @@ export default async function SettingsPage() {
           {departed.length ? (
             <details className="mt-4 text-sm">
               <summary className="cursor-pointer text-muted-foreground select-none hover:text-foreground">Former members</summary>
-              <div className="mt-3 opacity-70">
+              <div className="mt-3">
                 <MembersList members={departed.map(toRow)} isOwner={false} canEditSince={isOwner} />
               </div>
             </details>

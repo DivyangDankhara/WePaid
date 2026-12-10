@@ -103,7 +103,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                 aria-current={r === range ? "page" : undefined}
                 className={cn(
                   "inline-flex items-center rounded-md px-3 py-1 font-medium transition-colors touch:min-h-11",
-                  r === range ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
+                  r === range ? "bg-background text-foreground shadow-sm ring-1 ring-input" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {r === "month" ? "This month" : r === "year" ? "This year" : "All time"}

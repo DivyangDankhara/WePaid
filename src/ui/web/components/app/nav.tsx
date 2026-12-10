@@ -304,7 +304,7 @@ export function SectionTabs() {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex min-h-9 items-center justify-center rounded-lg px-1 text-sm font-medium whitespace-nowrap transition-colors touch:min-h-11",
-                  active ? "bg-background text-foreground shadow-sm ring-1 ring-foreground/5" : "text-muted-foreground hover:text-foreground",
+                  active ? "bg-background text-foreground shadow-sm ring-1 ring-input" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {link.label}

@@ -23,7 +23,7 @@ export default async function NewSharedExpensePage({
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6 py-4">
-      <PageHeader title="Add a shared expense" description="Only the people you pick can see it — never the whole household." />
+      <PageHeader title="Add shared expense" description="Only the people you pick can see it — never the whole household." />
       <SharedExpenseForm
         me={me}
         people={people}

@@ -62,7 +62,7 @@ export function CategoryManager({
 }) {
   const [editing, setEditing] = useState<ManagedCategory | "new" | null>(null);
   const [pending, start] = useTransition();
-  // The dialog is opened from a row or the "New category" button, not a Trigger,
+  // The dialog is opened from a row or the "Add category" button, not a Trigger,
   // so tell it where focus goes back to when it closes.
   const returnFocus = useRef<HTMLElement | null>(null);
   const newButton = useRef<HTMLButtonElement>(null);
@@ -151,14 +151,14 @@ export function CategoryManager({
         {active.map(row)}
       </ul>
       <Button ref={newButton} variant="outline" className="self-start" onClick={(e) => open("new", e.currentTarget)}>
-        <PlusIcon data-icon="inline-start" /> New category
+        <PlusIcon data-icon="inline-start" /> Add category
       </Button>
       {archived.length ? (
         <details className="text-sm">
           <summary className="cursor-pointer text-muted-foreground select-none hover:text-foreground">
             {archived.length} archived
           </summary>
-          <ul className="mt-3 divide-y opacity-70">
+          <ul className="mt-3 divide-y">
             {archived.map(row)}
           </ul>
         </details>
@@ -198,7 +198,7 @@ export function CategoryManager({
         onOpenChange={(o) => !o && setEditing(null)}
         category={editing && editing !== "new" ? editing : undefined}
         currency={currency}
-        // Back to what opened it, or to "New category" if that is gone.
+        // Back to what opened it, or to "Add category" if that is gone.
         finalFocus={() => (returnFocus.current?.isConnected ? returnFocus.current : newButton.current)}
       />
     </div>
@@ -243,7 +243,7 @@ function CategoryDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md" finalFocus={finalFocus}>
         <DialogHeader>
-          <DialogTitle>{isEdit ? `Edit ${category.name}` : "New category"}</DialogTitle>
+          <DialogTitle>{isEdit ? `Edit ${category.name}` : "Add category"}</DialogTitle>
           <DialogDescription>A monthly budget is optional — set one and the category gets a meter.</DialogDescription>
         </DialogHeader>
         <form id="category-form" onSubmit={onSubmit} noValidate className="px-4">

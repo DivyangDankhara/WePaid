@@ -289,7 +289,7 @@ export function ExpenseForm({
                       <span aria-hidden className="text-2xl leading-none">{it.emoji}</span>
                       <span className="line-clamp-2 w-full break-words">{it.name}</span>
                       {/* Said in words, not by fading the chip (which fought the selected style). */}
-                      {it.isArchived ? <span className="text-[0.75rem] font-normal opacity-80">archived</span> : null}
+                      {it.isArchived ? <span className="text-[0.75rem] font-normal">archived</span> : null}
                     </button>
                   );
                 })}

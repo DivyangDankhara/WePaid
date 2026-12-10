@@ -54,11 +54,11 @@ export default async function GroupDetailPage({
           </div>
         </div>
         <Button render={<Link href={`/friends/new?group=${group.id}`} />}>
-          <PlusIcon data-icon="inline-start" /> Add expense
+          <PlusIcon data-icon="inline-start" /> Add shared expense
         </Button>
       </div>
 
-      <div className="rounded-xl border p-4 sm:p-5">
+      <div className="rounded-xl bg-card p-4 ring-1 ring-foreground/10 sm:p-5">
         <BalanceSummary totals={totals} currency={currency} />
         <p className="mt-2 text-xs text-muted-foreground">In this group only.</p>
       </div>

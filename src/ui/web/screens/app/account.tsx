@@ -51,7 +51,7 @@ export default async function AccountPage() {
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6 py-4">
       <h1 className="sr-only">Me</h1>
-      <Link href="/profile" className="flex items-center gap-4 rounded-xl border p-4 transition-colors hover:bg-muted/50">
+      <Link href="/profile" className="flex items-center gap-4 rounded-xl bg-card p-4 ring-1 ring-foreground/10 transition-colors hover:bg-muted/50">
         <MemberAvatar name={name} color={color} size="lg" />
         <span className="min-w-0 flex-1">
           <span className="sr-only">Your profile: </span>
@@ -62,7 +62,7 @@ export default async function AccountPage() {
       </Link>
 
       <Group title="Your money">
-        <ul className="divide-y overflow-hidden rounded-xl border">
+        <ul className="divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
           <Row href="/me" icon={WalletIcon} label="Your spending" detail={spending} />
           <Row href="/me/expenses" icon={ReceiptTextIcon} label="My expenses" detail="Only you can see these" />
           <Row href="/me/categories" icon={SlidersHorizontalIcon} label="Categories & budgets" />
@@ -70,7 +70,7 @@ export default async function AccountPage() {
       </Group>
 
       <Group title="Account">
-        <ul className="divide-y overflow-hidden rounded-xl border">
+        <ul className="divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
           <Row href="/profile" icon={UserRoundIcon} label="Your profile" detail={household ? "Name, colour and password" : "Name and password"} />
           {household ? (
             <Row href="/settings" icon={SettingsIcon} label="Household settings" detail={household.name} />

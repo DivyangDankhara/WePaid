@@ -59,7 +59,7 @@ const DETAILS = [
   { icon: TrendingUpIcon, title: "Cost of ownership", body: "Add what you paid for it and when: running costs become a per-month figure plus a 12-month trend." },
   { icon: SmartphoneIcon, title: "Made for the petrol pump", body: "Installs to your home screen. Amount, tap the car, tap Fuel — the thing you used last is already first." },
   { icon: UsersIcon, title: "Invite-only households", body: "Everyone has their own login. Create a household, share the 8-character code, done." },
-  { icon: DatabaseIcon, title: "Your data, one file", body: "A single SQLite file on a machine you control — at home, in Docker, or on a free cloud tier. Open source." },
+  { icon: DatabaseIcon, title: "Your data, one file", body: "A single SQLite file on a machine you control — at home, in Docker, or on a free cloud tier." },
 ];
 
 const COMPARE: { row: string; split: React.ReactNode; wepaid: React.ReactNode }[] = [
@@ -168,7 +168,7 @@ export function Landing() {
                 </Button>
               </div>
               <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
-                {["Free and open source", "One file you control", "Installs on your phone"].map((t) => (
+                {["Free to run yourself", "One file you control", "Installs on your phone"].map((t) => (
                   <li key={t} className="inline-flex items-center gap-1.5">
                     <CheckIcon className="size-3.5 text-positive" /> {t}
                   </li>

@@ -366,7 +366,7 @@ export function SharedExpenseForm({
                       onClick={() => pick(mode)}
                       className={cn(
                         "rounded-md px-3 py-1 text-sm font-medium transition-colors touch:min-h-11",
-                        field.value === mode ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
+                        field.value === mode ? "bg-background text-foreground shadow-sm ring-1 ring-input" : "text-muted-foreground hover:text-foreground",
                       )}
                     >
                       {mode === "equal" ? "Equally" : "Exact amounts"}
@@ -484,7 +484,7 @@ export function SharedExpenseForm({
       <FormActions inSheet={!!onDone}>
         <Button type="submit" size="lg" className="h-11 lg:h-9" disabled={form.formState.isSubmitting || leaving}>
           {form.formState.isSubmitting || leaving ? <Spinner /> : null}
-          {isEdit ? "Save changes" : "Add expense"}
+          {isEdit ? "Save changes" : "Add shared expense"}
         </Button>
         {/* A link, not history.back(): opened directly, "back" would leave the app. */}
         <Button

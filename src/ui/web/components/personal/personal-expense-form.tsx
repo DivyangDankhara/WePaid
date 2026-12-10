@@ -194,11 +194,13 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
                       className={cn(
                         "flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-all",
                         on ? "border-foreground bg-foreground text-background shadow-sm" : "border-border bg-card hover:bg-muted/60",
-                        c.isArchived && "opacity-60",
+                        // Archived: a dashed edge and the word, not faded text.
+                        c.isArchived && "border-dashed",
                       )}
                     >
                       <span aria-hidden className="text-2xl leading-none">{c.emoji}</span>
                       <span className="line-clamp-2 w-full break-words">{c.name}</span>
+                      {c.isArchived ? <span className="text-[0.75rem] font-normal">archived</span> : null}
                     </button>
                   );
                 })}

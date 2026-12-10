@@ -35,6 +35,7 @@ export function ItemDangerZone({
   const router = useRouter();
 
   return (
+    // Deliberately flat (a plain border, no card fill): the danger zone sits apart from the item's cards.
     <section className="rounded-xl border p-4">
       <h2 className="text-base font-medium">Archive or delete</h2>
       <p className="mt-1 text-sm text-muted-foreground">

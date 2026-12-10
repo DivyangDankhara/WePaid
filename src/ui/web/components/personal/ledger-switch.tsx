@@ -41,7 +41,7 @@ export function LedgerSwitch({ current }: { current: "household" | "personal" })
           href={HREF[ledger]}
           aria-current={current === ledger ? "page" : undefined}
           onClick={(e) => go(e, ledger)}
-          className={cn(base, current === ledger ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}
+          className={cn(base, current === ledger ? "bg-background text-foreground shadow-sm ring-1 ring-input" : "text-muted-foreground hover:text-foreground")}
         >
           {ledger === "household" ? "Household" : "Personal"}
         </Link>

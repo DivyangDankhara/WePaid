@@ -358,8 +358,8 @@ export function MembersList({
         <li key={m.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
           <MemberAvatar name={m.displayName} color={m.color} />
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <span className="truncate text-sm font-medium">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="max-w-full truncate text-sm font-medium">
                 {m.displayName}
                 {m.isMe ? <span className="text-muted-foreground"> (you)</span> : null}
               </span>
@@ -369,15 +369,15 @@ export function MembersList({
                 </Badge>
               ) : null}
             </div>
-            <div className="truncate text-xs text-muted-foreground">
-              {[
-                m.email,
-                m.since ? `member since ${formatDateFull(m.since)}` : null,
-                m.leftOn ? `left ${formatDateFull(m.leftOn)}` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </div>
+            <div className="truncate text-xs text-muted-foreground">{m.email}</div>
+            {/* Dates on their own line, which may wrap: on a narrow screen they no longer cut the email off. */}
+            {m.since || m.leftOn ? (
+              <div className="text-xs text-muted-foreground">
+                {[m.since ? `member since ${formatDateFull(m.since)}` : null, m.leftOn ? `left ${formatDateFull(m.leftOn)}` : null]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </div>
+            ) : null}
           </div>
           {canEditSince ? <MemberSinceEditor member={m} /> : null}
           {isOwner && !m.isMe ? (
@@ -571,14 +571,15 @@ export function ProfileForm({ displayName, color }: { displayName: string; color
                 title={COLOR_NAMES[c] ?? c}
                 onClick={() => form.setValue("color", c, { shouldDirty: true })}
                 className={cn(
-                  "size-8 rounded-full ring-offset-2 ring-offset-background transition-transform hover:scale-110 touch:size-11",
+                  // The outline carries the 3:1 for the lighter swatches (yellow, pink, aqua) on the page.
+                  "size-8 rounded-full border border-foreground/40 ring-offset-2 ring-offset-background transition-transform hover:scale-110 touch:size-11",
                   current === c && "ring-2 ring-foreground",
                 )}
                 style={{ backgroundColor: c }}
               />
             ))}
           </div>
-          <FieldDescription>Used for your avatar and your bars in charts.</FieldDescription>
+          <FieldDescription>Used for your avatar, so people can tell who paid at a glance.</FieldDescription>
         </Field>
         <Button type="submit" disabled={form.formState.isSubmitting || !form.formState.isDirty} className="self-start">
           {form.formState.isSubmitting ? <Spinner /> : null}

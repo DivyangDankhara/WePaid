@@ -19,7 +19,7 @@ test("a shared expense is visible to its people and invisible to the household",
   await page.getByLabel("Amount").fill("900");
   await page.getByRole("button", { name: /^Rahul Nair$/ }).click();
   await page.getByLabel("What for?").fill(label);
-  await page.getByRole("button", { name: "Add expense" }).click();
+  await page.getByRole("button", { name: "Add shared expense" }).click();
 
   // With one other person and no group, saving lands on their page.
   await expect(page).toHaveURL(/\/friends\/(?!new)[^/]+$/);
@@ -52,7 +52,7 @@ test("exact shares must reconcile before the expense can be saved", async ({ pag
   await page.getByLabel(/Share for Rahul Nair/).fill("100");
   await expect(page.getByText(/still to assign/)).toBeVisible();
   // Saving says why it can't, instead of a greyed-out button with no reason.
-  await page.getByRole("button", { name: "Add expense" }).click();
+  await page.getByRole("button", { name: "Add shared expense" }).click();
   await expect(page.getByText("The shares don't add up to the total yet")).toBeVisible();
   await expect(page).toHaveURL(/\/friends\/new$/);
 

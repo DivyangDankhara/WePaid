@@ -255,7 +255,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <MonthlyChart data={summary.series} currency={currency} currentMonth={summary.month} />
       </SectionCard>
 
-      <Link href="/me" className="flex items-center gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10 transition-shadow hover:shadow-md">
+      <Link href="/me" className="flex items-center gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10 transition-[box-shadow,background-color] hover:bg-muted/50 hover:shadow-md">
         <span className="inline-flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand">
           <WalletIcon className="size-5" />
         </span>

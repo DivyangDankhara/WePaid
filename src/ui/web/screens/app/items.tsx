@@ -67,9 +67,12 @@ export default async function ItemsPage() {
         title="Items"
         description="The things your household shares, ranked by what they cost this year."
         actions={
-          <Button render={<Link href="/items/new" />}>
-            <PlusIcon data-icon="inline-start" /> Add item
-          </Button>
+          // With no items the empty state's button is the one call to action.
+          items.length > 0 ? (
+            <Button render={<Link href="/items/new" />}>
+              <PlusIcon data-icon="inline-start" /> Add item
+            </Button>
+          ) : undefined
         }
       />
 
@@ -96,7 +99,7 @@ export default async function ItemsPage() {
               <summary className="cursor-pointer text-sm text-muted-foreground select-none hover:text-foreground">
                 {archived.length} archived item{archived.length === 1 ? "" : "s"}
               </summary>
-              <div className="mt-3 grid grid-cols-1 gap-3 opacity-80 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {archived.map((row) => (
                   <Card key={row.item.id} item={row} />
                 ))}

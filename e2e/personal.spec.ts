@@ -52,7 +52,7 @@ test("add, edit and delete a personal expense; it never reaches the household le
 
 test("categories: create with a budget, see its meter, archive it", async ({ page }) => {
   await page.goto("/me/categories");
-  await page.getByRole("button", { name: "New category" }).click();
+  await page.getByRole("button", { name: "Add category" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name").fill("E2E Coffee");
   await dialog.getByLabel("Monthly budget").fill("1500");

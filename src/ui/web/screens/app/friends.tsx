@@ -29,12 +29,12 @@ export default async function FriendsPage() {
           <h1 className="mt-0.5 text-2xl font-semibold tracking-tight">Shared with people, not the house</h1>
         </div>
         <Button variant="outline" render={<Link href="/friends/groups/new" />}>
-          New group
+          Add group
         </Button>
       </div>
 
       {friends.length > 0 ? (
-        <div className="rounded-xl border p-4 sm:p-5">
+        <div className="rounded-xl bg-card p-4 ring-1 ring-foreground/10 sm:p-5">
           <BalanceSummary totals={totals} currency={currency} />
         </div>
       ) : null}
@@ -58,7 +58,7 @@ export default async function FriendsPage() {
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[1.4fr_1fr]">
         <SectionCard
-          title="People"
+          title="Friends"
           description={friends.length > 0 ? "Tap someone to see what you have shared" : undefined}
         >
           {friends.length === 0 ? (
@@ -74,8 +74,9 @@ export default async function FriendsPage() {
                   <Link href={`/friends/${f.userId}`} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-3 hover:bg-muted/60">
                     <MemberAvatar name={f.name} color={f.color} size="sm" />
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate text-sm font-medium" title={f.name}>{f.name}</span>
+                      {/* The badge wraps under the name on a narrow screen instead of squeezing it. */}
+                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                        <span className="max-w-full truncate text-sm font-medium" title={f.name}>{f.name}</span>
                         {f.viaHousehold ? <Badge variant="outline" className="shrink-0 text-xs">Household</Badge> : null}
                       </div>
                       {f.email ? <div className="truncate text-xs text-muted-foreground">{f.email}</div> : null}
@@ -114,7 +115,7 @@ export default async function FriendsPage() {
             action={
               groups.length > 0 ? (
                 <Button variant="ghost" size="sm" render={<Link href="/friends/groups/new" />}>
-                  New
+                  Add group
                 </Button>
               ) : undefined
             }
@@ -123,7 +124,7 @@ export default async function FriendsPage() {
               <p className="text-sm text-muted-foreground">
                 Groups keep a running total for a set of people — a trip, a flat, the regular dinner crowd.{" "}
                 <Link href="/friends/groups/new" className="font-medium text-foreground underline-offset-2 hover:underline">
-                  Create one
+                  Add a group
                 </Link>
                 .
               </p>

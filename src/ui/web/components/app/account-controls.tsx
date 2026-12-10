@@ -47,7 +47,7 @@ export function ThemeChoice() {
             onClick={() => setTheme(value)}
             className={cn(
               "flex min-h-10 items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors touch:min-h-11",
-              selected ? "bg-background text-foreground shadow-sm ring-1 ring-foreground/5" : "text-muted-foreground hover:text-foreground",
+              selected ? "bg-background text-foreground shadow-sm ring-1 ring-input" : "text-muted-foreground hover:text-foreground",
             )}
           >
             <Icon className="size-4" />
@@ -66,7 +66,7 @@ export function SignOutRow() {
     <button
       type="button"
       onClick={signOut}
-      className="flex min-h-12 w-full items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition-colors hover:bg-muted/50 touch:min-h-14"
+      className="flex min-h-12 w-full items-center gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/10 text-left text-sm font-medium transition-colors hover:bg-muted/50 touch:min-h-14"
     >
       <LogOutIcon className="size-5 text-muted-foreground" />
       Sign out

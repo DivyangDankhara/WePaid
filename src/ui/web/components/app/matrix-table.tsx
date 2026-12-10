@@ -90,7 +90,8 @@ export function MatrixTable({ matrix, items, members, currency, currentMemberId,
         ))}
         <li className="pt-3">
           <div className="text-xs font-medium text-muted-foreground">Total per person</div>
-          <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+          {/* Two columns when they fit, one on a narrow screen (320px), so names are not cut to a letter. */}
+          <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-4 gap-y-1 text-sm">
             {cols.map((m) => (
               <li key={m.id} className="flex items-center justify-between gap-2">
                 <span className="inline-flex min-w-0 items-center gap-1.5">

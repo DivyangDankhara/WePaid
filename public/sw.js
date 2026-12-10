@@ -1,7 +1,7 @@
 // WePaid's service worker. One job: an offline screen for the installed app. Pages, data and the API
 // always come from the network (money must never be shown stale); only when a page can't be reached
 // at all does the app show /offline.html instead of the browser's error page.
-const CACHE = "wepaid-offline-v3";
+const CACHE = "wepaid-offline-v4";
 const OFFLINE_URL = "/offline.html"; // self-contained: its styles and logo are inline
 
 self.addEventListener("install", (event) => {
@@ -31,7 +31,11 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     (async () => {
       try {
-        return (await event.preloadResponse) ?? (await fetch(event.request));
+        const res = (await event.preloadResponse) ?? (await fetch(event.request));
+        // A proxy in front of WePaid answering 502/503/504 means the app itself is down or restarting:
+        // the offline screen, not a raw gateway page. The app's own 404s and 500s still show.
+        if (res.status >= 502 && res.status <= 504) return (await caches.match(OFFLINE_URL)) ?? res;
+        return res;
       } catch {
         return (await caches.match(OFFLINE_URL)) ?? Response.error();
       }

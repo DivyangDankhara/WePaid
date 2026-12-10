@@ -107,7 +107,8 @@
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
   --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
+  /* One step above --card, so menus, dialogs and sheets stand off the page in dark (shadows don't show). */
+  --popover: oklch(0.25 0 0);
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.922 0 0);
   --primary-foreground: oklch(0.205 0 0);
@@ -280,5 +281,21 @@
   [data-slot="bar-fill"] {
     forced-color-adjust: none;
     background: CanvasText;
+  }
+}
+
+/*
+ * Reduced motion: the skeleton pulse, the landing's blinking caret, the hero tilt, the FAB and the
+ * sheet/dialog slides all stop. Durations go to (almost) zero rather than "none", so code that waits
+ * for an animationend or transitionend still gets one.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
