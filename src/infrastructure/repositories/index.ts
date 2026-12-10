@@ -4,6 +4,7 @@ import { drizzleExpenses } from "./drizzle-expenses";
 import { drizzleFriends } from "./drizzle-friends";
 import { drizzleHouseholds, drizzleMembers } from "./drizzle-household";
 import { drizzleItems } from "./drizzle-items";
+import { drizzleLimits } from "./drizzle-limits";
 import { drizzlePersonal } from "./drizzle-personal";
 
 /** The SQLite/Drizzle implementation of every port. */
@@ -15,4 +16,5 @@ export const drizzleRepositories: Repositories = {
   personal: drizzlePersonal,
   friends: drizzleFriends,
   accounts: drizzleAccounts,
+  limits: drizzleLimits,
 };

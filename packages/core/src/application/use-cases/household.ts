@@ -1,5 +1,5 @@
 import type { MemberContext, UserContext } from "@wepaid/core/application/context";
-import { badRequest, conflict, forbidden, notFound, parseOrThrow } from "@wepaid/core/application/errors";
+import { badRequest, conflict, forbidden, notFound, parseOrThrow, tooManyAttempts } from "@wepaid/core/application/errors";
 import type { Repositories } from "@wepaid/core/application/ports/repositories";
 import { householdInput, inviteCodeInput, memberSinceInput, profileInput } from "@wepaid/core/application/validation";
 import { CURRENCIES, MEMBER_COLORS } from "@wepaid/core/domain/constants";
@@ -7,6 +7,12 @@ import { DEFAULT_TIME_ZONE, todayISO } from "@wepaid/core/domain/dates";
 import type { Household, Member, MemberPeriod } from "@wepaid/core/domain/entities";
 import { generateInviteCode } from "@wepaid/core/domain/ids";
 import { minorUnitsFor } from "@wepaid/core/domain/money";
+
+/**
+ * Wrong invite codes per person: 10 in 15 minutes. A code is the only gate to a household's money,
+ * so guessing has to be slow; someone mistyping a code from chat is never stopped.
+ */
+export const JOIN_ATTEMPTS = { windowMs: 15 * 60 * 1000, max: 10 };
 
 export function createHouseholdUseCases(repos: Repositories) {
   /** A free palette colour, or once all eight are taken, the least-used one (palette order breaks ties). */
@@ -111,8 +117,16 @@ export function createHouseholdUseCases(repos: Repositories) {
     async join(user: UserContext, input: unknown): Promise<{ household: Household; member: Member }> {
       if (await repos.members.findActiveByUser(user.userId)) throw conflict("You are already in a household");
       const { code } = parseOrThrow(inviteCodeInput, input);
+      // Checked before the lookup: past the limit, even a right guess is refused until the window ends.
+      const key = `join-household:${user.userId}`;
+      const tooMany = async () =>
+        tooManyAttempts("Too many wrong invite codes. Wait a few minutes and try again.", await repos.limits.retryAfterSeconds(key, JOIN_ATTEMPTS));
+      if (await repos.limits.blocked(key, JOIN_ATTEMPTS)) throw await tooMany();
       const household = await repos.households.findByInviteCode(code);
-      if (!household) throw badRequest("No household has that invite code", { code: ["No household has that invite code"] });
+      if (!household) {
+        if (!(await repos.limits.hit(key, JOIN_ATTEMPTS))) throw await tooMany();
+        throw badRequest("No household has that invite code", { code: ["No household has that invite code"] });
+      }
       const member = await repos.members.join({
         householdId: household.id,
         userId: user.userId,

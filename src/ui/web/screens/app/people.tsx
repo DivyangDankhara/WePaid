@@ -95,7 +95,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         title="People"
         description="What each person has paid for the household."
         actions={
-          <nav aria-label="Period" className="inline-flex rounded-lg bg-muted p-0.5 text-sm">
+          <nav aria-label="Period" className="inline-flex max-w-full flex-wrap rounded-lg bg-muted p-0.5 text-sm">
             {RANGES.map((r) => (
               <Link
                 key={r}

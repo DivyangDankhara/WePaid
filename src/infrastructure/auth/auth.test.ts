@@ -212,6 +212,15 @@ describe("account rules on Better Auth's own endpoints (F-F2)", () => {
     expect(long.body).toMatchObject({ code: "INVALID_NAME" });
     expect((await authPost("/update-user", { name: " " }, bearer)).status).toBe(400);
 
+    // The image is only ever null or a short https:// URL.
+    for (const image of ["javascript:alert(1)", "http://example.com/a.png", "x".repeat(10), `https://example.com/${"a".repeat(3000)}`]) {
+      const bad = await authPost("/update-user", { image }, bearer);
+      expect(bad.status).toBe(400);
+      expect(bad.body).toMatchObject({ code: "INVALID_IMAGE" });
+    }
+    expect((await authPost("/update-user", { image: "https://example.com/me.png" }, bearer)).status).toBe(200);
+    expect((await authPost("/update-user", { image: null }, bearer)).status).toBe(200);
+
     expect((await authPost("/update-user", { name: "  Bina R  " }, bearer)).status).toBe(200);
     const session = await auth.api.getSession({ headers: new Headers(bearer) });
     expect(session?.user.name).toBe("Bina R");

@@ -13,6 +13,7 @@ vi.mock("server-only", () => ({}));
 
 import type { UserContext } from "@wepaid/core/application/context";
 import { createUseCases } from "@wepaid/core/application/use-cases";
+import { FRIEND_LOOKUPS } from "@wepaid/core/application/use-cases/friends";
 import { db, schema } from "@/infrastructure/db/client";
 import { runMigrations } from "@/infrastructure/db/migrate";
 import { drizzleRepositories } from "@/infrastructure/repositories";
@@ -75,6 +76,7 @@ beforeEach(async () => {
     schema.members,
     schema.households,
     schema.user,
+    schema.rateLimit,
   ]) {
     await db.delete(t);
   }
@@ -154,6 +156,26 @@ describe("friend requests", () => {
     await app.friends.respondToRequest(priya, req.friendshipId, false);
     expect(await drizzleRepositories.friends.listIncomingRequests(priya.userId)).toEqual([]);
     expect(await app.friends.listFriends(alex)).toEqual([]);
+  });
+
+  it("after a decline, the sender can't ask again for 30 days, but the other person can ask them", async () => {
+    await app.friends.requestFriend(alex, { email: priya.user.email });
+    const [req] = await drizzleRepositories.friends.listIncomingRequests(priya.userId);
+    await app.friends.respondToRequest(priya, req.friendshipId, false);
+
+    await expect(app.friends.requestFriend(alex, { email: priya.user.email })).rejects.toMatchObject({ status: 429, code: "rate_limited" });
+    expect(await drizzleRepositories.friends.listIncomingRequests(priya.userId)).toEqual([]);
+    // Priya changing her mind is fine.
+    expect(await app.friends.requestFriend(priya, { email: alex.user.email })).toEqual({ status: "sent" });
+  });
+
+  it("counts lookups by email, so nobody can check a list of addresses for accounts", async () => {
+    for (let i = 0; i < FRIEND_LOOKUPS.max; i++) {
+      await expect(app.friends.requestFriend(mallory, { email: `nobody-${i}@demo.local` })).rejects.toMatchObject({ status: 400 });
+    }
+    await expect(app.friends.requestFriend(mallory, { email: priya.user.email })).rejects.toMatchObject({ status: 429 });
+    // Only Mallory is slowed down.
+    expect(await app.friends.requestFriend(alex, { email: priya.user.email })).toEqual({ status: "sent" });
   });
 
   it("treats malformed arguments from a server action as bad input, not a crash", async () => {

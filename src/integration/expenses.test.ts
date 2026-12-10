@@ -42,6 +42,7 @@ beforeEach(async () => {
     schema.households,
     schema.personalProfiles,
     schema.user,
+    schema.rateLimit,
   ]) {
     await db.delete(t);
   }

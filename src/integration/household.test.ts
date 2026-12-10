@@ -11,6 +11,7 @@ vi.mock("server-only", () => ({}));
 
 import type { MemberContext, UserContext } from "@wepaid/core/application/context";
 import { createUseCases } from "@wepaid/core/application/use-cases";
+import { JOIN_ATTEMPTS } from "@wepaid/core/application/use-cases/household";
 import { db, schema } from "@/infrastructure/db/client";
 import { runMigrations } from "@/infrastructure/db/migrate";
 import { drizzleRepositories } from "@/infrastructure/repositories";
@@ -36,7 +37,7 @@ afterAll(() => {
 
 beforeEach(async () => {
   vi.setSystemTime(new Date(2026, 8, 23, 12));
-  for (const t of [schema.expenseParticipants, schema.expenses, schema.items, schema.members, schema.households, schema.personalProfiles, schema.user]) {
+  for (const t of [schema.expenseParticipants, schema.expenses, schema.items, schema.members, schema.households, schema.personalProfiles, schema.user, schema.rateLimit]) {
     await db.delete(t);
   }
   for (const u of [asha, bharat, chitra]) {
@@ -163,6 +164,22 @@ describe("membership periods", () => {
     await app.household.leave((await refresh(bharat))!);
     await expect(app.household.setMemberSince(ctx, member.id, { memberSince: "2026-09-29" })).rejects.toMatchObject({ status: 400 });
     await app.household.setMemberSince(ctx, member.id, { memberSince: "2026-09-01" });
+  });
+});
+
+describe("guessing invite codes", () => {
+  it("allows 10 wrong codes in 15 minutes, then refuses even the right one until the window ends", async () => {
+    for (let i = 0; i < JOIN_ATTEMPTS.max; i++) {
+      await expect(app.household.join(bharat, { code: "QQQQQQQQ" })).rejects.toMatchObject({ status: 400 });
+    }
+    const blocked = await app.household.join(bharat, { code }).catch((e) => e);
+    expect(blocked).toMatchObject({ status: 429, code: "rate_limited" });
+    expect(blocked.retryAfterSeconds).toBeGreaterThan(0);
+    // Someone else is not slowed down by Bharat's guesses.
+    await app.household.join(chitra, { code });
+
+    vi.setSystemTime(new Date(Date.now() + JOIN_ATTEMPTS.windowMs + 1000));
+    await app.household.join(bharat, { code });
   });
 });
 
