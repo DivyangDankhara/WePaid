@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { PlusIcon, WalletIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, PlusIcon, WalletIcon } from "lucide-react";
 import { EmptyState } from "@/ui/web/components/app/empty-state";
 import { PageHeader } from "@/ui/web/components/app/page-header";
 import { PersonalExpenseList } from "@/ui/web/components/personal/personal-expense-list";
@@ -93,10 +93,10 @@ export default async function PersonalExpensesPage({ searchParams }: { searchPar
             timeZone={timeZone}
           />
           {page > 1 || hasMore ? (
-            <div className="flex items-center justify-between text-sm">
+            <nav aria-label="Pages" className="flex items-center justify-between text-sm">
               {page > 1 ? (
                 <Button variant="outline" size="sm" render={<Link href={pageHref(page - 1)} />}>
-                  ← Newer
+                  <ArrowLeftIcon data-icon="inline-start" /> Newer
                 </Button>
               ) : (
                 <span />
@@ -104,12 +104,12 @@ export default async function PersonalExpensesPage({ searchParams }: { searchPar
               <span className="text-muted-foreground">Page {page}</span>
               {hasMore ? (
                 <Button variant="outline" size="sm" render={<Link href={pageHref(page + 1)} />}>
-                  Older →
+                  Older <ArrowRightIcon data-icon="inline-end" />
                 </Button>
               ) : (
                 <span />
               )}
-            </div>
+            </nav>
           ) : null}
         </>
       )}

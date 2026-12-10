@@ -6,6 +6,7 @@ import { ExpenseForm } from "@/ui/web/components/app/expense-form";
 import { PageHeader } from "@/ui/web/components/app/page-header";
 import { LedgerSwitch } from "@/ui/web/components/personal/ledger-switch";
 import { carriedEntry } from "@/ui/web/lib/carried-entry";
+import { openerPath } from "@/ui/web/lib/opener-path";
 import { Button } from "@/ui/web/components/ui/button";
 import { app } from "@/interface/app";
 import { requireMember } from "@/interface/web/session";
@@ -39,12 +40,13 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
           action={
             // Straight back here with the new item picked once it is saved.
             <Button render={<Link href="/items/new?next=expense" />}>
-              <PlusIcon data-icon="inline-start" /> Add an item
+              <PlusIcon data-icon="inline-start" /> Add item
             </Button>
           }
         />
       ) : (
         <ExpenseForm
+          timeZone={household.timeZone}
           items={ordered}
           members={members}
           labelSuggestions={labelSuggestions}
@@ -54,7 +56,7 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
           defaultDate={carried.date}
           defaultLabel={carried.label}
           defaultItemId={defaultItemId && items.some((i) => i.id === defaultItemId) ? defaultItemId : undefined}
-          redirectTo={defaultItemId ? `/items/${defaultItemId}` : "/home"}
+          redirectTo={defaultItemId ? `/items/${defaultItemId}` : await openerPath(["/home", "/expenses", "/people"], "/home")}
         />
       )}
     </div>

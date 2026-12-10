@@ -1,3 +1,5 @@
+import { foldKey } from "@wepaid/core/domain/text";
+
 /** Label suggestions start at the second use, so a one-off (or a typo) doesn't become a permanent chip. */
 export const MIN_LABEL_USES = 2;
 
@@ -8,7 +10,7 @@ export const MIN_LABEL_USES = 2;
 export function foldLabels(rows: { label: string; n: number }[]) {
   const byKey = new Map<string, { label: string; n: number; best: number }>();
   for (const { label, n } of rows) {
-    const key = label.toLowerCase();
+    const key = foldKey(label);
     const seen = byKey.get(key);
     if (!seen) byKey.set(key, { label, n, best: n });
     else {

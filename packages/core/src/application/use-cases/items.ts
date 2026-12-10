@@ -1,7 +1,8 @@
+import { foldKey } from "@wepaid/core/domain/text";
 import type { z } from "zod";
 import { parseOptionalAmountOrThrow } from "@wepaid/core/application/amount";
 import type { MemberContext } from "@wepaid/core/application/context";
-import { conflict, notFound, parseOrThrow } from "@wepaid/core/application/errors";
+import { badRequest, conflict, notFound, parseOrThrow } from "@wepaid/core/application/errors";
 import type { Repositories } from "@wepaid/core/application/ports/repositories";
 import { itemInput } from "@wepaid/core/application/validation";
 import { booleanArg, idArg } from "@wepaid/core/application/use-cases/args";
@@ -33,6 +34,15 @@ export function createItemUseCases(repos: Repositories) {
     return item;
   }
 
+  async function assertNameFree(ctx: MemberContext, name: string, exceptId?: string) {
+    const key = foldKey(name);
+    const clash = (await repos.items.list(ctx.householdId, { includeArchived: true })).find((it) => it.id !== exceptId && foldKey(it.name) === key);
+    if (clash) {
+      const where = clash.isArchived ? " (archived: unarchive it instead)" : "";
+      throw badRequest(`There is already an item called ${clash.name}${where}`, { name: [`${clash.name} already exists${where}`] });
+    }
+  }
+
   return {
     list: (ctx: MemberContext, opts: { includeArchived?: boolean } = {}) => repos.items.list(ctx.householdId, opts),
     get,
@@ -43,8 +53,10 @@ export function createItemUseCases(repos: Repositories) {
       return [...items].sort((a, b) => (recency.get(b.id) ?? 0) - (recency.get(a.id) ?? 0) || a.name.localeCompare(b.name));
     },
 
+    /** "Car" and "car" would be two chips nobody can tell apart; archived items count too. */
     async create(ctx: MemberContext, input: unknown): Promise<Item> {
       const data = parseOrThrow(itemInput, input);
+      await assertNameFree(ctx, data.name);
       return repos.items.create({
         householdId: ctx.householdId,
         name: data.name,
@@ -62,6 +74,7 @@ export function createItemUseCases(repos: Repositories) {
       const existing = await get(ctx, id);
       const row = toRow(parseOrThrow(itemPatch, input), ctx.household.currency);
       if (Object.keys(row).length === 0) return existing;
+      if (row.name !== undefined) await assertNameFree(ctx, row.name, id);
       return repos.items.update(id, row);
     },
 

@@ -35,7 +35,7 @@ export default async function ItemsPage() {
         <div className="flex items-start gap-3">
           <ItemEmoji emoji={item.emoji} size="lg" />
           <div className="min-w-0 flex-1">
-            <div className="truncate font-medium group-hover:underline group-hover:underline-offset-4">{item.name}</div>
+            <div className="truncate font-medium group-hover:underline group-hover:underline-offset-4" title={item.name}>{item.name}</div>
             <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
               <span>{ITEM_CATEGORY_META[item.category].label}</span>
               {item.isArchived ? <Badge variant="secondary" className="h-5 text-xs">Archived</Badge> : null}
@@ -48,7 +48,7 @@ export default async function ItemsPage() {
             <Money minor={y?.total ?? 0} currency={currency} className="text-lg font-semibold" />
           </div>
           <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-brand" style={{ width: `${maxYear ? Math.max(2, ((y?.total ?? 0) / maxYear) * 100) : 0}%` }} />
+            <div className="h-full rounded-full bg-brand" style={{ width: `${maxYear && y?.total ? Math.max(2, (y.total / maxYear) * 100) : 0}%` }} />
           </div>
         </div>
         <div className="flex items-baseline justify-between text-xs text-muted-foreground">
@@ -67,9 +67,12 @@ export default async function ItemsPage() {
         title="Items"
         description="The things your household shares, ranked by what they cost this year."
         actions={
-          <Button render={<Link href="/items/new" />}>
-            <PlusIcon data-icon="inline-start" /> Add item
-          </Button>
+          // With no items the empty state's button is the one call to action.
+          items.length > 0 ? (
+            <Button render={<Link href="/items/new" />}>
+              <PlusIcon data-icon="inline-start" /> Add item
+            </Button>
+          ) : undefined
         }
       />
 
@@ -96,7 +99,7 @@ export default async function ItemsPage() {
               <summary className="cursor-pointer text-sm text-muted-foreground select-none hover:text-foreground">
                 {archived.length} archived item{archived.length === 1 ? "" : "s"}
               </summary>
-              <div className="mt-3 grid grid-cols-1 gap-3 opacity-80 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {archived.map((row) => (
                   <Card key={row.item.id} item={row} />
                 ))}

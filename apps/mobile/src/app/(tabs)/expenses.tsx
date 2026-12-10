@@ -7,7 +7,7 @@ import { formatMoney } from '@wepaid/core/domain/money';
 
 import { Button } from '@/components/button';
 import { ExpenseRow } from '@/components/expense-row';
-import { Empty, ErrorState, Loading } from '@/components/states';
+import { Empty, ErrorState, ListSkeleton } from '@/components/states';
 import { AppText } from '@/components/text';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -23,12 +23,16 @@ export default function ExpensesScreen() {
   const { household, member } = useHousehold();
   const pages = useExpensePages();
 
-  if (pages.isPending) return <Loading />;
+  if (pages.isPending) return <ListSkeleton />;
   // Only a failed first load replaces the list; a failed "load more" keeps what is already shown.
   if (pages.isError && !pages.data) return <ErrorState error={pages.error} onRetry={() => pages.refetch()} />;
 
   const sections: Section[] = [];
+  // Offset pages can overlap when someone adds an expense between them: show each expense once.
+  const seen = new Set<string>();
   for (const expense of pages.data.pages.flatMap((p) => p.data)) {
+    if (seen.has(expense.id)) continue;
+    seen.add(expense.id);
     const last = sections.at(-1);
     if (last?.date === expense.date) {
       last.data.push(expense);

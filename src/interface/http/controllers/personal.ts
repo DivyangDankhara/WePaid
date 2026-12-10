@@ -1,18 +1,8 @@
-import { z } from "zod";
 import { parseOrThrow } from "@wepaid/core/application/errors";
-import { isValidMonthKey } from "@wepaid/core/domain/dates";
+import { archivedInput, monthQuery, personalExpenseListQuery } from "@wepaid/core/application/validation";
 import { app } from "@/interface/app";
 import { json, noContent, parseQuery, query, readJson, withPersonalCtx } from "@/interface/http/handlers";
 
-const listQuery = z.object({
-  category: z.string().optional(),
-  month: z.string().refine(isValidMonthKey, "Use a month like 2026-09").optional(),
-  q: z.string().optional(),
-  limit: z.coerce.number().int().min(1).max(500).default(100),
-  offset: z.coerce.number().int().min(0).default(0),
-});
-
-const monthQuery = z.object({ month: listQuery.shape.month });
 
 /** GET/PATCH /me/profile — overall monthly budget and currency. */
 export const getProfile = withPersonalCtx(async (ctx, req) => json(req, ctx.profile));
@@ -29,12 +19,12 @@ export const deleteCategory = withPersonalCtx(async (ctx, req, { id }) => {
   return noContent(req);
 });
 export const archiveCategory = withPersonalCtx(async (ctx, req, { id }) => {
-  const { archived } = parseOrThrow(z.object({ archived: z.boolean() }), await readJson(req));
+  const { archived } = parseOrThrow(archivedInput, await readJson(req));
   return json(req, await app.personal.setCategoryArchived(ctx, id, archived));
 });
 
 export const listExpenses = withPersonalCtx(async (ctx, req) => {
-  const f = parseQuery(req, listQuery);
+  const f = parseQuery(req, personalExpenseListQuery);
   const rows = await app.personal.listExpenses(ctx, { categoryId: f.category, month: f.month, q: f.q, limit: f.limit + 1, offset: f.offset });
   return json(req, rows.slice(0, f.limit), { headers: { "X-Has-More": rows.length > f.limit ? "1" : "0" } });
 });

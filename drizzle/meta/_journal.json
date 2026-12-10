@@ -64,6 +64,13 @@
       "when": 1796841899139,
       "tag": "0008_low_the_executioner",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796879126019,
+      "tag": "0009_glorious_magus",
+      "breakpoints": true
     }
   ]
 }

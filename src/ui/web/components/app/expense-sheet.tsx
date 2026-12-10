@@ -24,16 +24,18 @@ import { formatDateFull } from "@wepaid/core/domain/dates";
 import { focusPageHeading } from "@/ui/web/lib/focus-page";
 
 type Props = {
-  expense: (ExistingExpense & { item: { name: string } }) | null;
+  expense: (ExistingExpense & { item: { name: string; emoji?: string } }) | null;
   onOpenChange: (open: boolean) => void;
   items: FormItem[];
   members: FormMember[];
   labelSuggestions: Record<string, string[]>;
   currency: string;
+  /** The household's zone, for the form's "today". */
+  timeZone?: string;
   currentMemberId: string;
 };
 
-export function ExpenseSheet({ expense, onOpenChange, items, members, labelSuggestions, currency, currentMemberId }: Props) {
+export function ExpenseSheet({ expense, onOpenChange, items, members, labelSuggestions, currency, timeZone, currentMemberId }: Props) {
   const [deleting, startDelete] = useTransition();
   const [confirmOpen, setConfirmOpen] = useState(false);
   // Open on the title, not the amount: tapping a row to look at it shouldn't pop the keyboard.
@@ -52,7 +54,7 @@ export function ExpenseSheet({ expense, onOpenChange, items, members, labelSugge
 
   // Editing an expense on an archived item must still show that item as an option.
   const formItems = expense && !items.some((i) => i.id === expense.itemId)
-    ? [...items, { id: expense.itemId, name: expense.item.name, emoji: "📦", isArchived: true }]
+    ? [...items, { id: expense.itemId, name: expense.item.name, emoji: expense.item.emoji ?? "📦", isArchived: true }]
     : items;
 
   return (
@@ -77,6 +79,7 @@ export function ExpenseSheet({ expense, onOpenChange, items, members, labelSugge
                 members={members}
                 labelSuggestions={labelSuggestions}
                 currency={currency}
+                timeZone={timeZone}
                 currentMemberId={currentMemberId}
                 onDone={close}
                 onDirtyChange={(d) => {

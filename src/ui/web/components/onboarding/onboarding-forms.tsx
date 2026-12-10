@@ -15,7 +15,7 @@ import { NativeSelect, NativeSelectOption } from "@/ui/web/components/ui/native-
 import { Spinner } from "@/ui/web/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/web/components/ui/tabs";
 import { CURRENCIES } from "@wepaid/core/domain/constants";
-import { householdInput, inviteCodeInput, type HouseholdInput } from "@wepaid/core/application/validation";
+import { householdInput, inviteCodeInput, type HouseholdInput, TEXT_LIMITS } from "@wepaid/core/application/validation";
 
 /** `join`: open on "Join with a code" (they arrived with an invite), with `code` filled in when known. */
 export function OnboardingForms({ join = false, code = null }: { join?: boolean; code?: string | null }) {
@@ -74,7 +74,7 @@ function CreateForm() {
           <FieldGroup>
             <Field data-invalid={!!form.formState.errors.name}>
               <FieldLabel htmlFor="hh-name">Household name</FieldLabel>
-              <Input id="hh-name" placeholder="e.g. 12B Rosewood, The Sharmas" autoFocus {...registerWithDefault(form, "name")} />
+              <Input id="hh-name" maxLength={TEXT_LIMITS.name} placeholder="e.g. 12B Rosewood, The Sharmas" autoFocus {...registerWithDefault(form, "name")} />
               <FieldError errors={[form.formState.errors.name]} />
             </Field>
             <Field data-invalid={!!form.formState.errors.currency}>
@@ -123,7 +123,10 @@ function JoinForm({ initialCode, autoFocus }: { initialCode: string; autoFocus: 
     <Card>
       <CardHeader>
         <CardTitle>Join a household</CardTitle>
-        <CardDescription>Ask whoever set it up for the 8-character invite code.</CardDescription>
+        <CardDescription>
+          {/* Arrived from an invite link: the code is already filled in below. */}
+          {initialCode ? "Your invite code is filled in. Check it and join." : "Ask whoever set it up for the 8-character invite code."}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <form id="join-household" onSubmit={onSubmit} noValidate>
@@ -138,7 +141,7 @@ function JoinForm({ initialCode, autoFocus }: { initialCode: string; autoFocus: 
                 autoCorrect="off"
                 spellCheck={false}
                 autoFocus={autoFocus}
-                className="tnum text-center text-lg font-semibold tracking-[0.3em] uppercase"
+                className="tnum h-11 text-center text-lg font-semibold tracking-[0.3em] uppercase sm:text-lg touch:text-lg"
                 {...registerWithDefault(form, "code")}
               />
               <FieldError errors={[form.formState.errors.code]} />

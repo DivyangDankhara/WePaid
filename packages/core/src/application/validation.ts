@@ -1,5 +1,7 @@
+import { cleanText, isEmoji } from "@wepaid/core/domain/text";
 import { z } from "zod";
 import { amountProblemMessage } from "@wepaid/core/application/amount";
+
 import {
   CURRENCIES,
   EARLIEST_ENTRY_DATE,
@@ -8,7 +10,7 @@ import {
   ITEM_CATEGORIES,
   SPLIT_MODES,
 } from "@wepaid/core/domain/constants";
-import { canonicalTimeZone, isValidISODate, isValidTimeZone, latestEntryDateISO } from "@wepaid/core/domain/dates";
+import { canonicalTimeZone, isValidISODate, isValidMonthKey, isValidTimeZone, latestEntryDateISO } from "@wepaid/core/domain/dates";
 import { MAX_AMOUNT_INPUT_LENGTH, parseMinor } from "@wepaid/core/domain/money";
 
 /**
@@ -36,6 +38,9 @@ const entryDate = z.string().superRefine((v, ctx) => {
 function amountIssue(v: string, { optional = false } = {}): string | null {
   if (optional && v === "") return null;
   const parsed = parseMinor(v);
+  // The cap and the decimals depend on the currency, which isn't known here: "100,000,000,000" is over
+  // the cap in rupees but fine in yen. The use case checks both in the real currency.
+  if (!parsed.ok && (parsed.problem === "tooLarge" || parsed.problem === "precision")) return null;
   if (!parsed.ok) return amountProblemMessage(parsed.problem);
   if (parsed.minor === 0) return optional ? "Enter an amount above zero, or leave it blank" : amountProblemMessage("zero");
   return null;
@@ -62,28 +67,40 @@ const optionalAmount = z
     if (message) ctx.addIssue({ code: "custom", message });
   });
 
-/** Optional free text. Empty strings are normalised to null in the action layer. */
-const optionalText = (max: number) => z.string().trim().max(max, `Keep it under ${max} characters`).nullish();
+/**
+ * The length limits, one place: the schemas below and the inputs' `maxLength` (so a field stops at
+ * the limit instead of failing on submit). Labels are 60 in every ledger.
+ */
+export const TEXT_LIMITS = { name: 60, categoryName: 40, label: 60, note: 500, settlementNote: 200 } as const;
+
+/** Text as typed, cleaned first (NFC, no invisible or control characters; see domain/text). */
+const text = (opts?: { multiline?: boolean }) => z.string().overwrite((v) => cleanText(v, opts));
+
+/** Optional free text. Empty strings are normalised to null in the action layer. Notes keep line breaks. */
+const optionalText = (max: number, opts?: { multiline?: boolean }) => text(opts).trim().max(max, `Keep it under ${max} characters`).nullish();
+
+/** An icon: one emoji, not letters. */
+const emojiField = text().trim().min(1, "Pick an emoji").max(16, "Pick a single emoji").refine(isEmoji, "Pick an emoji, not letters");
 
 export const expenseInput = z.object({
   itemId: z.string().min(1, "Pick an item"),
   paidByMemberId: z.string().min(1, "Who paid?"),
   amount: amountString,
   date: entryDate,
-  label: optionalText(40),
-  note: optionalText(500),
+  label: optionalText(TEXT_LIMITS.label),
+  note: optionalText(TEXT_LIMITS.note, { multiline: true }),
   /**
    * Who the expense was for. Omit (or send every active member) for the normal
    * case — the whole household — which stores no participant rows.
    */
-  participantMemberIds: z.array(z.string().min(1)).optional(),
+  participantMemberIds: z.array(z.string().min(1).max(64)).max(200, "That is a lot of people").optional(),
 });
 export type ExpenseInput = z.input<typeof expenseInput>;
 
 export const itemInput = z.object({
-  name: z.string().trim().min(1, "Give it a name").max(60, "Keep it under 60 characters"),
+  name: text().trim().min(1, "Give it a name").max(60, "Keep it under 60 characters"),
   category: z.enum(ITEM_CATEGORIES),
-  emoji: z.string().trim().min(1, "Pick an emoji").max(8, "Pick a single emoji"),
+  emoji: emojiField,
   purchasePrice: optionalAmount,
   purchaseDate: z
     .string()
@@ -93,14 +110,14 @@ export const itemInput = z.object({
       const message = v ? dateIssue(v, EARLIEST_PURCHASE_DATE) : null;
       if (message) ctx.addIssue({ code: "custom", message });
     }),
-  notes: optionalText(500),
+  notes: optionalText(TEXT_LIMITS.note, { multiline: true }),
 });
 export type ItemInput = z.input<typeof itemInput>;
 
 export const currencyCode = z.enum(CURRENCIES.map((c) => c.code) as [string, ...string[]]);
 
 export const householdInput = z.object({
-  name: z.string().trim().min(1, "Name your household").max(60, "Keep it under 60 characters"),
+  name: text().trim().min(1, "Name your household").max(60, "Keep it under 60 characters"),
   currency: currencyCode,
   /**
    * IANA zone for "today" and "this month". Optional: on create it defaults to
@@ -137,7 +154,7 @@ export type InviteCodeInput = z.input<typeof inviteCodeInput>;
 
 /** A person's name as housemates and friends see it. */
 const personName = (whenEmpty: string) =>
-  z.string().trim().min(1, whenEmpty).max(60, "Keep it under 60 characters");
+  text().trim().min(1, whenEmpty).max(60, "Keep it under 60 characters");
 
 export const profileInput = z.object({
   displayName: personName("Enter a name"),
@@ -187,7 +204,8 @@ export const signInInput = z.object({
 export type SignInInput = z.input<typeof signInInput>;
 
 /** Shape every server action returns so forms can handle them uniformly. */
-export type FieldErrors = Record<string, string[] | undefined>;
+export type { FieldErrors } from "@wepaid/core/application/errors";
+import type { FieldErrors } from "@wepaid/core/application/errors";
 export type ActionFailure = { ok: false; error: string; fieldErrors?: FieldErrors };
 export type ActionResult<T = void> = { ok: true; data: T } | ActionFailure;
 
@@ -197,14 +215,14 @@ export const personalExpenseInput = z.object({
   categoryId: z.string().min(1, "Pick a category"),
   amount: amountString,
   date: entryDate,
-  label: optionalText(60),
-  note: optionalText(500),
+  label: optionalText(TEXT_LIMITS.label),
+  note: optionalText(TEXT_LIMITS.note, { multiline: true }),
 });
 export type PersonalExpenseInput = z.input<typeof personalExpenseInput>;
 
 export const categoryInput = z.object({
-  name: z.string().trim().min(1, "Give it a name").max(40, "Keep it under 40 characters"),
-  emoji: z.string().trim().min(1, "Pick an emoji").max(8, "Pick a single emoji"),
+  name: text().trim().min(1, "Give it a name").max(40, "Keep it under 40 characters"),
+  emoji: emojiField,
   monthlyBudget: optionalAmount,
 });
 export type CategoryInput = z.input<typeof categoryInput>;
@@ -225,11 +243,11 @@ export const friendRequestInput = z.object({
 export type FriendRequestInput = z.input<typeof friendRequestInput>;
 
 export const groupInput = z.object({
-  name: z.string().trim().min(1, "Give the group a name").max(60, "Keep it under 60 characters"),
-  emoji: z.string().trim().min(1, "Pick an emoji").max(8, "Pick a single emoji"),
+  name: text().trim().min(1, "Give the group a name").max(60, "Keep it under 60 characters"),
+  emoji: emojiField,
   currency: currencyCode,
   /** Everyone except you; you are always a member of a group you create. */
-  memberIds: z.array(z.string().min(1)).max(50, "That is a lot of people"),
+  memberIds: z.array(z.string().min(1).max(64)).max(50, "That is a lot of people"),
 });
 export type GroupInput = z.input<typeof groupInput>;
 
@@ -249,10 +267,10 @@ export const sharedExpenseInput = z.object({
   amount: amountString,
   currency: currencyCode,
   date: entryDate,
-  label: optionalText(40),
-  note: optionalText(500),
+  label: optionalText(TEXT_LIMITS.label),
+  note: optionalText(TEXT_LIMITS.note, { multiline: true }),
   splitMode: z.enum(SPLIT_MODES),
-  participants: z.array(participantInput).min(2, "Pick at least one other person"),
+  participants: z.array(participantInput).min(2, "Pick at least one other person").max(50, "That is a lot of people"),
 });
 export type SharedExpenseInput = z.input<typeof sharedExpenseInput>;
 
@@ -264,9 +282,37 @@ export const settlementInput = z.object({
   amount: amountString,
   currency: currencyCode,
   date: entryDate,
-  note: optionalText(200),
+  note: optionalText(TEXT_LIMITS.settlementNote, { multiline: true }),
 });
 export type SettlementInput = z.input<typeof settlementInput>;
 
 /** The amount error messages, for forms that check an amount against their currency before sending. */
 export { amountProblemMessage } from "@wepaid/core/application/amount";
+
+// --- Query strings and small bodies (shared by the HTTP API and anything else that lists) ---------
+
+const monthKeyParam = z.string().refine(isValidMonthKey, "Use a month like 2026-09");
+/** `?limit=&offset=`, as every list takes them. */
+const page = (defaultLimit: number) => ({
+  limit: z.coerce.number().int().min(1).max(500).default(defaultLimit),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export const monthQuery = z.object({ month: monthKeyParam.optional() });
+export const expenseListQuery = z.object({
+  item: z.string().optional(),
+  member: z.string().optional(),
+  month: monthKeyParam.optional(),
+  year: z.string().regex(/^\d{4}$/, "Use a year like 2026").optional(),
+  label: z.string().optional(),
+  q: z.string().optional(),
+  ...page(100),
+});
+export const personalExpenseListQuery = z.object({ category: z.string().optional(), month: monthKeyParam.optional(), q: z.string().optional(), ...page(100) });
+export const sharedExpenseListQuery = z.object({ group: z.string().optional(), with: z.string().optional(), month: monthKeyParam.optional(), q: z.string().optional(), ...page(100) });
+/** A ledger or group view: that many expenses and settlements each. */
+export const historyQuery = z.object(page(50));
+export const settlementListQuery = z.object({ group: z.string().optional(), with: z.string().optional(), ...page(100) });
+export const peopleRangeQuery = z.object({ range: z.enum(["month", "year", "all"]).default("year") });
+export const archivedInput = z.object({ archived: z.boolean() });
+export const respondInput = z.object({ accept: z.boolean() });

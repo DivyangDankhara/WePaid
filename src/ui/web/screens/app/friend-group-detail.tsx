@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PlusIcon } from "lucide-react";
+import { orNotFound } from "@/ui/web/lib/or-not-found";
 import { app } from "@/interface/app";
 import { requireUser } from "@/interface/web/session";
 import { MemberAvatar } from "@/ui/web/components/app/member-avatar";
@@ -10,7 +11,11 @@ import { GroupForm, GroupSettleUp } from "@/ui/web/components/friends/friend-for
 import { SharedActivityList } from "@/ui/web/components/friends/shared-expense-list";
 import { Button } from "@/ui/web/components/ui/button";
 
-export const metadata: Metadata = { title: "Group" };
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const ctx = await requireUser();
+  const { group } = await orNotFound(app.friends.getGroup(ctx, (await params).id, { limit: 1 }));
+  return { title: group.name };
+}
 
 const PAGE = 50;
 
@@ -26,7 +31,7 @@ export default async function GroupDetailPage({
   const ctx = await requireUser();
   const limit = Math.max(PAGE, Math.trunc(Number(show)) || PAGE);
   const [{ group, expenses, settlements, totals, balances, hasMoreExpenses, hasMoreSettlements }, participants] = await Promise.all([
-    app.friends.getGroup(ctx, id, { limit }),
+    orNotFound(app.friends.getGroup(ctx, id, { limit })),
     app.friends.listParticipants(ctx),
   ]);
   /** Members you are not friends with still show in the editor — they stay unless you untick them. */
@@ -39,7 +44,7 @@ export default async function GroupDetailPage({
     <div className="flex flex-col gap-6 py-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="text-3xl">{group.emoji}</span>
+          <span aria-hidden className="text-3xl">{group.emoji}</span>
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">{group.name}</h1>
             <p className="text-sm text-muted-foreground">
@@ -49,11 +54,11 @@ export default async function GroupDetailPage({
           </div>
         </div>
         <Button render={<Link href={`/friends/new?group=${group.id}`} />}>
-          <PlusIcon data-icon="inline-start" /> Add expense
+          <PlusIcon data-icon="inline-start" /> Add shared expense
         </Button>
       </div>
 
-      <div className="rounded-xl border p-4 sm:p-5">
+      <div className="rounded-xl bg-card p-4 ring-1 ring-foreground/10 sm:p-5">
         <BalanceSummary totals={totals} currency={currency} />
         <p className="mt-2 text-xs text-muted-foreground">In this group only.</p>
       </div>
@@ -80,7 +85,7 @@ export default async function GroupDetailPage({
                 {owing.map((b) => (
                   <li key={b.userId} className="flex items-center gap-2.5 py-2.5 first:pt-0 last:pb-0">
                     <MemberAvatar name={b.name} color={b.color} size="xs" />
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{b.name}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium" title={b.name}>{b.name}</span>
                     <BalanceLabel balances={b.balances} size="sm" className="shrink-0 items-end text-right" />
                   </li>
                 ))}
@@ -97,6 +102,7 @@ export default async function GroupDetailPage({
           <SectionCard title="Group settings">
             <GroupForm
               people={people}
+              deletable={expenses.length === 0 && settlements.length === 0}
               currency={currency}
               group={{
                 id: group.id,

@@ -93,6 +93,8 @@ export type ApiParticipant = Participant;
 export type ApiFriendsOverview = Serialized<FriendsOverview>;
 export type ApiFriendLedger = Serialized<FriendLedger>;
 export type ApiGroup = Serialized<FriendGroup> & { members: ApiParticipant[] };
+/** What creating or renaming a group returns: the group row itself (the members are on `groups.get`). */
+export type ApiGroupRow = Serialized<FriendGroup>;
 export type ApiSharedExpense = Serialized<SharedExpenseWithRefs>;
 export type ApiSettlement = Serialized<Settlement>;
 /** Balances are per currency — never a single netted figure. */

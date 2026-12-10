@@ -13,11 +13,12 @@ function initials(name: string) {
   return (first[0] + [...parts[parts.length - 1]][0]).toUpperCase();
 }
 
-// Initials scale with the circle; the smallest two stay at 10–11px bold, which with the
-// contrast-picked ink reads fine at 20–24px (they always sit next to the person's name).
+// Initials scale with the circle. Text never goes under 12px (AGENTS.md), so the two smallest
+// circles (20 and 24px) show one letter at 12px instead of two squeezed ones; they always sit next
+// to the person's name.
 const sizes = {
-  xs: "size-5 text-[10px] tracking-tight",
-  sm: "size-6 text-[11px] tracking-tight",
+  xs: "size-5 text-xs",
+  sm: "size-6 text-xs",
   md: "size-8 text-xs",
   lg: "size-12 text-base",
 };
@@ -43,7 +44,7 @@ export function MemberAvatar({
       )}
       style={{ backgroundColor: color, color: inkOn(color) }}
     >
-      {initials(name)}
+      {size === "xs" || size === "sm" ? [...initials(name)][0] : initials(name)}
     </span>
   );
 }

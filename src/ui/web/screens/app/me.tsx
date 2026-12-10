@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRightIcon, PlusIcon, SlidersHorizontalIcon, WalletIcon } from "lucide-react";
+import { ArrowRightIcon, PlusIcon, WalletIcon } from "lucide-react";
 import { EmptyState } from "@/ui/web/components/app/empty-state";
 import { ItemEmoji } from "@/ui/web/components/app/item-emoji";
 import { Money } from "@/ui/web/components/app/money";
@@ -12,11 +12,12 @@ import { PersonalExpenseList } from "@/ui/web/components/personal/personal-expen
 import { Badge } from "@/ui/web/components/ui/badge";
 import { Button } from "@/ui/web/components/ui/button";
 import { formatMonth, formatMonthLong } from "@wepaid/core/domain/dates";
+import type { BudgetStatus } from "@wepaid/core/domain/budget";
 import { formatMoney } from "@wepaid/core/domain/money";
 import { app } from "@/interface/app";
 import { requirePersonal } from "@/interface/web/session";
 
-export const metadata: Metadata = { title: "Me" };
+export const metadata: Metadata = { title: "Your spending" };
 
 export default async function PersonalDashboardPage() {
   const ctx = await requirePersonal();
@@ -38,7 +39,7 @@ export default async function PersonalDashboardPage() {
   const budgetHint = overall.budget
     ? overall.pace === "over"
       ? `${formatMoney(-overall.remaining, currency)} over · ${overall.daysLeft} day${overall.daysLeft === 1 ? "" : "s"} left`
-      : `${formatMoney(overall.remaining, currency)} left · ${overall.daysLeft > 0 ? `${formatMoney(overall.perDayLeft, currency)} a day for the ${overall.daysLeft + 1} days left, including today` : "last day"}`
+      : budgetLeftHint(overall, currency)
     : null;
 
   return (
@@ -46,9 +47,9 @@ export default async function PersonalDashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="text-sm text-muted-foreground">Your spending · {formatMonthLong(thisMonth)}</div>
-          <h1 className="mt-0.5 text-4xl font-semibold tracking-tight sm:text-5xl">
+          <h1 className="tnum mt-0.5 text-4xl font-semibold tracking-tight sm:text-5xl">
             <span className="sr-only">Your spending in {formatMonthLong(thisMonth)}: </span>
-            {formatMoney(monthTotal, currency)}
+            {formatMoney(monthTotal, currency, { round: true })}
           </h1>
           {overall.budget ? (
             <div className="mt-3 max-w-md">
@@ -70,32 +71,33 @@ export default async function PersonalDashboardPage() {
             </p>
           )}
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" render={<Link href="/me/categories" />}>
-            <SlidersHorizontalIcon data-icon="inline-start" /> Budgets
-          </Button>
-        </div>
       </div>
 
+      {/* Never in a household: nothing paid for one, so no household tiles. After leaving, only while the
+          month still has something paid for it, and named as the household you left. Without them a lone
+          "Last month" tile in a three-column grid looked broken: it becomes a line instead. */}
+      {householdCurrency !== null && !(s.householdLeft && paidForHousehold === 0) ? (
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatTile label="Last month" value={formatMoney(lastMonthTotal, currency, { round: true })} hint={formatMonth(lastMonth)} />
-        {/* Never in a household: nothing paid for one, so no household tiles. After leaving, the last one counts. */}
-        {householdCurrency !== null ? (
           <>
             <StatTile
-              label="Paid for the household"
+              label={s.householdLeft ? `Paid for ${s.householdName ?? "your old household"}` : "Paid for the household"}
               value={formatMoney(paidForHousehold, householdCurrency, { round: true })}
-              hint={`${formatMonth(thisMonth)} · shared things`}
+              hint={s.householdLeft ? `${formatMonth(thisMonth)} · you have left it` : `${formatMonth(thisMonth)} · shared things`}
             />
             <StatTile
               label="Total out of pocket"
               value={sameCurrency ? formatMoney(monthTotal + paidForHousehold, currency, { round: true }) : "—"}
               hint={sameCurrency ? "personal + household this month" : "ledgers use different currencies"}
-              className="col-span-2 sm:col-span-1"
+              wideOnPhone
             />
           </>
-        ) : null}
       </div>
+      ) : (
+        <p className="-mt-2 text-sm text-muted-foreground">
+          Last month ({formatMonth(lastMonth)}): <span className="tnum font-medium text-foreground">{formatMoney(lastMonthTotal, currency, { round: true })}</span>
+        </p>
+      )}
 
       {!hasAny ? (
         <EmptyState
@@ -131,7 +133,7 @@ export default async function PersonalDashboardPage() {
                       <ItemEmoji emoji={category.emoji} size="sm" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline justify-between gap-3">
-                          <span className="truncate text-sm font-medium">{category.name}</span>
+                          <span className="truncate text-sm font-medium" title={category.name}>{category.name}</span>
                           <span className="tnum shrink-0 text-sm">
                             <Money minor={spent} currency={currency} className="font-semibold" />
                             {status ? (
@@ -147,7 +149,7 @@ export default async function PersonalDashboardPage() {
                             <BudgetMeter status={status} currency={currency} label={`${name} budget`} size="sm" className="mt-1.5" decorative />
                             <div className="mt-1 flex justify-between text-xs text-muted-foreground">
                               <PaceLabel status={status} />
-                              <span>
+                              <span className="tnum">
                                 {status.remaining >= 0
                                   ? `${formatMoney(status.remaining, currency)} left`
                                   : `${formatMoney(-status.remaining, currency)} over`}
@@ -175,10 +177,10 @@ export default async function PersonalDashboardPage() {
           </SectionCard>
 
           <section>
-            <div className="mb-2 flex items-baseline justify-between px-1">
+            <div className="mb-2 flex items-baseline justify-between">
               <h2 className="text-base font-medium">Recent</h2>
               <Link href="/me/expenses" className="text-sm text-muted-foreground hover:text-foreground touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center">
-                All personal expenses →
+                All personal expenses <ArrowRightIcon data-icon="inline-end" />
               </Link>
             </div>
             <PersonalExpenseList
@@ -193,4 +195,14 @@ export default async function PersonalDashboardPage() {
       )}
     </div>
   );
+}
+
+/** "₹4,111 left · ₹178 a day for the 23 days left, including today"; never "₹0 a day" while money is left. */
+function budgetLeftHint(status: BudgetStatus, currency: string) {
+  const left = `${formatMoney(status.remaining, currency)} left`;
+  if (status.daysLeft === 0) return `${left} · last day`;
+  const days = `the ${status.daysLeft + 1} days left, including today`;
+  // Less than one whole unit a day: say what is left over the days instead of "₹0 a day".
+  if (status.perDayLeft === 0) return `${left} for ${days}`;
+  return `${left} · ${formatMoney(status.perDayLeft, currency)} a day for ${days}`;
 }

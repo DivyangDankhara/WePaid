@@ -256,7 +256,7 @@ export const drizzleFriends: FriendRepository = {
 
     const rows = await db.query.sharedExpenses.findMany({
       where: and(...conds),
-      orderBy: [desc(schema.sharedExpenses.date), desc(schema.sharedExpenses.createdAt)],
+      orderBy: [desc(schema.sharedExpenses.date), desc(schema.sharedExpenses.createdAt), desc(schema.sharedExpenses.id)],
       limit: f.limit ?? 200,
       offset: f.offset ?? 0,
       with: {
@@ -318,7 +318,7 @@ export const drizzleFriends: FriendRepository = {
       })
       .from(schema.settlements)
       .where(and(...conds))
-      .orderBy(desc(schema.settlements.date), desc(schema.settlements.createdAt))
+      .orderBy(desc(schema.settlements.date), desc(schema.settlements.createdAt), desc(schema.settlements.id))
       .limit(f.limit ?? 100)
       .offset(f.offset ?? 0);
 

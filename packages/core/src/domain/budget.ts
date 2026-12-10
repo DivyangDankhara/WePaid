@@ -80,6 +80,8 @@ export function categorySpend<T extends { id: string; monthlyBudgetMinor: number
   categories: T[],
   monthKey: string,
   today: string,
+  /** Minor units per whole unit of the ledger's currency (1 for JPY), for the per-day figure. */
+  unit = 100,
 ): CategorySpend<T>[] {
   const { from, to } = monthRange(monthKey);
   const acc = new Map<string, { spent: number; count: number }>();
@@ -93,7 +95,7 @@ export function categorySpend<T extends { id: string; monthlyBudgetMinor: number
   return categories
     .map((category) => {
       const { spent, count } = acc.get(category.id) ?? { spent: 0, count: 0 };
-      const status = category.monthlyBudgetMinor ? budgetStatus(category.monthlyBudgetMinor, spent, monthKey, today) : null;
+      const status = category.monthlyBudgetMinor ? budgetStatus(category.monthlyBudgetMinor, spent, monthKey, today, unit) : null;
       return { category, spent, count, status };
     })
     .sort((a, b) => {

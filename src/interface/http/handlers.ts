@@ -136,6 +136,10 @@ export async function methodNotAllowed(req: Request): Promise<Response> {
 
 // --- Input ---------------------------------------------------------------------------------
 
+/** The largest JSON body any endpoint accepts. */
+export const MAX_JSON_BODY_BYTES = 64 * 1024;
+const tooLarge = () => new ApiError(413, "payload_too_large", `Request bodies are limited to ${MAX_JSON_BODY_BYTES / 1024} KB`);
+
 /** `application/json` or any `application/*+json`, with or without parameters (charset…). */
 const JSON_MEDIA_TYPE = /^application\/(?:[\w.-]+\+)?json\s*(?:;|$)/i;
 
@@ -146,12 +150,18 @@ const JSON_MEDIA_TYPE = /^application\/(?:[\w.-]+\+)?json\s*(?:;|$)/i;
  * visitor.
  */
 export async function readJson(req: Request): Promise<unknown> {
+  // Nothing the API takes comes near this; refuse more before reading it. Content-Length is checked
+  // first: the proxy buffers at most proxyClientMaxBodySize (next.config.ts) and cuts the rest off,
+  // so a larger body would otherwise arrive truncated and fail as "invalid JSON".
+  const declared = Number(req.headers.get("content-length"));
+  if (declared > MAX_JSON_BODY_BYTES) throw tooLarge();
   let text: string;
   try {
     text = await req.text();
   } catch {
     throw new ApiError(400, "invalid_json", "Request body must be JSON");
   }
+  if (text.length > MAX_JSON_BODY_BYTES) throw tooLarge();
   if (!text.trim()) return {};
   if (!JSON_MEDIA_TYPE.test(req.headers.get("content-type") ?? "")) {
     throw new ApiError(415, "unsupported_media_type", "Send the body as JSON, with Content-Type: application/json");

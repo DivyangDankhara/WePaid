@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { peopleRangeQuery } from "@wepaid/core/application/validation";
 import { app } from "@/interface/app";
 import { json, parseQuery, query, withMember } from "@/interface/http/handlers";
 
@@ -7,6 +7,6 @@ export const dashboard = withMember(async (ctx, req) => json(req, await app.summ
 
 /** Paid vs fair share per member and the item × member matrix. `?range=month|year|all` */
 export const people = withMember(async (ctx, req) => {
-  const { range } = parseQuery(req, z.object({ range: z.enum(["month", "year", "all"]).default("year") }));
+  const { range } = parseQuery(req, peopleRangeQuery);
   return json(req, await app.summaries.people(ctx, range));
 });

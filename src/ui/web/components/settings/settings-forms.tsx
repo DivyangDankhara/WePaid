@@ -37,7 +37,7 @@ import { Input } from "@/ui/web/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/ui/web/components/ui/native-select";
 import { Spinner } from "@/ui/web/components/ui/spinner";
 import { useToday } from "@/ui/web/lib/use-today";
-import { CURRENCIES, MEMBER_COLORS, TIME_ZONES } from "@wepaid/core/domain/constants";
+import { CURRENCIES, MEMBER_COLORS, TIME_ZONES, EARLIEST_ENTRY_DATE } from "@wepaid/core/domain/constants";
 import { formatDateFull, todayISO } from "@wepaid/core/domain/dates";
 import {
   householdInput,
@@ -45,10 +45,16 @@ import {
   profileInput,
   type HouseholdInput,
   type MemberSinceInput,
-  type ProfileInput,
-} from "@wepaid/core/application/validation";
+  type ProfileInput, TEXT_LIMITS } from "@wepaid/core/application/validation";
 
 // --- Household -----------------------------------------------------------------
+
+const noSubscription = () => () => {};
+const noZones: string[] = [];
+let zoneCache: string[] | null = null;
+/** The browser's IANA zones ("Region/City" only), read once. */
+const browserZones = () =>
+  (zoneCache ??= typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone").filter((z) => z.includes("/")) : noZones);
 
 export function HouseholdForm({
   name,
@@ -67,8 +73,12 @@ export function HouseholdForm({
 }) {
   const form = useForm<HouseholdInput>({ resolver: zodResolver(householdInput), defaultValues: { name, currency, timeZone } });
   const zones = TIME_ZONES.some((z) => z.id === timeZone) ? TIME_ZONES : [{ id: timeZone, label: timeZone }, ...TIME_ZONES];
+  // Every zone the browser knows, after the suggested ones (the list only had 12). Read after
+  // hydration: the server's list can differ from the browser's, which would mismatch the options.
+  const allZones = useSyncExternalStore(noSubscription, browserZones, () => noZones).filter((z) => !zones.some((s) => s.id === z));
   const [confirming, setConfirming] = useState<HouseholdInput | null>(null);
   const saved = form.formState.defaultValues?.currency ?? currency;
+  const savedZone = form.formState.defaultValues?.timeZone ?? timeZone;
   const locked = allowedCurrencies.length < CURRENCIES.length;
 
   const save = async (values: HouseholdInput) => {
@@ -79,11 +89,14 @@ export function HouseholdForm({
       form.reset(values);
     }
   };
-  // A currency change relabels every amount; ask first.
+  // A currency change relabels every amount, and a time zone change moves "today" and the month
+  // boundaries for everyone: ask first.
   const onSubmit = form.handleSubmit(async (values) => {
-    if (values.currency !== saved) setConfirming(values);
+    if (values.currency !== saved || (values.timeZone && values.timeZone !== savedZone)) setConfirming(values);
     else await save(values);
   });
+  const currencyChange = confirming !== null && confirming.currency !== saved;
+  const zoneChange = confirming !== null && !!confirming.timeZone && confirming.timeZone !== savedZone;
   const label = (code: string) => CURRENCIES.find((c) => c.code === code)?.label ?? code;
 
   return (
@@ -91,7 +104,7 @@ export function HouseholdForm({
       <FieldGroup>
         <Field data-invalid={!!form.formState.errors.name}>
           <FieldLabel htmlFor="hh-name">Name</FieldLabel>
-          <Input id="hh-name" disabled={!canEdit} {...registerWithDefault(form, "name")} />
+          <Input id="hh-name" maxLength={TEXT_LIMITS.name} disabled={!canEdit} {...registerWithDefault(form, "name")} />
           <FieldError errors={[form.formState.errors.name]} />
         </Field>
         <Field>
@@ -118,11 +131,22 @@ export function HouseholdForm({
         <Field data-invalid={!!form.formState.errors.timeZone}>
           <FieldLabel htmlFor="hh-time-zone">Time zone</FieldLabel>
           <NativeSelect id="hh-time-zone" className="w-full" disabled={!canEdit} {...registerWithDefault(form, "timeZone")}>
-            {zones.map((z) => (
-              <NativeSelectOption key={z.id} value={z.id}>
-                {z.label}
-              </NativeSelectOption>
-            ))}
+            <optgroup label="Suggested">
+              {zones.map((z) => (
+                <NativeSelectOption key={z.id} value={z.id}>
+                  {z.label}
+                </NativeSelectOption>
+              ))}
+            </optgroup>
+            {allZones.length ? (
+              <optgroup label="All time zones">
+                {allZones.map((z) => (
+                  <NativeSelectOption key={z} value={z}>
+                    {z.replace(/_/g, " ")}
+                  </NativeSelectOption>
+                ))}
+              </optgroup>
+            ) : null}
           </NativeSelect>
           <FieldDescription>Decides when &ldquo;today&rdquo; and each month start for the household.</FieldDescription>
           <FieldError errors={[form.formState.errors.timeZone]} />
@@ -139,10 +163,16 @@ export function HouseholdForm({
         }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Relabel every amount as {confirming ? label(confirming.currency) : ""}?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {currencyChange ? `Relabel every amount as ${label(confirming!.currency)}?` : "Change the household's time zone?"}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Amounts are relabelled, not converted: every expense, share and purchase price keeps its number and only the currency
-              changes. Use this to fix a wrong currency, not to convert money.
+              {currencyChange
+                ? "Amounts are relabelled, not converted: every expense and purchase price keeps its number and only the currency changes. Use this to fix a wrong currency, not to convert money. "
+                : ""}
+              {zoneChange
+                ? `“Today” becomes ${formatDateFull(todayISO(new Date(), confirming!.timeZone!))} for everyone, and an expense recorded close to midnight may fall in a different month.`
+                : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -154,7 +184,7 @@ export function HouseholdForm({
                 if (values) await save(values);
               }}
             >
-              Relabel amounts
+              {currencyChange ? "Relabel amounts" : "Change time zone"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -164,8 +194,6 @@ export function HouseholdForm({
 }
 
 // --- Invite code -----------------------------------------------------------------
-
-const noSubscription = () => () => {};
 
 /** Copy the code, or hand it to the phone's share sheet with a line of instructions. */
 export function ShareInvite({
@@ -330,8 +358,8 @@ export function MembersList({
         <li key={m.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
           <MemberAvatar name={m.displayName} color={m.color} />
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <span className="truncate text-sm font-medium">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="max-w-full truncate text-sm font-medium">
                 {m.displayName}
                 {m.isMe ? <span className="text-muted-foreground"> (you)</span> : null}
               </span>
@@ -341,15 +369,15 @@ export function MembersList({
                 </Badge>
               ) : null}
             </div>
-            <div className="truncate text-xs text-muted-foreground">
-              {[
-                m.email,
-                m.since ? `member since ${formatDateFull(m.since)}` : null,
-                m.leftOn ? `left ${formatDateFull(m.leftOn)}` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </div>
+            <div className="truncate text-xs text-muted-foreground">{m.email}</div>
+            {/* Dates on their own line, which may wrap: on a narrow screen they no longer cut the email off. */}
+            {m.since || m.leftOn ? (
+              <div className="text-xs text-muted-foreground">
+                {[m.since ? `member since ${formatDateFull(m.since)}` : null, m.leftOn ? `left ${formatDateFull(m.leftOn)}` : null]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </div>
+            ) : null}
           </div>
           {canEditSince ? <MemberSinceEditor member={m} /> : null}
           {isOwner && !m.isMe ? (
@@ -383,16 +411,15 @@ export function MembersList({
                 </AlertDialogContent>
               </AlertDialog>
               <AlertDialog>
-                <AlertDialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Remove ${m.displayName}`} disabled={pending} />}>
+                <AlertDialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Remove ${m.displayName}`} disabled={pending} className="text-destructive hover:text-destructive" />}>
                   <UserMinusIcon />
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
                     <AlertDialogTitle>Remove {m.displayName}?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      They lose access to the household. Everything they paid for, and their share of what was spent while they
-                      were here, stays in the history and totals. The invite code changes, so they can only come back if you share
-                      the new one.
+                      They lose access to the household. Everything they paid for stays in the history and totals. The invite code
+                      changes, so they can only come back if you share the new one.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
@@ -445,7 +472,14 @@ function MemberSinceEditor({ member }: { member: SettingsMember }) {
     setOpen(false);
   });
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        // A cancelled edit is thrown away: reopening shows the stored date, not the abandoned one.
+        if (!next) form.reset();
+      }}
+    >
       <DialogTrigger
         render={<Button variant="ghost" size="icon-sm" aria-label={`Change when ${member.displayName} became a member`} />}
       >
@@ -456,13 +490,13 @@ function MemberSinceEditor({ member }: { member: SettingsMember }) {
           <DialogHeader>
             <DialogTitle>When did {member.isMe ? "you" : member.displayName} join?</DialogTitle>
             <DialogDescription>
-              Shares of everyday household spend count from this date. Set it to the household&apos;s first day to include{" "}
-              {member.isMe ? "you" : "them"} in everything recorded before it too.
+              The date shown as &ldquo;member since&rdquo; on People and in Settings. Set it to the household&apos;s first day if{" "}
+              {member.isMe ? "you were" : "they were"} there from the start.
             </DialogDescription>
           </DialogHeader>
           <Field data-invalid={!!form.formState.errors.memberSince}>
             <FieldLabel htmlFor={`since-${member.id}`}>Member since</FieldLabel>
-            <Input id={`since-${member.id}`} type="date" max={member.sinceLimit ?? today} {...registerWithDefault(form, "memberSince")} />
+            <Input id={`since-${member.id}`} type="date" min={EARLIEST_ENTRY_DATE} max={member.sinceLimit ?? today} {...registerWithDefault(form, "memberSince")} />
             <FieldError errors={[form.formState.errors.memberSince]} />
           </Field>
           <DialogFooter>
@@ -510,7 +544,7 @@ export function ProfileForm({ displayName, color }: { displayName: string; color
           <MemberAvatar name={name || "?"} color={current} size="lg" />
           <Field data-invalid={!!form.formState.errors.displayName} className="flex-1">
             <FieldLabel htmlFor="displayName">Display name</FieldLabel>
-            <Input id="displayName" {...registerWithDefault(form, "displayName")} />
+            <Input id="displayName" maxLength={TEXT_LIMITS.name} {...registerWithDefault(form, "displayName")} />
             <FieldError errors={[form.formState.errors.displayName]} />
           </Field>
         </div>
@@ -537,14 +571,15 @@ export function ProfileForm({ displayName, color }: { displayName: string; color
                 title={COLOR_NAMES[c] ?? c}
                 onClick={() => form.setValue("color", c, { shouldDirty: true })}
                 className={cn(
-                  "size-8 rounded-full ring-offset-2 ring-offset-background transition-transform hover:scale-110 touch:size-11",
+                  // The outline carries the 3:1 for the lighter swatches (yellow, pink, aqua) on the page.
+                  "size-8 rounded-full border border-foreground/40 ring-offset-2 ring-offset-background transition-transform hover:scale-110 touch:size-11",
                   current === c && "ring-2 ring-foreground",
                 )}
                 style={{ backgroundColor: c }}
               />
             ))}
           </div>
-          <FieldDescription>Used for your avatar and your bars in charts.</FieldDescription>
+          <FieldDescription>Used for your avatar, so people can tell who paid at a glance.</FieldDescription>
         </Field>
         <Button type="submit" disabled={form.formState.isSubmitting || !form.formState.isDirty} className="self-start">
           {form.formState.isSubmitting ? <Spinner /> : null}

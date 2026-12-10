@@ -73,16 +73,17 @@ export function ExpenseList({
       <div className={cn("flex flex-col gap-5", className)}>
         {groups.map((g) => (
           <section key={g.date}>
-            <header className="flex items-baseline justify-between px-1 pb-1.5 text-xs text-muted-foreground">
-              <span className="font-medium">
+            <header className="flex items-baseline justify-between pb-1.5 text-xs text-muted-foreground">
+              {/* A heading per day, so a long list can be walked by date with a screen reader. */}
+              <h3 id={`day-${g.date}`} className="font-medium">
                 {relativeDay(g.date, undefined, timeZone)}
                 {(dayTotals?.[g.date]?.count ?? 0) > g.rows.length ? (
                   <span className="font-normal"> · showing {g.rows.length} of {dayTotals![g.date].count}</span>
                 ) : null}
-              </span>
+              </h3>
               <Money minor={dayTotals?.[g.date]?.total ?? g.total} currency={currency} />
             </header>
-            <ul className="divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+            <ul aria-labelledby={`day-${g.date}`} className="divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
               {g.rows.map((e) => (
                 <li key={e.id}>
                   <button
@@ -104,7 +105,7 @@ export function ExpenseList({
                       <div className="flex min-w-0 items-center gap-1.5 overflow-hidden text-xs text-muted-foreground">
                         {!hideItem ? (
                           <>
-                            {e.label ? <span className="min-w-0 truncate">{e.item.name}</span> : null}
+                            {e.label ? <span className="min-w-0 truncate" title={e.item.name}>{e.item.name}</span> : null}
                             {e.label ? <span aria-hidden className="shrink-0">·</span> : null}
                           </>
                         ) : null}
@@ -155,6 +156,7 @@ export function ExpenseList({
         members={members}
         labelSuggestions={labelSuggestions}
         currency={currency}
+        timeZone={timeZone}
         currentMemberId={currentMemberId}
       />
     </>

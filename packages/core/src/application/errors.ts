@@ -1,5 +1,6 @@
-import type { z } from "zod";
-import type { FieldErrors } from "@wepaid/core/application/validation";
+import { z } from "zod";
+/** Per-field messages, keyed by input name. Here, not in validation.ts, so errors ↔ validation isn't a cycle. */
+export type FieldErrors = Record<string, string[] | undefined>;
 
 /**
  * The one error type the service layer throws. Transports map it:
@@ -28,7 +29,7 @@ export const badRequest = (message: string, fieldErrors?: FieldErrors) =>
 
 /** Turn a zod failure into a 400 with per-field messages. */
 export function fromZod(err: z.ZodError): ApiError {
-  const flat = err.flatten();
+  const flat = z.flattenError(err);
   const fieldErrors = flat.fieldErrors as FieldErrors;
   const first = Object.values(fieldErrors).flat().find((m): m is string => typeof m === "string") ?? flat.formErrors[0];
   return badRequest(first ?? "Check the form", fieldErrors);

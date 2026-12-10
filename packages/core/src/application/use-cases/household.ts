@@ -234,6 +234,12 @@ export function createHouseholdUseCases(repos: Repositories) {
       return { inviteCode };
     },
 
+    /** Members as anyone in the household may see them: no emails (those are the owner's, in Settings). */
+    async listMembersPublic(ctx: MemberContext, { includeFormer = false }: { includeFormer?: boolean } = {}) {
+      const rows = includeFormer ? await repos.members.listAll(ctx.householdId) : await repos.members.listActive(ctx.householdId);
+      return rows.map((m) => ({ id: m.id, displayName: m.displayName, color: m.color, role: m.role, joinedAt: m.joinedAt, leftAt: m.leftAt, isMe: m.id === ctx.member.id }));
+    },
+
     /** Membership periods of everyone who was ever in the household, oldest first. */
     periods: (ctx: MemberContext): Promise<MemberPeriod[]> => repos.members.listPeriods(ctx.householdId),
 
@@ -245,6 +251,9 @@ export function createHouseholdUseCases(repos: Repositories) {
     async setMemberSince(ctx: MemberContext, memberId: string, input: unknown): Promise<void> {
       requireOwner(ctx, "change when members joined");
       const { memberSince } = parseOrThrow(memberSinceInput, input);
+      // Nobody can have joined after today.
+      const today = todayISO(new Date(), ctx.household.timeZone);
+      if (memberSince > today) throw badRequest("Pick today or earlier", { memberSince: ["Pick today or earlier"] });
       const target = await repos.members.findById(memberIdOf(memberId), ctx.householdId);
       if (!target) throw notFound("Member");
       const own = (await repos.members.listPeriods(ctx.householdId)).filter((p) => p.memberId === memberId);

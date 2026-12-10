@@ -5,6 +5,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
+  interpolateColor,
   useAnimatedReaction,
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -48,7 +49,10 @@ export default function WelcomeScreen() {
   const theme = useTheme();
   const scheme = useColorScheme();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const window = useWindowDimensions();
+  // Expo pre-renders the web page in Node, where the window measures 0 × 0: dividing by it gave NaN styles.
+  const width = window.width || 390;
+  const height = window.height || 844;
   const scrollX = useSharedValue(0);
   // Slides animate in the first time they are reached, not all at once off-screen.
   const [reached, setReached] = useState(0);
@@ -104,7 +108,7 @@ export default function WelcomeScreen() {
       <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.four }]}>
         <View style={styles.dots} accessible accessibilityLabel={`Slide ${reached + 1} of ${SLIDES.length}. Swipe for more.`}>
           {SLIDES.map((s, i) => (
-            <Dot key={s.key} index={i} scrollX={scrollX} width={width} color={theme.brand} />
+            <Dot key={s.key} index={i} scrollX={scrollX} width={width} color={theme.brand} idle={theme.input} />
           ))}
         </View>
         <Button title="Get started" variant="brand" onPress={() => router.push('/sign-up')} />
@@ -114,16 +118,19 @@ export default function WelcomeScreen() {
   );
 }
 
-/** Grows into a pill as its slide comes into view. */
-function Dot({ index, scrollX, width, color }: { index: number; scrollX: SharedValue<number>; width: number; color: string }) {
+/**
+ * Grows into a pill as its slide comes into view. The other dots are in the input-border colour
+ * (3:1 on the page), not a faded brand that read at 1.4:1.
+ */
+function Dot({ index, scrollX, width, color, idle }: { index: number; scrollX: SharedValue<number>; width: number; color: string; idle: string }) {
   const style = useAnimatedStyle(() => {
-    const distance = Math.abs(scrollX.get() / width - index);
+    const distance = width > 0 ? Math.abs(scrollX.get() / width - index) : index === 0 ? 0 : 1;
     return {
       width: interpolate(distance, [0, 1], [24, 8], Extrapolation.CLAMP),
-      opacity: interpolate(distance, [0, 1], [1, 0.3], Extrapolation.CLAMP),
+      backgroundColor: interpolateColor(Math.min(distance, 1), [0, 1], [color, idle]),
     };
   });
-  return <Animated.View style={[styles.dot, { backgroundColor: color }, style]} />;
+  return <Animated.View style={[styles.dot, style]} />;
 }
 
 const styles = StyleSheet.create({

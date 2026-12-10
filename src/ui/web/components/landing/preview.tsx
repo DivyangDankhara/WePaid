@@ -3,6 +3,7 @@ import { BarList } from "@/ui/web/components/app/bar-list";
 import { ItemEmoji } from "@/ui/web/components/app/item-emoji";
 import { MemberAvatar } from "@/ui/web/components/app/member-avatar";
 import { Money } from "@/ui/web/components/app/money";
+import { BalanceLabel } from "@/ui/web/components/friends/balance";
 import { Badge } from "@/ui/web/components/ui/badge";
 
 /**
@@ -168,7 +169,7 @@ export function ItemStatsPreview({ className }: { className?: string }) {
     ["This month", "₹7,129"],
     ["This year", "₹94,292"],
     ["All time", "₹1,39,072"],
-    ["Cost of ownership", "₹9,24,072", "₹26,402 / month incl. purchase"],
+    ["Cost of ownership", "₹9,24,072", "₹26,402 a month, incl. purchase"],
   ];
   return (
     <div aria-hidden className={cn(frame(), className)}>
@@ -302,6 +303,8 @@ export function PersonalPreview({ className }: { className?: string }) {
 /**
  * Friends ledger: a trip, split and settled — apart from the house. Consistent
  * numbers: ₹4,800 dinner ÷ 4 = ₹1,200 each; ₹1,400 cab ÷ 4 = ₹350 each.
+ * Bina owes you ₹1,200; Kabir owes you ₹1,200 − the ₹350 you owe him for the
+ * cab = ₹850; Dev has paid you back. Worded by the app's own BalanceLabel.
  */
 export function FriendsPreview({ className }: { className?: string }) {
   const expenses = [
@@ -310,14 +313,14 @@ export function FriendsPreview({ className }: { className?: string }) {
   ];
   const balances = [
     { name: "Bina", color: "#4a3aa7", net: 120000 },
-    { name: "Kabir", color: "#008300", net: -35000 },
+    { name: "Kabir", color: "#008300", net: 85000 },
     { name: "Dev", color: "#e34948", net: 0 },
   ];
   return (
     <div aria-hidden className={cn(frame(), className)}>
       <div className="flex items-baseline justify-between">
         <div className="text-sm font-semibold">🏖️ Goa trip</div>
-        <div className="text-xs text-muted-foreground">4 friends · split equally</div>
+        <div className="text-xs text-muted-foreground">You + 3 friends · split equally</div>
       </div>
       <ul className="mt-3 divide-y">
         {expenses.map((e) => (
@@ -341,9 +344,7 @@ export function FriendsPreview({ className }: { className?: string }) {
             {b.net === 0 ? (
               <Badge variant="outline" className="h-auto py-0.5 text-xs text-positive">Paid you back · settled</Badge>
             ) : (
-              <span className="text-xs text-muted-foreground">
-                {b.net > 0 ? "owes you" : "you owe"} <Money minor={b.net} currency={CUR} signed tone className="text-sm font-semibold" />
-              </span>
+              <BalanceLabel balances={[{ currency: CUR, amountMinor: b.net }]} name={b.name} size="sm" className="items-end text-right" />
             )}
           </li>
         ))}

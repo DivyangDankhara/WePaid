@@ -84,11 +84,13 @@ export function PersonalExpenseList({ expenses, categories, labelSuggestions, cu
       <div className={cn("flex flex-col gap-5", className)}>
         {groups.map((g) => (
           <section key={g.date}>
-            <header className="flex items-baseline justify-between px-1 pb-1.5 text-xs text-muted-foreground">
-              <span className="font-medium">{relativeDay(g.date, undefined, timeZone)}</span>
+            <header className="flex items-baseline justify-between pb-1.5 text-xs text-muted-foreground">
+              <h3 id={`pday-${g.date}`} className="font-medium">
+                {relativeDay(g.date, undefined, timeZone)}
+              </h3>
               <Money minor={g.total} currency={currency} />
             </header>
-            <ul className="divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+            <ul aria-labelledby={`pday-${g.date}`} className="divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
               {g.rows.map((e) => (
                 <li key={e.id}>
                   <button
@@ -102,7 +104,7 @@ export function PersonalExpenseList({ expenses, categories, labelSuggestions, cu
                         {e.label ?? e.category.name}
                         {e.note ? <span className="font-normal text-muted-foreground"> · {e.note}</span> : null}
                       </div>
-                      {e.label ? <div className="truncate text-xs text-muted-foreground">{e.category.name}</div> : null}
+                      {e.label ? <div className="truncate text-xs text-muted-foreground" title={e.category.name}>{e.category.name}</div> : null}
                     </div>
                     <Money minor={e.amountMinor} currency={currency} className="text-sm font-semibold" />
                   </button>

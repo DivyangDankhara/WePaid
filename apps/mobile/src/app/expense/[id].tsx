@@ -7,8 +7,7 @@ import { formatMoney } from '@wepaid/core/domain/money';
 import { Button } from '@/components/button';
 import { ExpenseForm } from '@/components/expense-form';
 import { Screen } from '@/components/screen';
-import { ErrorState, Loading } from '@/components/states';
-import { AppText } from '@/components/text';
+import { ErrorState, Loading, Problem } from '@/components/states';
 import { Spacing } from '@/constants/theme';
 import { messageFor } from '@/lib/api';
 import { confirm } from '@/lib/confirm';
@@ -37,11 +36,7 @@ export default function ExpenseScreen() {
     <Screen keyboard>
       <ExpenseForm expense={e} onSaved={() => router.back()} />
       <View style={styles.danger}>
-        {problem ? (
-          <AppText variant="muted" tone="destructive">
-            {problem}
-          </AppText>
-        ) : null}
+        <Problem>{problem}</Problem>
         <Button title="Delete expense" variant="destructive" onPress={onDelete} loading={remove.isPending} />
       </View>
     </Screen>

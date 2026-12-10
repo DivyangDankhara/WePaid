@@ -25,7 +25,7 @@ import {
 } from "@wepaid/core/domain/balances";
 import { isValidMonthKey } from "@wepaid/core/domain/dates";
 import type { FriendGroup, Friendship, Settlement, SharedExpense } from "@wepaid/core/domain/entities";
-import { checkShares, splitEquallyBy } from "@wepaid/core/domain/split";
+import { checkShares, remainderOrder, splitEquallyBy } from "@wepaid/core/domain/split";
 
 /**
  * Friends, groups, shared expenses and settlements.
@@ -257,7 +257,7 @@ export function createFriendUseCases(repos: Repositories) {
     const ids = data.participants.map((p) => p.userId);
 
     if (data.splitMode === "equal") {
-      const by = splitEquallyBy(amountMinor, ids);
+      const by = splitEquallyBy(amountMinor, remainderOrder(ids, data.paidByUserId));
       return ids.map((userId) => ({ userId, shareMinor: by[userId] }));
     }
 
@@ -350,6 +350,31 @@ export function createFriendUseCases(repos: Repositories) {
     }
   }
 
+  /** Ask `otherUserId` to be friends, or accept their pending request if they asked first. */
+  async function sendRequest(ctx: UserContext, otherUserId: string): Promise<{ status: "sent" | "accepted" }> {
+    const other = { userId: otherUserId };
+    /** A row already exists for the pair: work out what this request means against it. */
+    const resolve = async (existing: Friendship): Promise<{ status: "sent" | "accepted" }> => {
+      if (existing.status === "accepted") throw conflict("You are already friends");
+      // They asked first — treat this as accepting rather than a duplicate request.
+      if (existing.requestedByUserId !== ctx.userId) {
+        await repos.friends.acceptFriendship(existing.id);
+        return { status: "accepted" };
+      }
+      throw conflict("You have already sent them a request");
+    };
+
+    const existing = await repos.friends.findFriendship(ctx.userId, other.userId);
+    if (existing) return resolve(existing);
+
+    const created = await repos.friends.createFriendship({ ...pair(ctx.userId, other.userId), requestedByUserId: ctx.userId });
+    if (created) return { status: "sent" };
+    // Their request landed between our check and our insert — the same as them asking first.
+    const crossed = await repos.friends.findFriendship(ctx.userId, other.userId);
+    if (!crossed) throw conflict("That request changed while we were sending it — try again");
+    return resolve(crossed);
+  }
+
   return {
     // --- Friendships ---------------------------------------------------------
 
@@ -432,26 +457,17 @@ export function createFriendUseCases(repos: Repositories) {
       const other = await repos.friends.findUserByEmail(email);
       if (!other) throw badRequest("Nobody is using WePaid with that email yet", { email: ["No account with that email"] });
 
-      /** A row already exists for the pair: work out what this request means against it. */
-      const resolve = async (existing: Friendship): Promise<{ status: "sent" | "accepted" }> => {
-        if (existing.status === "accepted") throw conflict("You are already friends");
-        // They asked first — treat this as accepting rather than a duplicate request.
-        if (existing.requestedByUserId !== ctx.userId) {
-          await repos.friends.acceptFriendship(existing.id);
-          return { status: "accepted" };
-        }
-        throw conflict("You have already sent them a request");
-      };
+      return sendRequest(ctx, other.userId);
+    },
 
-      const existing = await repos.friends.findFriendship(ctx.userId, other.userId);
-      if (existing) return resolve(existing);
-
-      const created = await repos.friends.createFriendship({ ...pair(ctx.userId, other.userId), requestedByUserId: ctx.userId });
-      if (created) return { status: "sent" };
-      // Their request landed between our check and our insert — the same as them asking first.
-      const crossed = await repos.friends.findFriendship(ctx.userId, other.userId);
-      if (!crossed) throw conflict("That request changed while we were sending it — try again");
-      return resolve(crossed);
+    /**
+     * Ask someone you already share history with (an ex-friend, someone from a group) to be friends,
+     * from their page, where their email isn't shown. Only for such a person: a stranger's id is 404.
+     */
+    async requestFriendById(ctx: UserContext, userId: string): Promise<{ status: "sent" | "accepted" }> {
+      const counterparty = isId(userId) && userId !== ctx.userId ? await counterpartyOf(ctx.userId, userId) : null;
+      if (!counterparty) throw notFound("Person");
+      return sendRequest(ctx, userId);
     },
 
     async respondToRequest(ctx: UserContext, friendshipId: string, accept: boolean): Promise<void> {

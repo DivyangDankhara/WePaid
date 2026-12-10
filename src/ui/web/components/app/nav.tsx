@@ -24,12 +24,16 @@ import {
   activeTabFor,
   addHrefFor,
   backFor,
+  type Back,
   createVisitLog,
   isFormPage,
   ledgerFor,
   sectionFor,
   stepsBack,
 } from "@/ui/web/components/app/nav-routes";
+
+/** One elevation for both "+" buttons (phone bar and desktop FAB): a dark shadow, never a white glow in dark mode. */
+const ADD_ELEVATION = "shadow-lg shadow-black/20 dark:shadow-black/60";
 
 type NavLink = {
   href: string;
@@ -48,7 +52,9 @@ const household: NavLink[] = [
 // Your profile and Household settings sit in the account menu (user-menu.tsx), not in this list.
 
 const personal: NavLink[] = [
-  { href: "/me", label: "Me", icon: WalletIcon },
+  // One name for /me everywhere: the sidebar, the section tab, the page title and your page's row.
+  // "Me" is the account hub (/account, the phone tab and the ⋯ menu), not this page.
+  { href: "/me", label: "Your spending", icon: WalletIcon },
   { href: "/me/expenses", label: "My expenses", short: "Expenses", icon: ReceiptTextIcon },
   { href: "/me/categories", label: "Categories & budgets", icon: SlidersHorizontalIcon },
 ];
@@ -122,7 +128,8 @@ function NavGroup({
             <li key={href}>
               <Link
                 href={href}
-                aria-current={active ? "page" : undefined}
+                // "page" only for the page itself; a section's link while you are deeper in it is "true".
+                aria-current={pathname === href ? "page" : active ? "true" : undefined}
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors touch:min-h-11",
                   active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
@@ -254,7 +261,12 @@ export function BottomTabs({ friendRequests = 0, me, hasHousehold = true }: NavC
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/90 pr-(--safe-right) pb-(--safe-bottom) pl-(--safe-left) backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:hidden"
+      // On a short (landscape) phone a form needs the room: the bar steps aside there, as the desktop
+      // Add button does on form pages; the form's own Save row stays.
+      className={cn(
+        "fixed inset-x-0 bottom-0 z-40 border-t bg-background/90 pr-(--safe-right) pb-(--safe-bottom) pl-(--safe-left) backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:hidden",
+        isFormPage(pathname) && "[@media(max-height:500px)]:hidden",
+      )}
     >
       <div className="mx-auto flex h-14 max-w-lg items-stretch px-2">
         {left.map(tab)}
@@ -265,7 +277,7 @@ export function BottomTabs({ friendRequests = 0, me, hasHousehold = true }: NavC
             // On a form page the sticky Save row sits right on the bar, so the "+" stays inside it
             // instead of rising over the row's buttons.
             className={cn(
-              "inline-flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background transition-transform active:scale-95",
+              "inline-flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground ring-4 ring-background/75 transition-transform active:scale-95", ADD_ELEVATION,
               isFormPage(pathname) ? "size-10 shadow-none ring-0" : "-mt-6",
             )}
           >
@@ -295,7 +307,7 @@ export function SectionTabs() {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex min-h-9 items-center justify-center rounded-lg px-1 text-sm font-medium whitespace-nowrap transition-colors touch:min-h-11",
-                  active ? "bg-background text-foreground shadow-sm ring-1 ring-foreground/5" : "text-muted-foreground hover:text-foreground",
+                  active ? "bg-background text-foreground shadow-sm ring-1 ring-input" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {link.label}
@@ -319,31 +331,19 @@ if (typeof window !== "undefined") window.addEventListener("popstate", () => (po
  * Phones and tablets: the start of the top bar. On top-level pages, the brand and household (as at the
  * top of the sidebar); deeper in, a back button, because an installed iPhone app has no browser back.
  */
-export function TopBarStart({ householdName }: { householdName: string | null }) {
+/** Where this page's back button leads, or null on a top-level page. */
+function usePageBack() {
   const pathname = usePathname();
-  const router = useRouter();
   const search = useSearchParams();
-  useEffect(() => {
-    visits.record(pathname, { back: poppedHistory });
-    poppedHistory = false;
-  }, [pathname]);
   // Opened with filters from another page: a drill-down, which gets a way back (see backFor). The log
   // records this page after rendering, so until then the page before it is the log's last entry.
   const before = visits.current() === pathname ? visits.previous() : visits.current();
   const drilledIn = search.size > 0 && before !== undefined && before !== pathname;
+  return backFor(pathname, { drilledIn });
+}
 
-  const back = backFor(pathname, { drilledIn });
-  if (!back) {
-    return (
-      <Link href={householdName === null ? "/me" : "/home"} className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg">
-        <Logo withText={false} />
-        <span className="min-w-0 leading-tight">
-          <span className="block font-semibold tracking-tight">WePaid</span>
-          <span className="block truncate text-xs text-muted-foreground">{householdName ?? "No household"}</span>
-        </span>
-      </Link>
-    );
-  }
+function BackLink({ back, className }: { back: Back; className?: string }) {
+  const router = useRouter();
   return (
     <Link
       href={back.href}
@@ -354,12 +354,40 @@ export function TopBarStart({ householdName }: { householdName: string | null })
         event.preventDefault();
         router.back();
       }}
-      className="-ml-2 inline-flex min-h-11 items-center gap-0.5 rounded-lg pr-3 pl-1 text-sm font-medium transition-colors hover:bg-muted"
+      className={cn("-ml-2 inline-flex min-h-11 items-center gap-0.5 rounded-lg pr-3 pl-1 text-sm font-medium transition-colors hover:bg-muted", className)}
     >
       <ChevronLeftIcon className="size-5" />
       {back.label}
     </Link>
   );
+}
+
+/** Desktop: the same way back, above the page (the phone header that carries it is hidden there). */
+export function DesktopBack() {
+  const back = usePageBack();
+  return back ? <BackLink back={back} className="-mt-4 mb-2 min-h-9 self-start" /> : null;
+}
+
+export function TopBarStart({ householdName }: { householdName: string | null }) {
+  const pathname = usePathname();
+  useEffect(() => {
+    visits.record(pathname, { back: poppedHistory });
+    poppedHistory = false;
+  }, [pathname]);
+
+  const back = usePageBack();
+  if (!back) {
+    return (
+      <Link href={householdName === null ? "/me" : "/home"} className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg">
+        <Logo withText={false} />
+        <span className="min-w-0 leading-tight">
+          <span className="block font-semibold tracking-tight">WePaid</span>
+          <span className="block truncate text-xs text-muted-foreground" title={householdName ?? "No household"}>{householdName ?? "No household"}</span>
+        </span>
+      </Link>
+    );
+  }
+  return <BackLink back={back} />;
 }
 
 /**
@@ -372,7 +400,7 @@ export function AddFab({ hasHousehold = true }: { hasHousehold?: boolean }) {
   return (
     <Link
       href={addHrefFor(pathname, hasHousehold)}
-      className="fixed right-[max(2rem,var(--safe-right))] bottom-[max(2rem,var(--safe-bottom))] z-40 hidden h-12 items-center gap-2 rounded-full bg-primary pr-5 pl-4 text-sm font-semibold text-primary-foreground shadow-lg shadow-foreground/15 ring-1 ring-foreground/5 transition-[transform,background-color] hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0 lg:inline-flex"
+      className={cn("fixed right-[max(2rem,var(--safe-right))] bottom-[max(2rem,var(--safe-bottom))] z-40 hidden h-12 items-center gap-2 rounded-full bg-primary pr-5 pl-4 text-sm font-semibold text-primary-foreground transition-[transform,background-color] hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0 lg:inline-flex", ADD_ELEVATION)}
     >
       <PlusIcon className="size-5" strokeWidth={2.5} /> {ADD_LABEL[ledgerFor(pathname, hasHousehold)]}
     </Link>

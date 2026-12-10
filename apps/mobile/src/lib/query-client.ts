@@ -3,14 +3,22 @@ import { AppState, Platform } from 'react-native';
 import { ApiClientError } from '@wepaid/core/api/client';
 
 let onUnauthenticated = () => {};
+let onNeedsHousehold = () => {};
 
 /** The session registers what to do when any request comes back 401 (signed out elsewhere, expired). */
 export function setUnauthenticatedHandler(handler: () => void) {
   onUnauthenticated = handler;
 }
 
+/** …and when one comes back 403 `no_household` (removed from the household, or it was left elsewhere). */
+export function setNeedsHouseholdHandler(handler: () => void) {
+  onNeedsHousehold = handler;
+}
+
 const handle = (error: unknown) => {
-  if (error instanceof ApiClientError && error.isUnauthenticated) onUnauthenticated();
+  if (!(error instanceof ApiClientError)) return;
+  if (error.isUnauthenticated) onUnauthenticated();
+  else if (error.needsHousehold) onNeedsHousehold();
 };
 
 export const queryClient = new QueryClient({

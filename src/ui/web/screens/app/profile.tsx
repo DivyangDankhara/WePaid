@@ -8,11 +8,12 @@ import { SectionCard } from "@/ui/web/components/app/section-card";
 import { SignOutButton } from "@/ui/web/components/onboarding/sign-out-button";
 import { AccountNameForm, ChangePasswordForm } from "@/ui/web/components/profile/account-forms";
 import { DeleteAccount } from "@/ui/web/components/profile/delete-account";
+import { SessionsCard } from "@/ui/web/components/profile/sessions-card";
 import { LeaveHousehold } from "@/ui/web/components/profile/leave-household";
 import { ProfileForm } from "@/ui/web/components/settings/settings-forms";
 import { Badge } from "@/ui/web/components/ui/badge";
 import { Button } from "@/ui/web/components/ui/button";
-import { formatDateFull, toISODate } from "@wepaid/core/domain/dates";
+import { formatDateFull, todayISO } from "@wepaid/core/domain/dates";
 import { app } from "@/interface/app";
 import { currentMember, requireUser } from "@/interface/web/session";
 import { MEMBER_COLORS } from "@wepaid/core/domain/constants";
@@ -31,11 +32,11 @@ export default async function ProfilePage() {
         <PageHeader title={ctx?.member.displayName ?? user.name} description={user.email} />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
         {ctx ? (
           <Membership ctx={ctx} />
         ) : (
-          <SectionCard title="Household" description="You are not in a household right now" className="lg:col-span-2">
+          <SectionCard title="Household" description="You are not in a household right now" className="md:col-span-2">
             <p className="text-sm text-muted-foreground">
               Your own money and what you share with friends are still here. Start a household, or join one with an invite code.
             </p>
@@ -55,13 +56,15 @@ export default async function ProfilePage() {
           <ChangePasswordForm />
         </SectionCard>
 
-        <SectionCard title="Session" className="lg:col-span-2">
-          <div className="text-sm text-muted-foreground">
-            Signed in as {user.email} on this device. <SignOutButton />
+        <SectionCard title="Where you're signed in" description="A session lasts a year from its last use" className="md:col-span-2">
+          <SessionsCard />
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+            <span>Signed in as {user.email} on this device.</span>
+            <SignOutButton />
           </div>
         </SectionCard>
 
-        <SectionCard title="Delete account" className="lg:col-span-2">
+        <SectionCard title="Delete account" className="md:col-span-2">
           <DeleteAccount email={user.email} ownerWithMembers={ownerWithMembers} />
         </SectionCard>
       </div>
@@ -78,7 +81,7 @@ async function Membership({ ctx }: { ctx: NonNullable<Awaited<ReturnType<typeof 
     app.household.periods(ctx),
   ]);
   // "Member since" is the start of your first stay (the owner can correct it); fall back to the join date.
-  const since = periods.find((p) => p.memberId === member.id)?.startDate ?? toISODate(member.joinedAt);
+  const since = periods.find((p) => p.memberId === member.id)?.startDate ?? todayISO(member.joinedAt, household.timeZone);
   const others = members.filter((m) => m.id !== member.id).length;
   const paidAllTime = mine.total;
   const paidCount = mine.count;

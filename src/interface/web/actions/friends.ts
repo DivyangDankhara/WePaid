@@ -18,6 +18,14 @@ export async function sendFriendRequest(input: FriendRequestInput): Promise<Acti
   return res;
 }
 
+/** From the page of someone you share history with (their email isn't shown there). */
+export async function sendFriendRequestTo(userId: string): Promise<ActionResult<{ status: "sent" | "accepted" }>> {
+  const ctx = await requireUser();
+  const res = await toActionResult(() => app.friends.requestFriendById(ctx, userId));
+  if (res.ok) revalidate();
+  return res;
+}
+
 export async function respondToFriendRequest(friendshipId: string, accept: boolean): Promise<ActionResult> {
   const ctx = await requireUser();
   const res = await toActionResult(() => app.friends.respondToRequest(ctx, friendshipId, accept));

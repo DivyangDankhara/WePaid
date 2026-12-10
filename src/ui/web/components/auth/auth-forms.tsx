@@ -9,6 +9,7 @@ import { Button } from "@/ui/web/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/ui/web/components/ui/card";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/ui/web/components/ui/field";
 import { Input } from "@/ui/web/components/ui/input";
+import { PasswordInput } from "@/ui/web/components/ui/password-input";
 import { Spinner } from "@/ui/web/components/ui/spinner";
 import { signIn, signUp } from "@/ui/web/lib/auth-client";
 import { withNext } from "@/ui/web/components/auth/next-path";
@@ -41,7 +42,9 @@ export function LoginForm({ next = null }: { next?: string | null }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Welcome back</CardTitle>
+        <CardTitle>
+          <h1 className="text-xl font-semibold">Welcome back</h1>
+        </CardTitle>
         <CardDescription>{next ? "Sign in to pick up where you left off." : "Sign in to your household."}</CardDescription>
       </CardHeader>
       <CardContent>
@@ -54,7 +57,7 @@ export function LoginForm({ next = null }: { next?: string | null }) {
             </Field>
             <Field data-invalid={!!form.formState.errors.password}>
               <FieldLabel htmlFor="password">Password</FieldLabel>
-              <Input id="password" type="password" autoComplete="current-password" {...form.register("password")} />
+              <PasswordInput id="password" autoComplete="current-password" {...form.register("password")} />
               <FieldError errors={[form.formState.errors.password]} />
             </Field>
             {serverError ? <FieldError>{serverError}</FieldError> : null}
@@ -107,17 +110,23 @@ export function SignupForm({ next = null, join = false, code = null }: { next?: 
       else setServerError(error.message ?? "Could not create your account");
       return;
     }
-    router.push(onboarding);
+    // A link to something that works without a household (a friend, your own money) goes straight
+    // there; anything else needs a household first, so onboarding.
+    router.push(next && !join && /^\/(friends|me|account|profile)(\/|\?|$)/.test(next) ? next : onboarding);
     router.refresh();
   });
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{join ? "Create your account to join" : "Create your account"}</CardTitle>
+        <CardTitle>
+          <h1 className="text-xl font-semibold">{join ? "Create your account to join" : "Create your account"}</h1>
+        </CardTitle>
         <CardDescription>
           {join
-            ? "Next you’ll enter the invite code you were sent, and you’re in."
+            ? code
+              ? "Your invite code comes with you: next, check it and join."
+              : "Next you’ll enter the invite code you were sent, and you’re in."
             : "Then create a household or join one with an invite code."}
         </CardDescription>
       </CardHeader>
@@ -144,7 +153,7 @@ export function SignupForm({ next = null, join = false, code = null }: { next?: 
             </Field>
             <Field data-invalid={!!form.formState.errors.password}>
               <FieldLabel htmlFor="password">Password</FieldLabel>
-              <Input id="password" type="password" autoComplete="new-password" {...form.register("password")} />
+              <PasswordInput id="password" autoComplete="new-password" {...form.register("password")} />
               <FieldError errors={[form.formState.errors.password]} />
             </Field>
             {serverError ? <FieldError>{serverError}</FieldError> : null}

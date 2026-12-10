@@ -1,3 +1,4 @@
+import { minorUnitsFor } from "@wepaid/core/domain/money";
 import type { MemberContext } from "@wepaid/core/application/context";
 import { badRequest, notFound } from "@wepaid/core/application/errors";
 import type { Repositories } from "@wepaid/core/application/ports/repositories";
@@ -114,6 +115,8 @@ export type DashboardSummary = {
     count: number;
     share: number;
   }[];
+  /** The items `topItems` leaves out (it lists 6), so the list can still add up to the month's total. */
+  otherItems: { count: number; total: number };
   people: PeopleTotals;
   series: MonthPoint[];
 };
@@ -168,10 +171,11 @@ function peopleTotals(
     if (end === undefined || (end !== null && (p.endDate === null || p.endDate > end))) lastEnd.set(p.memberId, p.endDate);
   }
   const byId = new Map(t.members.map((p) => [p.memberId, p]));
-  const ordered = [
-    ...allMembers.filter((m) => !m.leftAt),
-    ...allMembers.filter((m) => m.leftAt),
-  ];
+  // In the order people joined as the household sees it ("member since"), not the order their
+  // accounts were added: a founder backfilled to 1 January comes before someone who joined in August.
+  const since = (m: Member) => firstStart.get(m.id) ?? m.joinedAt.toISOString().slice(0, 10);
+  const byJoin = (a: Member, b: Member) => since(a).localeCompare(since(b)) || a.joinedAt.getTime() - b.joinedAt.getTime();
+  const ordered = [...allMembers.filter((m) => !m.leftAt).sort(byJoin), ...allMembers.filter((m) => m.leftAt).sort(byJoin)];
   return {
     total: t.total,
     fairShare: t.fairShare,
@@ -264,6 +268,9 @@ export type PersonalSummary = {
    */
   paidForHousehold: number;
   householdCurrency: string | null;
+  /** The household those figures are for, and whether you have left it (it is then the last one you were in). */
+  householdName: string | null;
+  householdLeft: boolean;
   /** The zone "today" follows: the current household's, else the last one's, else the default. */
   timeZone: string;
 };
@@ -297,6 +304,7 @@ export function createSummaryUseCases(repos: Repositories) {
     const lastMonthToDateTotal = sumMinor(filterRange(rows, sameDaysOf(lastMonth, month, today)));
     const yearTotal = sumMinor(filterRange(rows, yearToMonth(month)));
     const itemById = new Map(items.map((i) => [i.id, i]));
+    const ranked = rankItems(itemTotals(rows, range));
     return {
       currency: ctx.household.currency,
       month,
@@ -314,7 +322,7 @@ export function createSummaryUseCases(repos: Repositories) {
       allTimeTotal: everything.total,
       expenseCount: everything.count,
       itemCount: items.length,
-      topItems: rankItems(itemTotals(rows, range))
+      topItems: ranked
         .slice(0, 6)
         .map((r) => {
           const it = itemById.get(r.itemId);
@@ -327,6 +335,7 @@ export function createSummaryUseCases(repos: Repositories) {
             share: r.share,
           };
         }),
+      otherItems: { count: Math.max(0, ranked.length - 6), total: ranked.slice(6).reduce((sum, r) => sum + r.total, 0) },
       people: peopleTotals(rows, allMembers, periods, ctx.household.createdAt, range),
       series: monthlySeries(rows, 12, month),
     };
@@ -339,7 +348,7 @@ export function createSummaryUseCases(repos: Repositories) {
     // Summed in the database: the Items screen needs totals, not rows.
     const [list, year, all] = await Promise.all([
       repos.items.list(ctx.householdId, { includeArchived: true }),
-      repos.expenses.itemTotals(ctx.householdId, { from: startOfYearISO(now, zone), to: todayISO(now, zone) }),
+      repos.expenses.itemTotals(ctx.householdId, { from: startOfYearISO(now, zone), to: `${todayISO(now, zone).slice(0, 4)}-12-31` }),
       repos.expenses.itemTotals(ctx.householdId),
     ]);
     const overview = list.map((item) => ({
@@ -411,8 +420,9 @@ export function createSummaryUseCases(repos: Repositories) {
       rangeKey === "month"
         ? monthRange(month)
         : rangeKey === "year"
-          ? { from: startOfYearISO(now, zone), to: today }
-          : { to: today };
+          ? // Open to the end of the year, like Home: an expense dated tomorrow counts everywhere or nowhere.
+            { from: startOfYearISO(now, zone), to: `${today.slice(0, 4)}-12-31` }
+          : {};
     const [allMembers, periods, items, rows] = await Promise.all([
       repos.members.listAll(ctx.householdId),
       repos.members.listPeriods(ctx.householdId),
@@ -503,13 +513,9 @@ export function createSummaryUseCases(repos: Repositories) {
         filterRange(rows, monthRange(shiftMonthKey(month, -1))),
       ),
       allTimeCount: rows.length,
-      overall: budgetStatus(
-        ctx.profile.monthlyBudgetMinor,
-        monthTotal,
-        month,
-        today,
-      ),
-      categories: categorySpend(rows, categories, month, today).map(
+      // The per-day figure is rounded to whole units of the ledger's currency (¥1, not ¥100).
+      overall: budgetStatus(ctx.profile.monthlyBudgetMinor, monthTotal, month, today, 10 ** minorUnitsFor(ctx.profile.currency)),
+      categories: categorySpend(rows, categories, month, today, 10 ** minorUnitsFor(ctx.profile.currency)).map(
         ({ category, spent, count, status }) => ({
           id: category.id,
           name: category.name,
@@ -524,6 +530,8 @@ export function createSummaryUseCases(repos: Repositories) {
       series: monthlySeries(rows, 12, month),
       paidForHousehold: sumMinor(paidInHouseholds.map((a) => ({ amountMinor: a.total }))),
       householdCurrency,
+      householdName: current?.household.name ?? null,
+      householdLeft: !!current?.leftAt,
       timeZone: zone,
     };
   }

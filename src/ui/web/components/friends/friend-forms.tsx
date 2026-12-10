@@ -1,5 +1,6 @@
 "use client";
 
+import { FormActions } from "@/ui/web/components/app/form-actions";
 import { IconPicker } from "@/ui/web/components/app/icon-picker";
 import { useState, useTransition, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -9,21 +10,12 @@ import { toast } from "sonner";
 import { cn } from "cn";
 import { CheckIcon, UserPlusIcon, XIcon } from "lucide-react";
 import { useToday } from "@/ui/web/lib/use-today";
-import { friendRequestInput, groupInput, settlementInput, type FriendRequestInput, type GroupInput, type SettlementInput } from "@wepaid/core/application/validation";
+import { friendRequestInput, groupInput, settlementInput, type FriendRequestInput, type GroupInput, type SettlementInput, TEXT_LIMITS } from "@wepaid/core/application/validation";
 import type { CurrencyAmount } from "@wepaid/core/domain/balances";
-import { CURRENCIES, GROUP_EMOJI } from "@wepaid/core/domain/constants";
+import { CURRENCIES, GROUP_EMOJI, EARLIEST_ENTRY_DATE } from "@wepaid/core/domain/constants";
 import { formatDateFull, todayISO } from "@wepaid/core/domain/dates";
 import { currencySymbol, formatMoney, toInputValue, toMinor } from "@wepaid/core/domain/money";
-import {
-  createGroup,
-  deleteGroup,
-  deleteSettlement,
-  recordSettlement,
-  removeFriend,
-  respondToFriendRequest,
-  sendFriendRequest,
-  updateGroup,
-} from "@/interface/web/actions/friends";
+import { createGroup, deleteGroup, deleteSettlement, recordSettlement, removeFriend, respondToFriendRequest, sendFriendRequest, sendFriendRequestTo, updateGroup } from "@/interface/web/actions/friends";
 import { MemberAvatar } from "@/ui/web/components/app/member-avatar";
 import {
   AlertDialog,
@@ -53,7 +45,6 @@ export function AddFriendForm() {
   const form = useForm<FriendRequestInput>({ resolver: zodResolver(friendRequestInput), defaultValues: { email: "" } });
 
   async function submit(values: FriendRequestInput) {
-    setServerError(null);
     const res = await runAction(() => sendFriendRequest(values));
     if (!res.ok) return setServerError(res.error);
     toast.success(res.data.status === "accepted" ? "You are now friends" : "Request sent");
@@ -62,15 +53,32 @@ export function AddFriendForm() {
   }
 
   return (
-    <form onSubmit={form.handleSubmit(submit)} className="flex flex-col gap-2">
+    <form
+      onSubmit={(event) => {
+        // A new try starts clean, even when it then fails client-side validation.
+        setServerError(null);
+        return form.handleSubmit(submit)(event);
+      }}
+      noValidate
+      className="flex flex-col gap-2"
+    >
+      <Field data-invalid={!!form.formState.errors.email || !!serverError}>
+        <FieldLabel htmlFor="friend-email">Friend&apos;s email</FieldLabel>
       <div className="flex gap-2">
-        <Input type="email" placeholder="friend@email.com" aria-label="Friend's email" {...form.register("email")} />
+        <Input
+          id="friend-email"
+          type="email"
+          placeholder="friend@email.com"
+          autoComplete="off"
+          {...form.register("email", { onChange: () => setServerError(null) })}
+        />
         <Button type="submit" disabled={form.formState.isSubmitting}>
           {form.formState.isSubmitting ? <Spinner /> : <UserPlusIcon data-icon="inline-start" />} Add
         </Button>
       </div>
-      {form.formState.errors.email ? <p className="text-sm text-destructive">{form.formState.errors.email.message}</p> : null}
-      {serverError ? <p className="text-sm text-destructive">{serverError}</p> : null}
+      {/* FieldError: announced, and tied to the field (Field links it with aria-describedby). */}
+      {form.formState.errors.email || serverError ? <FieldError>{form.formState.errors.email?.message ?? serverError}</FieldError> : null}
+      </Field>
       <p className="text-xs text-muted-foreground">They need a WePaid account. Nothing is shared until they accept.</p>
     </form>
   );
@@ -113,11 +121,22 @@ export function RequestActions({ friendshipId, incoming }: { friendshipId: strin
   );
 }
 
-export function RemoveFriendButton({ friendshipId, name }: { friendshipId: string; name: string }) {
+export function RemoveFriendButton({ friendshipId, name, blockedReason }: { friendshipId: string; name: string; blockedReason?: string }) {
   const router = useRouter();
+  // Known to fail (money is still owed): say why, instead of a confirmation that then errors.
+  if (blockedReason) {
+    return (
+      <div className="flex flex-col items-start gap-1">
+        <Button variant="outline" size="sm" disabled>
+          Remove friend
+        </Button>
+        <p className="text-xs text-muted-foreground">{blockedReason}</p>
+      </div>
+    );
+  }
   return (
     <ConfirmButton
-      trigger={{ variant: "outline", size: "sm" }}
+      trigger={{ variant: "destructive", size: "sm" }}
       title={`Remove ${name}?`}
       description="Your shared history stays, and you can still settle anything between you, but they leave your friends list."
       confirmLabel="Remove friend"
@@ -281,7 +300,7 @@ export function SettleUpForm({
         </Field>
         <Field>
           <FieldLabel htmlFor="settle-date">When</FieldLabel>
-          <Input id="settle-date" type="date" max={today} aria-invalid={!!form.formState.errors.date} {...form.register("date")} />
+          <Input id="settle-date" type="date" min={EARLIEST_ENTRY_DATE} max={today} aria-invalid={!!form.formState.errors.date} {...form.register("date")} />
           {form.formState.errors.date ? <FieldError>{form.formState.errors.date.message}</FieldError> : null}
         </Field>
       </FieldGroup>
@@ -369,23 +388,49 @@ export function GroupSettleUp({
   );
 }
 
+/** A first guess at a group's icon from its name, so new groups don't all get the same one. */
+const GROUP_EMOJI_WORDS: [RegExp, (typeof GROUP_EMOJI)[number]][] = [
+  [/trip|goa|beach|holiday|vacation/i, "🏖️"],
+  [/flat|home|house|rent|room/i, "🏠"],
+  [/dinner|lunch|food|meal|restaurant|brunch/i, "🍽️"],
+  [/flight|travel|abroad/i, "✈️"],
+  [/party|birthday|wedding/i, "🎉"],
+  [/trek|hike|mountain|camp/i, "⛰️"],
+  [/movie|film|cinema/i, "🎬"],
+  [/cricket|match|sport/i, "🏏"],
+  [/couple|date/i, "💑"],
+  [/family|parents|kids/i, "👨‍👩‍👧"],
+  [/drinks|beer|bar|pub/i, "🍻"],
+  [/car|drive|road/i, "🚙"],
+];
+function suggestGroupEmoji(name: string): string {
+  const hit = GROUP_EMOJI_WORDS.find(([re]) => re.test(name));
+  if (hit) return hit[1];
+  // No keyword: a steady pick from the name, so "Solo" and "Friday crew" differ.
+  const sum = [...name.trim()].reduce((n, ch) => n + (ch.codePointAt(0) ?? 0), 0);
+  return GROUP_EMOJI[sum % GROUP_EMOJI.length];
+}
+
 /** Create or edit a group: a name, an emoji, and who is in it. */
 export function GroupForm({
   people,
   currency,
   group,
+  deletable = true,
   onDone,
 }: {
   people: Person[];
   currency: string;
   group?: { id: string; name: string; emoji: string; currency: string; memberIds: string[] };
+  /** Only an empty group can be deleted; otherwise the button says why instead of failing. */
+  deletable?: boolean;
   onDone?: () => void;
 }) {
   const router = useRouter();
   const isEdit = !!group;
   const [serverError, setServerError] = useState<string | null>(null);
   const [memberIds, setMemberIds] = useState<string[]>(group?.memberIds ?? []);
-  const [emoji, setEmoji] = useState(group?.emoji ?? GROUP_EMOJI[0]);
+  const [picked, setPicked] = useState<string | null>(group?.emoji ?? null);
 
   const form = useForm<GroupInput>({
     resolver: zodResolver(groupInput),
@@ -396,13 +441,14 @@ export function GroupForm({
       memberIds: group?.memberIds ?? [],
     },
   });
+  const groupName = useWatch({ control: form.control, name: "name" });
 
   /** Set once a save succeeded and the page is moving on: keeps the button busy until it has gone. */
   const [leaving, setLeaving] = useState(false);
 
   async function submit(values: GroupInput) {
     setServerError(null);
-    const payload = { ...values, emoji, memberIds };
+    const payload = { ...values, emoji: picked ?? suggestGroupEmoji(values.name), memberIds };
     if (group) {
       const res = await runAction(() => updateGroup(group.id, payload));
       if (!res.ok) return setServerError(res.error);
@@ -423,7 +469,7 @@ export function GroupForm({
     <form onSubmit={form.handleSubmit(submit)} className="flex flex-col gap-4">
       <Field>
         <FieldLabel htmlFor="group-name">Name</FieldLabel>
-        <Input id="group-name" placeholder="Goa trip, Friday crew…" {...form.register("name")} />
+        <Input id="group-name" maxLength={TEXT_LIMITS.name} placeholder="Goa trip, Friday crew…" {...form.register("name")} />
         {form.formState.errors.name ? <FieldError>{form.formState.errors.name.message}</FieldError> : null}
       </Field>
 
@@ -441,15 +487,16 @@ export function GroupForm({
 
       <Field>
         <FieldLabel id="group-icon-label">Icon</FieldLabel>
-        <IconPicker icons={GROUP_EMOJI} value={emoji} onChange={setEmoji} label="Icon" />
+        {/* Follows the name ("Goa trip" → 🏖️) until one is picked. */}
+        <IconPicker icons={GROUP_EMOJI} value={picked ?? suggestGroupEmoji(groupName ?? "")} onChange={setPicked} label="Group icon" />
       </Field>
 
       <Field>
-        <FieldLabel>Who&apos;s in it?</FieldLabel>
+        <FieldLabel id="whos-in-it">Who&apos;s in it?</FieldLabel>
         {people.length === 0 ? (
           <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">Add a friend first.</p>
         ) : (
-          <div className="flex flex-wrap gap-1.5">
+          <div role="group" aria-labelledby="whos-in-it" className="flex flex-wrap gap-1.5">
             {people.map((p) => {
               const on = memberIds.includes(p.userId);
               return (
@@ -475,21 +522,27 @@ export function GroupForm({
       </Field>
 
       {serverError ? <p className="text-sm text-destructive">{serverError}</p> : null}
-      <div className="flex gap-2">
-        <Button type="submit" disabled={form.formState.isSubmitting || leaving}>
-          {form.formState.isSubmitting || leaving ? <Spinner /> : null} {isEdit ? "Save group" : "Create group"}
+      <FormActions>
+        <Button type="submit" size="lg" className="h-11 lg:h-9" disabled={form.formState.isSubmitting || leaving}>
+          {form.formState.isSubmitting || leaving ? <Spinner /> : null} {isEdit ? "Save group" : "Add group"}
         </Button>
-        {isEdit ? <DeleteGroupButton id={group.id} name={group.name} /> : null}
-      </div>
+        {isEdit ? <DeleteGroupButton id={group.id} name={group.name} deletable={deletable} /> : null}
+      </FormActions>
     </form>
   );
 }
 
-function DeleteGroupButton({ id, name }: { id: string; name: string }) {
+function DeleteGroupButton({ id, name, deletable }: { id: string; name: string; deletable: boolean }) {
   const router = useRouter();
+  if (!deletable) {
+    return (
+      <span className="self-center text-xs text-muted-foreground">Delete is unavailable: the group has expenses or settlements, and keeps their history.</span>
+    );
+  }
   return (
     <ConfirmButton
-      trigger={{ variant: "ghost" }}
+      // Away from Save, at the far end of the row.
+      trigger={{ variant: "destructive", className: "ml-auto" }}
       title={`Delete ${name}?`}
       description="Only an empty group can be deleted — one with expenses or settlements keeps its history."
       confirmLabel="Delete group"
@@ -509,5 +562,28 @@ function DeleteGroupButton({ id, name }: { id: string; name: string }) {
     >
       Delete
     </ConfirmButton>
+  );
+}
+
+/** "Send friend request", for someone you share history with but aren't friends with. */
+export function SendFriendRequestButton({ userId, name }: { userId: string; name: string }) {
+  const router = useRouter();
+  const [busy, start] = useTransition();
+  return (
+    <Button
+      variant="outline"
+      className="self-start"
+      disabled={busy}
+      onClick={() =>
+        start(async () => {
+          const res = await runAction(() => sendFriendRequestTo(userId), ACTION_FAILED);
+          if (!res.ok) return void toast.error(res.error, { id: res.error });
+          toast.success(res.data.status === "accepted" ? `You and ${name} are friends` : `Request sent to ${name}`);
+          router.refresh();
+        })
+      }
+    >
+      {busy ? <Spinner /> : <UserPlusIcon data-icon="inline-start" />} Send friend request
+    </Button>
   );
 }

@@ -10,7 +10,7 @@ import { drizzleRepositories } from "@/infrastructure/repositories";
  * exist. Transports (server actions, HTTP controllers) and web screens get the
  * application through here — never by importing a repository directly.
  */
-export const repositories = drizzleRepositories;
+const repositories = drizzleRepositories;
 export const sessionGateway = betterAuthSessionGateway;
 export const useCases = createUseCases(repositories);
 export const health = { database: checkDatabase, report: checkHealth };

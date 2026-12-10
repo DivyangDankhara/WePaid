@@ -12,7 +12,7 @@ export function DeleteSettlementButton({ id, summary }: { id: string; summary: s
   const router = useRouter();
   return (
     <ConfirmButton
-      trigger={{ variant: "ghost", size: "icon-sm", "aria-label": `Undo settlement: ${summary}`, className: "shrink-0 text-muted-foreground" }}
+      trigger={{ variant: "ghost", size: "icon-sm", "aria-label": `Undo settlement: ${summary}`, className: "shrink-0 text-destructive hover:text-destructive" }}
       title="Undo this settlement?"
       description={`${summary}. Removing it puts that amount back on the balance, for both of you.`}
       confirmLabel="Undo settlement"

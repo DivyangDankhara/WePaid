@@ -8,7 +8,7 @@ import { AppText } from '@/components/text';
 export function Avatar({ name, color, size = 32 }: { name: string; color: string; size?: number }) {
   return (
     <View
-      importantForAccessibility="no-hide-descendants"
+      aria-hidden
       style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: color }]}>
       <AppText style={[styles.initial, { color: inkOn(color), fontSize: size * 0.45 }]}>{name.trim().charAt(0).toUpperCase() || '?'}</AppText>
     </View>

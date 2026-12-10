@@ -1,1 +1,1 @@
-export { default, metadata } from "@/ui/web/screens/app/friend-detail";
+export { default, generateMetadata } from "@/ui/web/screens/app/friend-detail";

@@ -46,7 +46,8 @@ export function BalanceLabel({
       {balances.map((b) => (
         <span key={b.currency} className="whitespace-nowrap">
           <span className={cn("font-semibold tnum", tone(b.amountMinor))}>{formatMoney(Math.abs(b.amountMinor), b.currency)}</span>{" "}
-          <span className="text-muted-foreground">{b.amountMinor > 0 ? "owed" : "you owe"}</span>
+          {/* The same words as with one currency, so the direction doesn't change with the count. */}
+          <span className="text-muted-foreground">{b.amountMinor > 0 ? (name ? `${name} owes you` : "owed to you") : name ? `you owe ${name}` : "you owe"}</span>
         </span>
       ))}
     </span>
@@ -64,7 +65,7 @@ export function BalanceSentence({ balances, name, className }: { balances: Curre
         <Fragment key={b.currency}>
           {i > 0 ? <span className="text-muted-foreground"> · </span> : null}
           <span className="inline-block">
-            {b.amountMinor > 0 ? `${name} owes you ` : `you owe ${name} `}
+            {b.amountMinor > 0 ? `${name} owes you ` : `${i === 0 ? "You" : "you"} owe ${name} `}
             <span className={cn("font-semibold whitespace-nowrap tnum", tone(b.amountMinor))}>{formatMoney(Math.abs(b.amountMinor), b.currency)}</span>
           </span>
         </Fragment>
@@ -73,15 +74,14 @@ export function BalanceSentence({ balances, name, className }: { balances: Curre
   );
 }
 
-/** Signed, compact: "+₹500 · −$20" — for group rows. */
+/** Compact for group rows: "₹500 owed to you · you owe $20" — words, not just a + or − sign. */
 export function NetBadgeText({ balances }: { balances: CurrencyAmount[] }) {
   return (
     <>
       {balances.map((b, i) => (
         <Fragment key={b.currency}>
           {i > 0 ? " · " : null}
-          {b.amountMinor > 0 ? "+" : "−"}
-          {formatMoney(Math.abs(b.amountMinor), b.currency)}
+          {b.amountMinor > 0 ? `${formatMoney(b.amountMinor, b.currency)} owed to you` : `you owe ${formatMoney(Math.abs(b.amountMinor), b.currency)}`}
         </Fragment>
       ))}
     </>

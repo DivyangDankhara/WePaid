@@ -122,16 +122,34 @@ const layerRules = [
   },
 ];
 
-/** import() is not checked by no-restricted-imports, so the layers don't use it at all. */
-const noDynamicImport = {
-  files: ["packages/core/src/**", "src/infrastructure/**", "src/interface/**", "src/ui/**", "src/app/**", "src/proxy.ts"],
-  rules: {
-    "no-restricted-syntax": [
-      "error",
-      { selector: "ImportExpression", message: "no import() in the layered code: the layer rules can't see it. Use a static import." },
-    ],
+/**
+ * import() is not checked by no-restricted-imports, so the layers don't use it, except the web UI
+ * loading one of its own modules lazily (next/dynamic) by a literal @/ui/web/ path, which can't
+ * reach outside the layer.
+ */
+const noDynamicImport = [
+  {
+    files: ["packages/core/src/**", "src/infrastructure/**", "src/interface/**", "src/app/**", "src/proxy.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: "ImportExpression", message: "no import() in the layered code: the layer rules can't see it. Use a static import." },
+      ],
+    },
   },
-};
+  {
+    files: ["src/ui/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "ImportExpression:not([source.type='Literal'][source.value=/^@\\/ui\\/web\\//])",
+          message: "import() in the web UI only for its own modules, by a literal @/ui/web/ path (lazy loading).",
+        },
+      ],
+    },
+  },
+];
 
 /** The API client runs in React Native too: none of the browser's globals, and RN's URL is partial. */
 const apiClientGlobals = {
@@ -151,7 +169,7 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   ...layerRules,
-  noDynamicImport,
+  ...noDynamicImport,
   apiClientGlobals,
   // Test files may reach anywhere.
   { files: ["**/*.test.ts", "**/*.test.tsx"], rules: { "no-restricted-imports": "off", "no-restricted-syntax": "off", "no-restricted-globals": "off" } },

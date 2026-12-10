@@ -47,7 +47,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
     <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
       <Logo className="mb-8 text-lg" />
       <div className="w-full max-w-md">
-        <h1 className="text-center text-2xl font-semibold tracking-tight">Hi {firstName} 👋</h1>
+        <h1 className="text-center text-2xl font-semibold tracking-tight">Hi {firstName} <span aria-hidden>👋</span></h1>
         <p className="mt-2 text-center text-sm text-muted-foreground">
           {join
             ? "Enter the invite code you were sent to join their household."
@@ -70,7 +70,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
         </div>
       </div>
       <div className="mt-10 text-center text-xs text-muted-foreground">
-        Signed in as {m.user.user.email} · <SignOutButton />
+        Signed in as {m.user.user.email} · <SignOutButton inline />
       </div>
     </div>
   );

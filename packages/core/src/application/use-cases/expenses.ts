@@ -1,6 +1,8 @@
+import { assertEntryDateInZone } from "@wepaid/core/application/entry-date";
 import { parseAmountOrThrow } from "@wepaid/core/application/amount";
 import type { MemberContext } from "@wepaid/core/application/context";
-import { badRequest, notFound, parseOrThrow } from "@wepaid/core/application/errors";
+import { badRequest, conflict, notFound, parseOrThrow } from "@wepaid/core/application/errors";
+import { minorUnitsFor } from "@wepaid/core/domain/money";
 import type { ExpenseFilters, Repositories } from "@wepaid/core/application/ports/repositories";
 import { expenseInput } from "@wepaid/core/application/validation";
 import { idArg } from "@wepaid/core/application/use-cases/args";
@@ -131,9 +133,10 @@ export function createExpenseUseCases(repos: Repositories) {
 
     async create(ctx: MemberContext, input: unknown): Promise<Expense> {
       const { itemId, paidByMemberId, amount, date, label, note, participantMemberIds } = parseOrThrow(expenseInput, input);
+      assertEntryDateInZone(date, ctx.household.timeZone);
       await validateRefs(ctx, itemId, paidByMemberId);
       const participants = (await resolveParticipants(ctx, participantMemberIds, date)) ?? [];
-      return repos.expenses.create(
+      const created = await repos.expenses.create(
         {
           householdId: ctx.householdId,
           itemId,
@@ -146,12 +149,22 @@ export function createExpenseUseCases(repos: Repositories) {
         },
         participants,
       );
+      // The currency can change only while nothing is recorded, so this is the one window: the amount
+      // was read in the currency this request started with. If it moved meanwhile (INR → JPY is ×100),
+      // take the expense back out rather than keep a wrong amount.
+      const now = await repos.households.findById(ctx.householdId);
+      if (now && minorUnitsFor(now.currency) !== minorUnitsFor(ctx.household.currency)) {
+        await repos.expenses.delete(created.id, ctx.householdId);
+        throw conflict(`The household's currency just changed to ${now.currency}. Enter the amount again.`);
+      }
+      return created;
     },
 
     async update(ctx: MemberContext, id: string, input: unknown): Promise<Expense> {
       const existing = await repos.expenses.findById(idArg(id, "Expense"), ctx.householdId);
       if (!existing) throw notFound("Expense");
       const { itemId, paidByMemberId, amount, date, label, note, participantMemberIds } = parseOrThrow(expenseInput, input);
+      assertEntryDateInZone(date, ctx.household.timeZone);
       await validateRefs(ctx, itemId, paidByMemberId, existing);
       const participants = await resolveParticipants(ctx, participantMemberIds, date, existing.participantMemberIds);
       return repos.expenses.update(

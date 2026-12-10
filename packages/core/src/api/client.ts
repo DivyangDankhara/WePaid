@@ -46,6 +46,7 @@ import type {
   ApiFriendsOverview,
   ApiFriendLedger,
   ApiGroup,
+  ApiGroupRow,
   ApiGroupView,
   ApiParticipant,
   ApiSettlement,
@@ -63,6 +64,9 @@ type ListQuery = { limit?: number; offset?: number };
 export type ExpenseListQuery = ListQuery & { item?: string; member?: string; month?: string; year?: string; label?: string; q?: string };
 export type PersonalExpenseListQuery = ListQuery & { category?: string; month?: string; q?: string };
 export type SharedExpenseListQuery = ListQuery & { group?: string; with?: string; month?: string; q?: string };
+
+/** Ids go into paths: encode them, so an id can never change which endpoint is called. */
+const enc = encodeURIComponent;
 
 export function createApi(config: HttpConfig) {
   const http = createHttp(config);
@@ -86,7 +90,16 @@ export function createApi(config: HttpConfig) {
       },
       changePassword: (currentPassword: string, newPassword: string) =>
         http.post("/api/auth/change-password", { currentPassword, newPassword, revokeOtherSessions: true }).then(() => undefined),
-      updateName: (name: string) => http.post<{ user: ApiUser }>("/api/auth/update-user", { name }).then((r) => r.data),
+      updateName: (name: string) => http.post<{ status: boolean }>("/api/auth/update-user", { name }).then((r) => r.data),
+      /** Where this account is signed in (a session lasts a year from its last use). */
+      sessions: () =>
+        http
+          .get<{ id: string; token: string; userAgent: string | null; createdAt: string; updatedAt: string; expiresAt: string }[]>("/api/auth/list-sessions")
+          .then((r) => r.data),
+      /** Sign one device out. */
+      revokeSession: (token: string) => http.post<{ status: boolean }>("/api/auth/revoke-session", { token }).then((r) => r.data),
+      /** Sign out everywhere except this device. */
+      revokeOtherSessions: () => http.post<{ status: boolean }>("/api/auth/revoke-other-sessions").then((r) => r.data),
     },
 
     /** No-auth reference data: currencies, time zones, categories, emoji, colours. */
@@ -120,32 +133,32 @@ export function createApi(config: HttpConfig) {
           .then((r) => r.data),
       myMember: () => http.get<ApiMember>("/api/v1/household/members/me").then((r) => r.data),
       updateProfile: (input: ProfileInput) => http.patch<ApiMember>("/api/v1/household/members/me", input).then((r) => r.data),
-      removeMember: (id: string) => http.del(`/api/v1/household/members/${id}`),
-      transferOwnership: (id: string) => http.post(`/api/v1/household/members/${id}/transfer-ownership`).then(() => undefined),
+      removeMember: (id: string) => http.del(`/api/v1/household/members/${enc(id)}`),
+      transferOwnership: (id: string) => http.post(`/api/v1/household/members/${enc(id)}/transfer-ownership`).then(() => undefined),
       /** Owner only: correct when a member's first stay began (`YYYY-MM-DD`). */
       setMemberSince: (id: string, memberSince: string) =>
-        http.patch(`/api/v1/household/members/${id}/member-since`, { memberSince }).then(() => undefined),
+        http.patch(`/api/v1/household/members/${enc(id)}/member-since`, { memberSince }).then(() => undefined),
     },
 
     items: {
       list: (includeArchived = false) =>
         http.get<ApiItem[]>("/api/v1/items", { includeArchived: includeArchived ? 1 : undefined }).then((r) => r.data),
-      get: (id: string) => http.get<ApiItem>(`/api/v1/items/${id}`).then((r) => r.data),
+      get: (id: string) => http.get<ApiItem>(`/api/v1/items/${enc(id)}`).then((r) => r.data),
       create: (input: ItemInput) => http.post<ApiItem>("/api/v1/items", input).then((r) => r.data),
-      update: (id: string, input: ItemInput) => http.patch<ApiItem>(`/api/v1/items/${id}`, input).then((r) => r.data),
-      delete: (id: string) => http.del(`/api/v1/items/${id}`),
+      update: (id: string, input: ItemInput) => http.patch<ApiItem>(`/api/v1/items/${enc(id)}`, input).then((r) => r.data),
+      delete: (id: string) => http.del(`/api/v1/items/${enc(id)}`),
       setArchived: (id: string, archived: boolean) =>
-        http.post<ApiItem>(`/api/v1/items/${id}/archive`, { archived }).then((r) => r.data),
-      summary: (id: string, month?: string) => http.get<ApiItemSummary>(`/api/v1/items/${id}/summary`, { month }).then((r) => r.data),
+        http.post<ApiItem>(`/api/v1/items/${enc(id)}/archive`, { archived }).then((r) => r.data),
+      summary: (id: string, month?: string) => http.get<ApiItemSummary>(`/api/v1/items/${enc(id)}/summary`, { month }).then((r) => r.data),
     },
 
     expenses: {
       list: (query: ExpenseListQuery = {}) => page<ApiExpense>("/api/v1/expenses", query),
       /** The row and `participantMemberIds`, without the joined item/payer the list adds. */
-      get: (id: string) => http.get<ApiExpenseDetail>(`/api/v1/expenses/${id}`).then((r) => r.data),
+      get: (id: string) => http.get<ApiExpenseDetail>(`/api/v1/expenses/${enc(id)}`).then((r) => r.data),
       create: (input: ExpenseInput) => http.post<ApiExpenseRow>("/api/v1/expenses", input).then((r) => r.data),
-      update: (id: string, input: ExpenseInput) => http.patch<ApiExpenseRow>(`/api/v1/expenses/${id}`, input).then((r) => r.data),
-      delete: (id: string) => http.del(`/api/v1/expenses/${id}`),
+      update: (id: string, input: ExpenseInput) => http.patch<ApiExpenseRow>(`/api/v1/expenses/${enc(id)}`, input).then((r) => r.data),
+      delete: (id: string) => http.del(`/api/v1/expenses/${enc(id)}`),
       labels: () => http.get<{ byItem: Record<string, string[]>; all: string[] }>("/api/v1/labels").then((r) => r.data),
     },
 
@@ -166,34 +179,34 @@ export function createApi(config: HttpConfig) {
       request: (input: FriendRequestInput) =>
         http.post<{ status: "sent" | "accepted" }>("/api/v1/friends", input).then((r) => r.data),
       respond: (friendshipId: string, accept: boolean) =>
-        http.post(`/api/v1/friends/requests/${friendshipId}`, { accept }).then(() => undefined),
-      remove: (friendshipId: string) => http.del(`/api/v1/friends/requests/${friendshipId}`),
+        http.post(`/api/v1/friends/requests/${enc(friendshipId)}`, { accept }).then(() => undefined),
+      remove: (friendshipId: string) => http.del(`/api/v1/friends/requests/${enc(friendshipId)}`),
       /** One person's shared history and the balance with them. */
       /** One person's shared history (paged: `limit` 1–500, default 50) and your per-currency balance with them. */
       ledger: (userId: string, query: ListQuery = {}) =>
-        http.get<ApiFriendLedger>(`/api/v1/friends/${userId}`, query).then((r) => r.data),
+        http.get<ApiFriendLedger>(`/api/v1/friends/${enc(userId)}`, query).then((r) => r.data),
       balances: () =>
         http.get<ApiBalances>("/api/v1/balances").then((r) => r.data),
     },
 
     groups: {
       list: () => http.get<ApiGroup[]>("/api/v1/groups").then((r) => r.data),
-      get: (id: string, query: ListQuery = {}) => http.get<ApiGroupView>(`/api/v1/groups/${id}`, query).then((r) => r.data),
-      create: (input: GroupInput) => http.post<ApiGroup>("/api/v1/groups", input).then((r) => r.data),
-      update: (id: string, input: GroupInput) => http.patch<ApiGroup>(`/api/v1/groups/${id}`, input).then((r) => r.data),
-      delete: (id: string) => http.del(`/api/v1/groups/${id}`),
+      get: (id: string, query: ListQuery = {}) => http.get<ApiGroupView>(`/api/v1/groups/${enc(id)}`, query).then((r) => r.data),
+      create: (input: GroupInput) => http.post<ApiGroupRow>("/api/v1/groups", input).then((r) => r.data),
+      update: (id: string, input: GroupInput) => http.patch<ApiGroupRow>(`/api/v1/groups/${enc(id)}`, input).then((r) => r.data),
+      delete: (id: string) => http.del(`/api/v1/groups/${enc(id)}`),
     },
 
     shared: {
       list: (query: SharedExpenseListQuery = {}) => page<ApiSharedExpense>("/api/v1/shared", query),
-      get: (id: string) => http.get<ApiSharedExpense>(`/api/v1/shared/${id}`).then((r) => r.data),
+      get: (id: string) => http.get<ApiSharedExpense>(`/api/v1/shared/${enc(id)}`).then((r) => r.data),
       create: (input: SharedExpenseInput) => http.post<ApiSharedExpenseRow>("/api/v1/shared", input).then((r) => r.data),
-      update: (id: string, input: SharedExpenseInput) => http.patch<ApiSharedExpenseRow>(`/api/v1/shared/${id}`, input).then((r) => r.data),
-      delete: (id: string) => http.del(`/api/v1/shared/${id}`),
+      update: (id: string, input: SharedExpenseInput) => http.patch<ApiSharedExpenseRow>(`/api/v1/shared/${enc(id)}`, input).then((r) => r.data),
+      delete: (id: string) => http.del(`/api/v1/shared/${enc(id)}`),
       settle: (input: SettlementInput) => http.post<ApiSettlement>("/api/v1/settlements", input).then((r) => r.data),
       settlements: (query: ListQuery & { with?: string; group?: string } = {}) =>
         page<ApiSettlementWithRefs>("/api/v1/settlements", query),
-      deleteSettlement: (id: string) => http.del(`/api/v1/settlements/${id}`),
+      deleteSettlement: (id: string) => http.del(`/api/v1/settlements/${enc(id)}`),
     },
 
     /** Personal ledger — works with or without a household. */
@@ -208,18 +221,18 @@ export function createApi(config: HttpConfig) {
             .then((r) => r.data),
         create: (input: CategoryInput) => http.post<ApiPersonalCategory>("/api/v1/me/categories", input).then((r) => r.data),
         update: (id: string, input: CategoryInput) =>
-          http.patch<ApiPersonalCategory>(`/api/v1/me/categories/${id}`, input).then((r) => r.data),
-        delete: (id: string) => http.del(`/api/v1/me/categories/${id}`),
+          http.patch<ApiPersonalCategory>(`/api/v1/me/categories/${enc(id)}`, input).then((r) => r.data),
+        delete: (id: string) => http.del(`/api/v1/me/categories/${enc(id)}`),
         setArchived: (id: string, archived: boolean) =>
-          http.post<ApiPersonalCategory>(`/api/v1/me/categories/${id}/archive`, { archived }).then((r) => r.data),
+          http.post<ApiPersonalCategory>(`/api/v1/me/categories/${enc(id)}/archive`, { archived }).then((r) => r.data),
       },
       expenses: {
         list: (query: PersonalExpenseListQuery = {}) => page<ApiPersonalExpense>("/api/v1/me/expenses", query),
-        get: (id: string) => http.get<ApiPersonalExpense>(`/api/v1/me/expenses/${id}`).then((r) => r.data),
+        get: (id: string) => http.get<ApiPersonalExpense>(`/api/v1/me/expenses/${enc(id)}`).then((r) => r.data),
         create: (input: PersonalExpenseInput) => http.post<ApiPersonalExpenseRow>("/api/v1/me/expenses", input).then((r) => r.data),
         update: (id: string, input: PersonalExpenseInput) =>
-          http.patch<ApiPersonalExpenseRow>(`/api/v1/me/expenses/${id}`, input).then((r) => r.data),
-        delete: (id: string) => http.del(`/api/v1/me/expenses/${id}`),
+          http.patch<ApiPersonalExpenseRow>(`/api/v1/me/expenses/${enc(id)}`, input).then((r) => r.data),
+        delete: (id: string) => http.del(`/api/v1/me/expenses/${enc(id)}`),
         labels: () => http.get<Record<string, string[]>>("/api/v1/me/labels").then((r) => r.data),
       },
     },

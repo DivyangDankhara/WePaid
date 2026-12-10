@@ -70,11 +70,11 @@ test("two strangers become friends, share a bill and settle up to zero", async (
   await a.page.getByRole("link", { name: /Settle Bharat/ }).first().click();
   await a.page.waitForURL(/\/friends\/[^/]+$/);
   const friendUrl = a.page.url();
-  await a.page.getByRole("link", { name: "Add expense" }).first().click();
+  await a.page.getByRole("link", { name: "Add shared expense" }).first().click();
   await a.page.waitForURL(/\/friends\/new\?with=/);
   await a.page.getByLabel("Amount").fill("600");
   await a.page.getByLabel("What for?").fill("Concert tickets");
-  await a.page.getByRole("button", { name: "Add expense", exact: true }).click();
+  await a.page.getByRole("button", { name: "Add shared expense", exact: true }).click();
   await expect(a.page.getByText("Expense added")).toBeVisible();
 
   await a.page.goto(friendUrl);

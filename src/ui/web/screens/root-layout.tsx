@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { publicUrl } from "@/interface/web/public-url";
 import { ServiceWorkerRegistration } from "@/ui/web/components/service-worker";
 import { ThemeProvider } from "@/ui/web/components/theme-provider";
 import { Toaster } from "@/ui/web/components/ui/sonner";
@@ -9,6 +10,8 @@ const geistSans = Geist({ variable: "--font-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
+  // Absolute og:image / twitter:image links point at the real site, not localhost.
+  metadataBase: publicUrl(),
   title: { default: "WePaid", template: "%s · WePaid" },
   description: "Who paid for the car this year? Household spending, tracked by the things you share.",
   applicationName: "WePaid",

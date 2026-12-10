@@ -379,3 +379,49 @@ describe("list filters and day totals", () => {
     expect(totals).toEqual({ "2026-09-20": { total: 30000, count: 2 } });
   });
 });
+
+describe("low-severity rules (Dec 2026 review)", () => {
+  const add = (amount: string, extra: Record<string, unknown> = {}) =>
+    app.expenses.create(ctx, { itemId, paidByMemberId: ids["u-me"], amount, date: "2026-09-01", ...extra });
+
+  it("a ¥100bn expense is allowed in a JPY household (the cap is the currency's, not the rupee's)", async () => {
+    await db.update(schema.households).set({ currency: "JPY" }).where(eq(schema.households.id, ctx.householdId));
+    const jpy = (await app.household.membershipOf(me))!;
+    const created = await app.expenses.create(jpy, { itemId, paidByMemberId: ids["u-me"], amount: "100,000,000,000", date: "2026-09-01" });
+    expect(created.amountMinor).toBe(100_000_000_000);
+    await expect(app.expenses.create(jpy, { itemId, paidByMemberId: ids["u-me"], amount: "100,000,000,001", date: "2026-09-01" })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("refuses a date after the household's tomorrow", async () => {
+    const far = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    await expect(add("10", { date: far })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("matches labels across case in every script, keeping the household's spelling", async () => {
+    await add("10", { label: "Épicerie" });
+    await add("10", { label: "Épicerie" });
+    const third = await add("10", { label: "ÉPICERIE" });
+    expect(third.label).toBe("Épicerie");
+    expect(await app.expenses.aggregate(ctx, { label: "épicerie" })).toMatchObject({ count: 3 });
+  });
+
+  it("cleans invisible characters out of labels and notes", async () => {
+    const e = await add("10", { label: "Fuel​", note: "line one\r\nline two‮" });
+    expect(e.label).toBe("Fuel");
+    expect(e.note).toBe("line one\nline two");
+  });
+
+  it("refuses a second item whose name differs only in case", async () => {
+    await expect(app.items.create(ctx, { name: "KITCHEN", category: "space", emoji: "🍳" })).rejects.toMatchObject({ status: 400 });
+    await expect(app.items.create(ctx, { name: "Garden", category: "space", emoji: "G" })).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe("search", () => {
+  it("finds expenses by item name and by payer name, not only label and note", async () => {
+    await app.expenses.create(ctx, { itemId, paidByMemberId: ids["u-wife"], amount: "10", date: "2026-09-01", label: "Gas" });
+    expect((await app.expenses.list(ctx, { q: "kitch" })).length).toBe(1);
+    expect((await app.expenses.list(ctx, { q: "Wife" })).length).toBe(1);
+    expect((await app.expenses.list(ctx, { q: "nothing-like-this" })).length).toBe(0);
+  });
+});

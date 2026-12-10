@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkShares, shareOf, splitEqually, splitEquallyBy } from "./split";
+import { checkShares, remainderOrder, shareOf, splitEqually, splitEquallyBy } from "./split";
 
 describe("splitEqually", () => {
   it("divides evenly when it can", () => {
@@ -78,4 +78,29 @@ describe("shareOf", () => {
   const shares = [{ userId: "a", shareMinor: 500 }, { userId: "b", shareMinor: 300 }];
   it("finds a participant's share", () => expect(shareOf(shares, "b")).toBe(300));
   it("treats a non-participant as zero", () => expect(shareOf(shares, "zz")).toBe(0));
+});
+
+describe("split edge cases", () => {
+  it("mirrors a negative total exactly, with no -0 parts", () => {
+    expect(splitEqually(-100, 3)).toEqual([-34, -33, -33]);
+    expect(splitEqually(0, 2).map((p) => Object.is(p, -0))).toEqual([false, false]);
+  });
+  it("refuses a fractional total or count, and duplicate ids", () => {
+    expect(() => splitEqually(10.5, 2)).toThrow(RangeError);
+    expect(() => splitEqually(10, 1.5)).toThrow(RangeError);
+    expect(() => splitEquallyBy(10, ["a", "a"])).toThrow(RangeError);
+  });
+});
+
+describe("remainderOrder", () => {
+  it("puts the payer first and the rest in a fixed order, whatever order they came in", () => {
+    expect(remainderOrder(["c", "a", "p", "b"], "p")).toEqual(["p", "a", "b", "c"]);
+    expect(remainderOrder(["b", "p", "a", "c"], "p")).toEqual(["p", "a", "b", "c"]);
+  });
+  it("so re-saving an equal split never moves the odd paisa", () => {
+    const first = splitEquallyBy(1000, remainderOrder(["x", "me", "y"], "me"));
+    const again = splitEquallyBy(1000, remainderOrder(["y", "x", "me"], "me"));
+    expect(again).toEqual(first);
+    expect(first.me).toBe(334);
+  });
 });

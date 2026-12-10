@@ -59,7 +59,7 @@ const DETAILS = [
   { icon: TrendingUpIcon, title: "Cost of ownership", body: "Add what you paid for it and when: running costs become a per-month figure plus a 12-month trend." },
   { icon: SmartphoneIcon, title: "Made for the petrol pump", body: "Installs to your home screen. Amount, tap the car, tap Fuel — the thing you used last is already first." },
   { icon: UsersIcon, title: "Invite-only households", body: "Everyone has their own login. Create a household, share the 8-character code, done." },
-  { icon: DatabaseIcon, title: "Your data, one file", body: "A single SQLite file on a machine you control — at home, in Docker, or on a free cloud tier. Open source." },
+  { icon: DatabaseIcon, title: "Your data, one file", body: "A single SQLite file on a machine you control — at home, in Docker, or on a free cloud tier." },
 ];
 
 const COMPARE: { row: string; split: React.ReactNode; wepaid: React.ReactNode }[] = [
@@ -115,7 +115,7 @@ export function Landing() {
         className="sticky top-0 z-40 border-b border-transparent bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60"
         style={{ paddingTop: "var(--safe-top)" }}
       >
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:px-8">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))]">
           <Link href="/" aria-label="WePaid home" className="touch:inline-flex touch:min-h-11 touch:items-center">
             <Logo />
           </Link>
@@ -146,7 +146,7 @@ export function Landing() {
                 "radial-gradient(56rem 26rem at 78% -8%, var(--brand-soft), transparent 70%), radial-gradient(36rem 18rem at 8% 12%, color-mix(in oklch, var(--brand-soft) 55%, transparent), transparent 70%)",
             }}
           />
-          <div className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-12 px-5 pt-14 pb-20 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:pt-24 lg:pb-28">
+          <div className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-12 pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] pt-14 pb-20 sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))] lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:pt-24 lg:pb-28">
             <div className="max-w-xl">
               <span className="inline-flex items-center gap-2 rounded-full border bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground">
                 <span className="size-1.5 rounded-full bg-brand" /> The household ledger where things come first
@@ -168,7 +168,7 @@ export function Landing() {
                 </Button>
               </div>
               <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
-                {["Free and open source", "One file you control", "Installs on your phone"].map((t) => (
+                {["Free to run yourself", "One file you control", "Installs on your phone"].map((t) => (
                   <li key={t} className="inline-flex items-center gap-1.5">
                     <CheckIcon className="size-3.5 text-positive" /> {t}
                   </li>
@@ -181,7 +181,7 @@ export function Landing() {
 
         {/* The three questions */}
         <section id="answers" className="border-y bg-muted/30">
-          <div className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
+          <div className="mx-auto w-full max-w-6xl pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] py-20 sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))] lg:py-28">
             <div className="max-w-2xl">
               <p className="text-sm font-medium text-brand-ink">What it answers</p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
@@ -208,7 +208,7 @@ export function Landing() {
         </section>
 
         {/* How it works */}
-        <section id="how" className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
+        <section id="how" className="mx-auto w-full max-w-6xl pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] py-20 sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))] lg:py-28">
           <div className="max-w-2xl">
             <p className="text-sm font-medium text-brand-ink">How it works</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Three taps at the pump. Real answers at the end of the month.</h2>
@@ -251,7 +251,7 @@ export function Landing() {
                   ["🚗", "Car this year", "₹94,292"],
                   ["🍳", "Kitchen this month", "₹8,534"],
                   ["👥", "Sam paid this month", "₹8,229"],
-                  ["📈", "Geyser since purchase", "₹1,140 / month"],
+                  ["📈", "Geyser since purchase", "₹1,140 a month"],
                 ].map(([e, l, v]) => (
                   <li key={l} className="flex items-center gap-2.5">
                     <span className="w-5 text-center">{e}</span>
@@ -266,7 +266,7 @@ export function Landing() {
 
         {/* Personal ledger */}
         <section className="border-y bg-muted/30">
-          <div className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:py-28">
+          <div className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-12 pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] py-20 sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))] lg:grid-cols-2 lg:py-28">
             <div className="max-w-xl">
               <p className="text-sm font-medium text-brand-ink">And your own money</p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Your own spending, privately. Beside the shared one.</h2>
@@ -297,7 +297,7 @@ export function Landing() {
         </section>
 
         {/* Friends ledger */}
-        <section id="friends" className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:py-28">
+        <section id="friends" className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-12 pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] py-20 sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))] lg:grid-cols-2 lg:py-28">
           <div className="max-w-xl lg:order-2">
             <p className="text-sm font-medium text-brand-ink">And the money between friends</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Trips and dinners: split, then settled.</h2>
@@ -328,7 +328,7 @@ export function Landing() {
         </section>
 
         {/* Details */}
-        <section className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
+        <section className="mx-auto w-full max-w-6xl pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] py-20 sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))] lg:py-28">
           <div className="max-w-2xl">
             <p className="text-sm font-medium text-brand-ink">The details</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Small on purpose. Built for one household at a time.</h2>
@@ -348,7 +348,7 @@ export function Landing() {
 
         {/* Compare */}
         <section id="compare" className="border-y bg-muted/30">
-          <div className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
+          <div className="mx-auto w-full max-w-6xl pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] py-20 sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))] lg:py-28">
             <div className="max-w-2xl">
               <p className="text-sm font-medium text-brand-ink">Why not just split?</p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Splitting apps model debts. A home has things.</h2>
@@ -404,7 +404,7 @@ export function Landing() {
         </section>
 
         {/* FAQ */}
-        <section id="faq" className="mx-auto grid grid-cols-1 w-full max-w-6xl gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_2fr] lg:py-28">
+        <section id="faq" className="mx-auto grid grid-cols-1 w-full max-w-6xl gap-10 pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] py-20 sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))] lg:grid-cols-[1fr_2fr] lg:py-28">
           <div>
             <p className="text-sm font-medium text-brand-ink">FAQ</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Questions</h2>
@@ -420,8 +420,9 @@ export function Landing() {
         </section>
 
         {/* CTA */}
-        <section className="mx-auto w-full max-w-6xl px-5 pb-20 sm:px-8 lg:pb-28">
-          <div className="relative overflow-hidden rounded-3xl bg-foreground px-6 py-14 text-center text-background sm:px-12">
+        <section className="mx-auto w-full max-w-6xl pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] pb-20 sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))] lg:pb-28">
+          {/* Dark: a card with a brand edge, not a near-white panel at the end of a dark page. */}
+          <div className="relative overflow-hidden rounded-3xl bg-foreground px-6 py-14 text-center text-background ring-brand/30 sm:px-12 dark:bg-card dark:text-foreground dark:ring-1">
             <div
               aria-hidden
               className="pointer-events-none absolute inset-0"
@@ -429,18 +430,18 @@ export function Landing() {
             />
             <div className="relative">
               <h2 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Start with the car.</h2>
-              <p className="mx-auto mt-3 max-w-md text-background/70">
+              <p className="mx-auto mt-3 max-w-md text-background/70 dark:text-muted-foreground">
                 Add it, log the next tank of petrol, and send the invite code to whoever paid for the last one.
               </p>
               <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                <Button size="lg" variant="secondary" render={<Link href="/signup" />}>
+                <Button size="lg" variant="secondary" className="dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/80" render={<Link href="/signup" />}>
                   Create your household <ArrowRightIcon data-icon="inline-end" />
                 </Button>
                 {/* Someone holding a code usually has no account yet: sign-up, then onboarding opens on "Join". */}
                 <Button
                   size="lg"
                   variant="ghost"
-                  className="text-background hover:bg-background/10 hover:text-background"
+                  className="text-background hover:bg-background/10 hover:text-background dark:text-foreground dark:hover:bg-muted dark:hover:text-foreground"
                   render={<Link href="/signup?join=1" />}
                 >
                   <KeyRoundIcon data-icon="inline-start" /> I have an invite code
@@ -452,7 +453,7 @@ export function Landing() {
       </main>
 
       <footer className="border-t">
-        <div className="mx-auto flex w-full max-w-6xl flex-col items-start justify-between gap-4 px-5 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:px-8">
+        <div className="mx-auto flex w-full max-w-6xl flex-col items-start justify-between gap-4 pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))]">
           <Logo />
           <p>Every shared thing. Every rupee. Everyone who paid.</p>
           <nav aria-label="Footer" className="flex gap-5">

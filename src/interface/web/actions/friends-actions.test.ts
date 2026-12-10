@@ -126,3 +126,17 @@ describe("friends actions", () => {
     expect((await updateSharedExpense(created.data.id, dinner("1"))).ok).toBe(false);
   });
 });
+
+describe("friend request from a person's page", () => {
+  it("works for someone you share history with, and is 404 for a stranger", async () => {
+    const { sendFriendRequestTo } = await import("./friends");
+    const friendshipId = await befriend();
+    await createSharedExpense(dinner());
+    // Square up (removing a friend needs that), then remove: the history stays, the friendship goes.
+    await recordSettlement({ otherUserId: "u-bharat", direction: "theyPaidMe", amount: "150", currency: "INR", date: "2026-09-21" });
+    expect(await removeFriend(friendshipId)).toEqual({ ok: true });
+    expect(await sendFriendRequestTo("u-bharat")).toEqual({ ok: true, data: { status: "sent" } });
+    const stranger = await sendFriendRequestTo("u-chitra");
+    expect(stranger).toMatchObject({ ok: false });
+  });
+});

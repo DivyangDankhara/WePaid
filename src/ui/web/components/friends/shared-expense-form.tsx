@@ -9,14 +9,15 @@ import { toast } from "sonner";
 import { cn } from "cn";
 import { CheckIcon, UsersIcon } from "lucide-react";
 import { useToday } from "@/ui/web/lib/use-today";
-import { amountProblemMessage as amountMessage, sharedExpenseInput, type SharedExpenseInput } from "@wepaid/core/application/validation";
-import { CURRENCIES } from "@wepaid/core/domain/constants";
+import { amountProblemMessage as amountMessage, sharedExpenseInput, type SharedExpenseInput, TEXT_LIMITS } from "@wepaid/core/application/validation";
+import { CURRENCIES, EARLIEST_ENTRY_DATE } from "@wepaid/core/domain/constants";
 import { todayISO } from "@wepaid/core/domain/dates";
 import { currencySymbol, formatMoney, parseMinor, toInputValue, toMinor } from "@wepaid/core/domain/money";
-import { splitEquallyBy } from "@wepaid/core/domain/split";
+import { remainderOrder, splitEquallyBy } from "@wepaid/core/domain/split";
 import { createSharedExpense, updateSharedExpense } from "@/interface/web/actions/friends";
 import { FormActions } from "@/ui/web/components/app/form-actions";
 import { MemberAvatar } from "@/ui/web/components/app/member-avatar";
+import { amountTextSize } from "@/ui/web/components/app/amount-field-extras";
 import { Button } from "@/ui/web/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/ui/web/components/ui/field";
 import { Input } from "@/ui/web/components/ui/input";
@@ -162,7 +163,8 @@ export function SharedExpenseForm({
   /** The payer has to be on the expense; fall back to you rather than a stale id. */
   const payerId = selectedIds.includes(paidByUserId) ? paidByUserId : me.userId;
 
-  const equalShares = splitEquallyBy(totalMinor, selectedIds);
+  // The same order the server uses, so the preview is what gets stored.
+  const equalShares = splitEquallyBy(totalMinor, remainderOrder(selectedIds, payerId));
   const exactMinor = Object.fromEntries(selectedIds.map((id) => [id, toMinor(exact[id] ?? "", currency) ?? 0]));
   const assigned = selectedIds.reduce((sum, id) => sum + (splitMode === "equal" ? equalShares[id] : exactMinor[id]), 0);
   const unassigned = totalMinor - assigned;
@@ -253,7 +255,7 @@ export function SharedExpenseForm({
             autoFocus={!isEdit}
             placeholder="0"
             aria-label="Amount"
-            className="tnum w-full min-w-0 bg-transparent text-4xl font-semibold tracking-tight placeholder:text-muted-foreground"
+            className={cn("tnum w-full min-w-0 bg-transparent font-semibold tracking-tight placeholder:text-muted-foreground", amountTextSize(amount, "4xl"))}
           />
           <NativeSelect aria-label="Currency" size="sm" className="shrink-0 self-center" {...form.register("currency", { onChange: () => setCurrencyPicked(true) })}>
             {currencies.map((code) => (
@@ -268,7 +270,7 @@ export function SharedExpenseForm({
 
       {/* Who's on it */}
       <Field>
-        <FieldLabel>
+        <FieldLabel id="whos-on-this">
           Who&apos;s on this? <span className="font-normal text-muted-foreground">({selectedIds.length})</span>
         </FieldLabel>
         {candidates.length <= 1 ? (
@@ -283,7 +285,7 @@ export function SharedExpenseForm({
               </>
             ) : (
               <>
-                Add a friend first, or invite someone to your household.{" "}
+                Add a friend first: they see only what you share with them.{" "}
                 <Link href="/friends" className="font-medium text-foreground underline underline-offset-4">
                   Add a friend
                 </Link>
@@ -291,7 +293,7 @@ export function SharedExpenseForm({
             )}
           </p>
         ) : (
-          <div className="flex flex-wrap gap-1.5">
+          <div role="group" aria-labelledby="whos-on-this" className="flex flex-wrap gap-1.5">
             {candidates.map((p) => {
               const on = selectedIds.includes(p.userId);
               const isMe = p.userId === me.userId;
@@ -365,7 +367,7 @@ export function SharedExpenseForm({
                       onClick={() => pick(mode)}
                       className={cn(
                         "rounded-md px-3 py-1 text-sm font-medium transition-colors touch:min-h-11",
-                        field.value === mode ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
+                        field.value === mode ? "bg-background text-foreground shadow-sm ring-1 ring-input" : "text-muted-foreground hover:text-foreground",
                       )}
                     >
                       {mode === "equal" ? "Equally" : "Exact amounts"}
@@ -386,20 +388,21 @@ export function SharedExpenseForm({
                 <MemberAvatar name={p?.name ?? "?"} color={p?.color ?? "#8a8a8a"} size="xs" />
                 <span className="min-w-0 flex-1 truncate text-sm">
                   {id === me.userId ? "You" : p?.name}
-                  {isPayer ? <span className="ml-1.5 text-xs text-muted-foreground">paid</span> : null}
+                  {isPayer ? <span className="ml-1.5 text-xs text-muted-foreground">{" "}paid</span> : null}
                 </span>
                 {splitMode === "equal" ? (
                   <span className="tnum text-sm font-medium">{formatMoney(equalShares[id] ?? 0, currency)}</span>
                 ) : (
                   <span className="flex items-center gap-1">
                     <span className="text-xs text-muted-foreground">{symbol}</span>
-                    <input
+                    {/* The input primitive: its border, focus ring and 44px touch height. */}
+                    <Input
                       value={exact[id] ?? ""}
                       onChange={(e) => setExact((prev) => ({ ...prev, [id]: e.target.value }))}
                       onFocus={(e) => e.currentTarget.select()}
                       inputMode="decimal"
                       aria-label={`Share for ${id === me.userId ? "you" : p?.name}`}
-                      className="tnum w-24 rounded-md border border-input bg-background px-2 py-1 text-right text-base focus:border-foreground md:text-sm"
+                      className="tnum w-24 text-right"
                     />
                     {unassigned !== 0 ? (
                       <button
@@ -431,12 +434,12 @@ export function SharedExpenseForm({
       <FieldGroup className="sm:grid-cols-2">
         <Field>
           <FieldLabel htmlFor="label">What for?</FieldLabel>
-          <Input id="label" placeholder="Dinner, cab, tickets…" maxLength={40} aria-invalid={!!form.formState.errors.label} {...form.register("label")} />
+          <Input id="label" maxLength={TEXT_LIMITS.label} placeholder="Dinner, cab, tickets…" aria-invalid={!!form.formState.errors.label} {...form.register("label")} />
           {form.formState.errors.label ? <FieldError>{form.formState.errors.label.message}</FieldError> : null}
         </Field>
         <Field>
           <FieldLabel htmlFor="date">When</FieldLabel>
-          <Input id="date" type="date" max={today} {...form.register("date")} />
+          <Input id="date" type="date" min={EARLIEST_ENTRY_DATE} max={today} {...form.register("date")} />
           {form.formState.errors.date ? <FieldError>{form.formState.errors.date.message}</FieldError> : null}
         </Field>
       </FieldGroup>
@@ -458,7 +461,7 @@ export function SharedExpenseForm({
             <option value="">No group — just these people</option>
             {groups.map((g) => (
               <option key={g.id} value={g.id}>
-                {g.emoji} {g.name}
+                {g.name}
               </option>
             ))}
           </NativeSelect>
@@ -468,11 +471,14 @@ export function SharedExpenseForm({
       {showNote ? (
         <Field>
           <FieldLabel htmlFor="note">Note</FieldLabel>
-          <Textarea id="note" rows={2} maxLength={500} aria-invalid={!!form.formState.errors.note} {...form.register("note")} />
+          <Textarea id="note" maxLength={TEXT_LIMITS.note} rows={2} aria-invalid={!!form.formState.errors.note} {...form.register("note")} />
           {form.formState.errors.note ? <FieldError>{form.formState.errors.note.message}</FieldError> : null}
         </Field>
       ) : (
-        <button type="button" onClick={() => setShowNote(true)} className="self-start text-sm text-muted-foreground hover:text-foreground touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center">
+        <button type="button" onClick={() => {
+              setShowNote(true);
+              requestAnimationFrame(() => form.setFocus("note"));
+            }} className="self-start text-sm text-muted-foreground hover:text-foreground touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center">
           + Add a note
         </button>
       )}
@@ -480,9 +486,9 @@ export function SharedExpenseForm({
       {serverError ? <p className="text-sm text-destructive">{serverError}</p> : null}
 
       <FormActions inSheet={!!onDone}>
-        <Button type="submit" size="lg" className="h-11 flex-1 lg:h-9 lg:flex-none" disabled={form.formState.isSubmitting || leaving}>
+        <Button type="submit" size="lg" className="h-11 lg:h-9" disabled={form.formState.isSubmitting || leaving}>
           {form.formState.isSubmitting || leaving ? <Spinner /> : null}
-          {isEdit ? "Save changes" : "Add expense"}
+          {isEdit ? "Save changes" : "Add shared expense"}
         </Button>
         {/* A link, not history.back(): opened directly, "back" would leave the app. */}
         <Button

@@ -176,10 +176,21 @@ function withDistinctSymbol(nf: Intl.NumberFormat, value: number, currency: stri
     .join("");
 }
 
+/**
+ * `minor` rounded to whole units of `currency`, the same way on both sides of zero (-₹2.50 → -₹3,
+ * like ₹2.50 → ₹3), and never -0: a small debt rounded to nothing is "₹0", not "-₹0".
+ */
+export function roundMinor(minor: number, currency: string): number {
+  const unit = 10 ** minorUnitsFor(currency);
+  return Math.sign(minor) * Math.round(Math.abs(minor) / unit) * unit || 0;
+}
+
 export function formatMoney(minor: number, currency = "INR", opts: FormatMoneyOptions = {}) {
   const { notation = "standard", trimZeros = true, signed = false, round = false } = opts;
   const decimals = minorUnitsFor(currency);
-  if (round) minor = Math.round(minor / 10 ** decimals) * 10 ** decimals;
+  // Rounding never turns money into nothing: $0.05 stays "$0.05", not "$0" (which reads as "nothing spent").
+  const tiny = minor !== 0 && Math.abs(minor) < 10 ** decimals;
+  minor = round && !tiny ? roundMinor(minor, currency) : minor || 0; // `|| 0` turns -0 into 0
   const value = fromMinor(minor, currency);
   const isWhole = minor % 10 ** decimals === 0;
   const fractionDigits = notation === "compact" ? 1 : trimZeros && isWhole ? 0 : decimals;

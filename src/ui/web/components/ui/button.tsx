@@ -10,13 +10,15 @@ const iconHitArea =
   "relative touch:after:absolute touch:after:-inset-x-0.5 touch:after:inset-y-[min(0px,calc((100%-2.75rem)/2))]"
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all select-none active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all select-none active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-60 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/80",
+        // Disabled: an empty outline with muted text, not a faded fill that reads as a broken button.
+        default: "bg-primary text-primary-foreground hover:bg-primary/80 disabled:border-input disabled:bg-transparent disabled:text-muted-foreground disabled:opacity-100",
         outline:
-          "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input/40 dark:bg-input/12 dark:hover:bg-input/20",
+          // The --input border (3:1), like the inputs beside them.
+          "border-input bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:bg-input/12 dark:hover:bg-input/20",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:
@@ -57,6 +59,12 @@ function Button({
   ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
   const classes = cn(buttonVariants({ variant, size, className }))
+  // An icon-only button shows its name on hover too (a calendar, a crown and a person-minus side by
+  // side say nothing by themselves). An explicit title wins.
+  const named = props as { "aria-label"?: string; title?: string }
+  if (size?.startsWith("icon") && named["aria-label"] && named.title === undefined) {
+    ;(props as { title?: string }).title = named["aria-label"]
+  }
 
   // A <Link>/<a> styled as a button stays a link: keep its native semantics and
   // skip Base UI's button behaviour, which would otherwise warn and stamp role="button".

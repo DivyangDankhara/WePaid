@@ -40,11 +40,14 @@ describe("amount fields", () => {
     ["100 200", "Use numbers only, like 1,250.50"],
     ["0", "Enter an amount above zero"],
     ["-5", "Enter an amount above zero"],
-    ["150000.567", "Use at most 2 decimal places"],
-    ["4111111111111111", "That amount is too large"],
-    ["90071992547410", "That amount is too large"],
   ])("rejects %j with %j", (amount, message) => {
     expect(errorFor(expenseInput, { ...expense, amount }, "amount")).toBe(message);
+  });
+
+  // Decimals and the cap depend on the currency (¥ has no decimals, and its cap is 100× the rupee
+  // figure), so the schema leaves them to the use case, which parses in the household's currency.
+  it.each(["150000.567", "4111111111111111", "90071992547410"])("leaves %j to the currency check", (amount) => {
+    expect(errorFor(expenseInput, { ...expense, amount }, "amount")).toBeUndefined();
   });
 
   it("optional amounts: blank means none, zero and junk are errors", () => {
@@ -53,7 +56,7 @@ describe("amount fields", () => {
       expect(errorFor(itemInput, { ...item, purchasePrice }, "purchasePrice")).toBeUndefined();
     }
     expect(errorFor(itemInput, { ...item, purchasePrice: "5e5" }, "purchasePrice")).toBe("Use numbers only, like 1,250.50");
-    expect(errorFor(itemInput, { ...item, purchasePrice: "99999999999999" }, "purchasePrice")).toBe("That amount is too large");
+    expect(errorFor(itemInput, { ...item, purchasePrice: "99999999999999" }, "purchasePrice")).toBeUndefined(); // the cap is the use case's
     expect(errorFor(categoryInput, { name: "Food", emoji: "🍽️", monthlyBudget: "0" }, "monthlyBudget")).toBe(
       "Enter an amount above zero, or leave it blank",
     );
@@ -90,7 +93,9 @@ describe("date fields", () => {
     it.each([
       ["1999-12-31", "Pick a date in 2000 or later"],
       ["1000-01-01", "Pick a date in 2000 or later"],
-      ["2026-09-25", "That date is in the future"],
+      // The schema's bound is loose (UTC's today + 2, the latest any zone allows); the household's
+      // own tomorrow is checked in the use case.
+      ["2026-09-26", "That date is in the future"],
       ["9999-12-31", "That date is in the future"],
       ["2026-02-30", "Enter a valid date"],
       ["23-09-2026", "Enter a valid date"],
@@ -101,9 +106,9 @@ describe("date fields", () => {
   });
 
   it("moves the upper bound with the clock, not module load", () => {
-    expect(errorFor(expenseInput, { ...expense, date: "2026-09-25" }, "date")).toBe("That date is in the future");
+    expect(errorFor(expenseInput, { ...expense, date: "2026-09-26" }, "date")).toBe("That date is in the future");
     vi.setSystemTime(new Date(2026, 8, 24, 9, 0));
-    expect(errorFor(expenseInput, { ...expense, date: "2026-09-25" }, "date")).toBeUndefined();
+    expect(errorFor(expenseInput, { ...expense, date: "2026-09-26" }, "date")).toBeUndefined();
   });
 
   it("member since uses the expense-date window", () => {
@@ -111,7 +116,7 @@ describe("date fields", () => {
       expect(errorFor(memberSinceInput, { memberSince }, "memberSince")).toBeUndefined();
     }
     expect(errorFor(memberSinceInput, { memberSince: "1999-12-31" }, "memberSince")).toBe("Pick a date in 2000 or later");
-    expect(errorFor(memberSinceInput, { memberSince: "2026-09-25" }, "memberSince")).toBe("That date is in the future");
+    expect(errorFor(memberSinceInput, { memberSince: "2026-09-26" }, "memberSince")).toBe("That date is in the future");
     expect(errorFor(memberSinceInput, { memberSince: "2026-02-30" }, "memberSince")).toBe("Enter a valid date");
     expect(errorFor(memberSinceInput, {}, "memberSince")).toBeDefined();
   });
@@ -232,5 +237,15 @@ describe("household time zone", () => {
     const none = household();
     expect(none.success && none.data.timeZone).toBeUndefined();
     expect(errorFor(householdInput, { name: "Home", currency: "INR", timeZone: "Mars/Olympus" }, "timeZone")).toMatch(/real time zone/);
+  });
+});
+
+describe("amounts the schema leaves to the currency", () => {
+  it("lets ¥100bn through the schema; the use case checks it in the household's currency", async () => {
+    const { expenseInput } = await import("./validation");
+    const base = { itemId: "i", paidByMemberId: "m", date: "2026-09-01" };
+    expect(expenseInput.safeParse({ ...base, amount: "100,000,000,000" }).success).toBe(true);
+    expect(expenseInput.safeParse({ ...base, amount: "abc" }).success).toBe(false);
+    expect(expenseInput.safeParse({ ...base, amount: "0" }).success).toBe(false);
   });
 });

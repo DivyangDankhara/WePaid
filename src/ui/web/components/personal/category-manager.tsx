@@ -37,7 +37,7 @@ import { Spinner } from "@/ui/web/components/ui/spinner";
 import type { BudgetStatus } from "@wepaid/core/domain/budget";
 import { CATEGORY_EMOJIS } from "@wepaid/core/domain/constants";
 import { currencySymbol, formatMoney, toInputValue } from "@wepaid/core/domain/money";
-import { categoryInput, type CategoryInput } from "@wepaid/core/application/validation";
+import { categoryInput, type CategoryInput, TEXT_LIMITS } from "@wepaid/core/application/validation";
 
 export type ManagedCategory = {
   id: string;
@@ -62,7 +62,7 @@ export function CategoryManager({
 }) {
   const [editing, setEditing] = useState<ManagedCategory | "new" | null>(null);
   const [pending, start] = useTransition();
-  // The dialog is opened from a row or the "New category" button, not a Trigger,
+  // The dialog is opened from a row or the "Add category" button, not a Trigger,
   // so tell it where focus goes back to when it closes.
   const returnFocus = useRef<HTMLElement | null>(null);
   const newButton = useRef<HTMLButtonElement>(null);
@@ -81,14 +81,16 @@ export function CategoryManager({
       <ItemEmoji emoji={c.emoji} size="sm" />
       <div className="min-w-0 flex-1">
         {/* Wraps instead of truncating: at 360px "Entertainment" would otherwise read "Entertai…". */}
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        {/* Phones: the amount always on its own line under the name, so rows don't jump between heights. */}
+        <div className="flex flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-x-3">
           <span className="min-w-0 text-sm font-medium break-words">{c.name}</span>
-          <span className="tnum ml-auto shrink-0 text-sm">
+          <span className="tnum shrink-0 text-sm sm:ml-auto">
             <Money minor={c.spent} currency={currency} className="font-semibold" />
             {c.monthlyBudgetMinor ? (
               <span className="text-muted-foreground">
                 {" "}
-                / <Money minor={c.monthlyBudgetMinor} currency={currency} />
+                <span aria-hidden>/</span>
+                <span className="sr-only">of</span> <Money minor={c.monthlyBudgetMinor} currency={currency} />
               </span>
             ) : null}
           </span>
@@ -99,7 +101,7 @@ export function CategoryManager({
             {/* The pace in words too, so being over budget is never shown by colour alone. */}
             <div className="mt-1 flex justify-between text-xs text-muted-foreground">
               <PaceLabel status={c.status} />
-              <span>
+              <span className="tnum">
                 {c.status.remaining >= 0
                   ? `${formatMoney(c.status.remaining, currency)} left`
                   : `${formatMoney(-c.status.remaining, currency)} over`}
@@ -108,7 +110,7 @@ export function CategoryManager({
           </>
         ) : (
           <div className="mt-1 text-xs text-muted-foreground">
-            {c.count} expense{c.count === 1 ? "" : "s"} this month · no budget
+            {c.count} expense{c.count === 1 ? "" : "s"} · no budget
           </div>
         )}
       </div>
@@ -137,7 +139,7 @@ export function CategoryManager({
           {c.isArchived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
         </Button>
         {c.isArchived && deletableIds.includes(c.id) ? (
-          <Button variant="ghost" size="icon-sm" aria-label={`Delete ${c.name}`} disabled={pending} onClick={() => setDeleting(c)}>
+          <Button variant="ghost" size="icon-sm" aria-label={`Delete ${c.name}`} disabled={pending} onClick={() => setDeleting(c)} className="text-destructive hover:text-destructive">
             <Trash2Icon />
           </Button>
         ) : null}
@@ -151,14 +153,14 @@ export function CategoryManager({
         {active.map(row)}
       </ul>
       <Button ref={newButton} variant="outline" className="self-start" onClick={(e) => open("new", e.currentTarget)}>
-        <PlusIcon data-icon="inline-start" /> New category
+        <PlusIcon data-icon="inline-start" /> Add category
       </Button>
       {archived.length ? (
         <details className="text-sm">
           <summary className="cursor-pointer text-muted-foreground select-none hover:text-foreground">
             {archived.length} archived
           </summary>
-          <ul className="mt-3 divide-y opacity-70">
+          <ul className="mt-3 divide-y">
             {archived.map(row)}
           </ul>
         </details>
@@ -198,7 +200,7 @@ export function CategoryManager({
         onOpenChange={(o) => !o && setEditing(null)}
         category={editing && editing !== "new" ? editing : undefined}
         currency={currency}
-        // Back to what opened it, or to "New category" if that is gone.
+        // Back to what opened it, or to "Add category" if that is gone.
         finalFocus={() => (returnFocus.current?.isConnected ? returnFocus.current : newButton.current)}
       />
     </div>
@@ -243,7 +245,7 @@ function CategoryDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md" finalFocus={finalFocus}>
         <DialogHeader>
-          <DialogTitle>{isEdit ? `Edit ${category.name}` : "New category"}</DialogTitle>
+          <DialogTitle>{isEdit ? `Edit ${category.name}` : "Add category"}</DialogTitle>
           <DialogDescription>A monthly budget is optional — set one and the category gets a meter.</DialogDescription>
         </DialogHeader>
         <form id="category-form" onSubmit={onSubmit} noValidate className="px-4">
@@ -264,12 +266,13 @@ function CategoryDialog({
                       invalid={!!fieldState.error}
                       describedBy="cat-emoji-hint"
                     />
+                    <FieldError errors={[fieldState.error]} />
                   </Field>
                 )}
               />
               <Field className="min-w-0 flex-1" data-invalid={!!form.formState.errors.name}>
                 <FieldLabel htmlFor="cat-name">Name</FieldLabel>
-                <Input id="cat-name" autoFocus placeholder="Coffee, Gym, Kids…" {...form.register("name")} />
+                <Input id="cat-name" maxLength={TEXT_LIMITS.categoryName} autoFocus placeholder="Coffee, Gym, Kids…" {...form.register("name")} />
                 <FieldError errors={[form.formState.errors.name]} />
               </Field>
             </div>

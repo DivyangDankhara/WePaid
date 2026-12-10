@@ -16,8 +16,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     console.error("friend request count failed", error);
     return 0;
   });
-  // Without a household you have no member name or colour: use your account name and the first colour.
-  const me = m?.member ? { displayName: m.member.displayName, color: m.member.color } : { displayName: user.user.name, color: MEMBER_COLORS[0] };
+  // Without a household you have no member name or colour: your account name and identity colour,
+  // the same you have on shared expenses (it was the first palette colour here, another colour there).
+  const me = m?.member
+    ? { displayName: m.member.displayName, color: m.member.color }
+    : await app.friends.self(user).then(
+        (self) => ({ displayName: self.name, color: self.color }),
+        () => ({ displayName: user.user.name, color: MEMBER_COLORS[0] }),
+      );
   return (
     <AppShell householdName={m?.household?.name ?? null} member={me} email={user.user.email} friendRequests={friendRequests}>
       {children}

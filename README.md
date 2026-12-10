@@ -142,13 +142,14 @@ src/infrastructure    Drizzle repositories, DB schema/client/migrations, Better 
 src/interface         transports: http/ (REST controllers + handlers), web/ (server actions, session), app.ts facade
 src/ui/web            Next.js screens, components (shadcn/Base UI), auth client, global styles
 src/integration       use-case tests against the real database and migrations
-src/app               Next.js routing only — every page/layout/route is a one-line re-export
+src/app               Next.js routing only — every page/layout/route is a one-line re-export (except the
+                      generated icon, Open Graph image and web manifest, which hold their own code)
 drizzle/              generated SQL migrations
 scripts/              seed + migrate CLIs
 e2e/                  Playwright flows (desktop + phone)
 ```
 
-Routes: `/` landing · `/login`, `/signup` · `/onboarding` create/join · `/home`, `/expenses`, `/items`, `/people`, `/profile`, `/settings` household (behind `requireMember()`) · `/me/**` personal ledger (private, by `userId`) · `/friends/**` shared with friends and groups (both work without a household) · `/api/v1/**` REST · `/api/auth/**` Better Auth.
+Routes: `/` landing · `/login`, `/signup` · `/onboarding` create/join · `/home`, `/expenses`, `/items`, `/people`, `/settings` household (behind `requireMember()`) · `/account` (the Me tab), `/profile` and `/me/**` your own: profile and personal ledger (private, by `userId`, no household needed) · `/friends/**` shared with friends and groups (both work without a household) · `/api/v1/**` REST · `/api/auth/**` Better Auth.
 
 ## Review & roadmap
 

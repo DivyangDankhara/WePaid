@@ -16,6 +16,7 @@ import { Celebration } from '@/components/onboarding/celebration';
 import { ChoiceCard } from '@/components/onboarding/choice-card';
 import { CodeDisplay, CodeInput } from '@/components/onboarding/code-boxes';
 import { Screen } from '@/components/screen';
+import { Problem } from '@/components/states';
 import { AppText } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { api, fieldErrorsOf, messageFor } from '@/lib/api';
@@ -220,7 +221,7 @@ function CreateStep({ onBack, onCreated }: { onBack: () => void; onCreated: (hou
         </AppText>
       </View>
       <Field label="Household name" value={name} onChangeText={setName} placeholder="e.g. 12B Rosewood, The Sharmas" autoFocus error={errors.name} />
-      <View style={styles.group} accessibilityRole="radiogroup" accessibilityLabel="Currency">
+      <View style={styles.group} role="radiogroup" aria-label="Currency">
         <AppText variant="label">Currency</AppText>
         <View style={styles.chips}>
           {CURRENCIES.map((c) => {
@@ -240,11 +241,7 @@ function CreateStep({ onBack, onCreated }: { onBack: () => void; onCreated: (hou
           Every amount uses this currency. “Today” follows {zoneLabel}, this phone’s time zone.
         </AppText>
       </View>
-      {problem && !Object.values(errors).some(Boolean) ? (
-        <AppText variant="muted" tone="destructive">
-          {problem}
-        </AppText>
-      ) : null}
+      <Problem>{problem && !Object.values(errors).some(Boolean) ? problem : null}</Problem>
       <Button title="Create household" variant="brand" onPress={submit} loading={busy} />
     </>
   );

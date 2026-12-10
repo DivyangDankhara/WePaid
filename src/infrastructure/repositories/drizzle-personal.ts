@@ -102,7 +102,7 @@ export const drizzlePersonal: PersonalRepository = {
   listExpenses(userId, f = {}) {
     return db.query.personalExpenses.findMany({
       where: conditions(userId, f),
-      orderBy: [desc(schema.personalExpenses.date), desc(schema.personalExpenses.createdAt)],
+      orderBy: [desc(schema.personalExpenses.date), desc(schema.personalExpenses.createdAt), desc(schema.personalExpenses.id)],
       limit: f.limit ?? 200,
       offset: f.offset ?? 0,
       with: { category: { columns: { id: true, name: true, emoji: true } } },

@@ -1,6 +1,6 @@
 # Weekly update PRs for the web app's npm packages and for the CI actions.
-# apps/mobile is left out: its versions are pinned by the Expo SDK and move with
-# an SDK upgrade (docs/mobile.md), not package by package. Security alerts and
+# apps/mobile gets security updates only: its versions are pinned by the Expo SDK and move
+# with an SDK upgrade (docs/mobile.md), not package by package. Security alerts and
 # security-update PRs come from the repository's Code security settings.
 version: 2
 updates:
@@ -23,6 +23,14 @@ updates:
       # (Dec 2026). Stay on the last 9.x until they do.
       - dependency-name: eslint
         update-types: [version-update:semver-major]
+
+  # apps/mobile: security updates only (a limit of 0 turns off routine version PRs). Everything else
+  # moves with an Expo SDK upgrade.
+  - package-ecosystem: npm
+    directory: /apps/mobile
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
 
   - package-ecosystem: github-actions
     directory: /

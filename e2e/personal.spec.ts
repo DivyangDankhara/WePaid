@@ -4,7 +4,7 @@ test.describe.configure({ mode: "serial" });
 
 test("personal dashboard shows my spend, budget pacing and categories", async ({ page }) => {
   await page.goto("/me");
-  await expect(page.getByText(/Your spending ·/)).toBeVisible();
+  await expect(page.getByText(/^Your spending · \S+ \d{4}$/)).toBeVisible();
   await expect(page.getByRole("meter").first()).toBeVisible();
   await expect(page.getByText("By category")).toBeVisible();
   await expect(page.getByText("Paid for the household")).toBeVisible();
@@ -52,7 +52,7 @@ test("add, edit and delete a personal expense; it never reaches the household le
 
 test("categories: create with a budget, see its meter, archive it", async ({ page }) => {
   await page.goto("/me/categories");
-  await page.getByRole("button", { name: "New category" }).click();
+  await page.getByRole("button", { name: "Add category" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name").fill("E2E Coffee");
   await dialog.getByLabel("Monthly budget").fill("1500");

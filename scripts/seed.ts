@@ -266,7 +266,7 @@ async function main() {
     )
     .returning();
 
-  const today = todayISO();
+  const today = todayISO(new Date(), "Asia/Kolkata"); // the demo household's zone, not the machine's
   const months = lastNMonthKeys(12);
   const rows: (typeof schema.expenses.$inferInsert)[] = [];
 

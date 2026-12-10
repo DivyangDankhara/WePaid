@@ -12,7 +12,7 @@ export default async function NewItemPage({ searchParams }: { searchParams: Prom
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-6 py-4">
       <PageHeader
-        title="Add an item"
+        title="Add item"
         description={
           then ? "Expenses belong to an item — a car, the kitchen, an appliance. Add it, then the expense." : "Something the household shares and spends on."
         }

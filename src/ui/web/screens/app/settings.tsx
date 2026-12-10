@@ -6,7 +6,7 @@ import { SectionCard } from "@/ui/web/components/app/section-card";
 import { LeaveHousehold } from "@/ui/web/components/profile/leave-household";
 import { HouseholdForm, InviteCode, MembersList, type SettingsMember } from "@/ui/web/components/settings/settings-forms";
 import { Button } from "@/ui/web/components/ui/button";
-import { toISODate } from "@wepaid/core/domain/dates";
+import { todayISO } from "@wepaid/core/domain/dates";
 import { app } from "@/interface/app";
 import { requireMember } from "@/interface/web/session";
 
@@ -33,9 +33,9 @@ export default async function SettingsPage() {
       role: m.role,
       // Emails are for the owner, who manages membership; members see names only.
       email: isOwner ? m.email : null,
-      since: own[0]?.startDate ?? toISODate(m.joinedAt),
+      since: own[0]?.startDate ?? todayISO(m.joinedAt, household.timeZone),
       sinceLimit: own[0]?.endDate ?? own[1]?.startDate ?? null,
-      leftOn: m.leftAt ? (own.at(-1)?.endDate ?? toISODate(m.leftAt)) : null,
+      leftOn: m.leftAt ? (own.at(-1)?.endDate ?? todayISO(m.leftAt, household.timeZone)) : null,
       isMe: m.id === member.id,
     };
   };
@@ -52,7 +52,7 @@ export default async function SettingsPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
         <SectionCard title="Household" description={isOwner ? "Name, currency and time zone" : "Name, currency and time zone (owner only)"}>
           <HouseholdForm
             name={household.name}
@@ -70,22 +70,22 @@ export default async function SettingsPage() {
 
         <SectionCard
           title="Members"
-          description={`${active.length} active${departed.length ? ` · ${departed.length} left` : ""}`}
-          className="lg:col-span-2"
+          description={`${active.length} active${departed.length ? ` · ${departed.length} former` : ""}`}
+          className="md:col-span-2"
         >
           <div id="members" />
           <MembersList members={active.map(toRow)} isOwner={isOwner} />
           {departed.length ? (
             <details className="mt-4 text-sm">
               <summary className="cursor-pointer text-muted-foreground select-none hover:text-foreground">Former members</summary>
-              <div className="mt-3 opacity-70">
+              <div className="mt-3">
                 <MembersList members={departed.map(toRow)} isOwner={false} canEditSince={isOwner} />
               </div>
             </details>
           ) : null}
         </SectionCard>
 
-        <SectionCard title="Leave this household" className="lg:col-span-2">
+        <SectionCard title="Leave this household" className="md:col-span-2">
           <LeaveHousehold householdName={household.name} isOwner={isOwner} othersCount={active.length - 1} />
         </SectionCard>
       </div>

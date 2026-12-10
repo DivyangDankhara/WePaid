@@ -95,9 +95,12 @@ describe("dates", () => {
     expect(addDaysISO("2026-01-01", -1)).toBe("2025-12-31");
     expect(addDaysISO("2026-03-29", 1)).toBe("2026-03-30"); // EU DST switch
   });
-  it("latestEntryDateISO is tomorrow on the local calendar", () => {
-    expect(latestEntryDateISO(new Date(2026, 8, 23, 0, 5))).toBe("2026-09-24");
-    expect(latestEntryDateISO(new Date(2026, 11, 31, 23, 59))).toBe("2027-01-01");
+  it("latestEntryDateISO is tomorrow in the ledger's zone, or UTC's today + 2 without one", () => {
+    const at = new Date(Date.UTC(2026, 8, 22, 20, 0)); // 22 Sep 20:00 UTC = 23 Sep 01:30 in India
+    expect(latestEntryDateISO(at, "Asia/Kolkata")).toBe("2026-09-24");
+    expect(latestEntryDateISO(at, "America/New_York")).toBe("2026-09-23");
+    expect(latestEntryDateISO(at)).toBe("2026-09-24");
+    expect(latestEntryDateISO(new Date(Date.UTC(2026, 11, 31, 12)), "Asia/Kolkata")).toBe("2027-01-01");
   });
   it("validates month keys", () => {
     expect(isValidMonthKey("2026-09")).toBe(true);
@@ -108,7 +111,20 @@ describe("dates", () => {
     const now = new Date(2026, 8, 21);
     expect(relativeDay("2026-09-21", now)).toBe("Today");
     expect(relativeDay("2026-09-20", now)).toBe("Yesterday");
-    expect(relativeDay("2026-09-01", now)).toMatch(/^1 Sept?$/);
+    expect(relativeDay("2026-09-01", now)).toBe("1 Sep");
     expect(relativeDay("2025-12-25", now)).toBe("25 Dec 2025");
+  });
+});
+
+describe("time zone names", () => {
+  it("stores the proper name whatever the letter case, through the alias map", async () => {
+    const { canonicalTimeZone } = await import("./dates");
+    expect(canonicalTimeZone("asia/calcutta")).toBe("Asia/Kolkata");
+    expect(canonicalTimeZone("europe/london")).toBe("Europe/London");
+  });
+  it("refuses offsets and abbreviations", async () => {
+    const { isValidTimeZone } = await import("./dates");
+    for (const z of ["+05:30", "EST", "IST", "GMT+5"]) expect(isValidTimeZone(z), z).toBe(false);
+    for (const z of ["UTC", "Asia/Kolkata", "America/Argentina/Buenos_Aires", "Etc/GMT+5"]) expect(isValidTimeZone(z), z).toBe(true);
   });
 });

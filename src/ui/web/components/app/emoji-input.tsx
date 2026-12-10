@@ -1,5 +1,6 @@
 "use client";
 
+import { isEmoji } from "@wepaid/core/domain/text";
 import { cn } from "cn";
 
 /** The last user-perceived character, so typing a new emoji replaces the old one. */
@@ -39,7 +40,12 @@ export function EmojiInput({
     <input
       id={id}
       value={value}
-      onChange={(e) => onChange(lastGrapheme(e.target.value))}
+      onChange={(e) => {
+        // Only an emoji replaces the icon: a letter typed into the tile is ignored (it isn't an icon),
+        // and deleting it clears the field so the form can say an icon is needed.
+        const next = lastGrapheme(e.target.value);
+        if (next === "" || isEmoji(next)) onChange(next);
+      }}
       onFocus={(e) => e.currentTarget.select()}
       onBlur={onBlur}
       autoComplete="off"

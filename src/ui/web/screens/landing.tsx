@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { Landing } from "@/ui/web/components/landing/landing";
-import { getMembership } from "@/interface/web/session";
 
 export const metadata: Metadata = {
   title: "WePaid — who paid for the car this year?",
@@ -14,10 +12,10 @@ export const metadata: Metadata = {
   },
 };
 
-/** Marketing page for visitors; signed-in members go straight to their dashboard. */
-export default async function RootPage() {
-  const m = await getMembership();
-  if (m?.member) redirect("/home");
-  if (m) redirect("/onboarding");
+/**
+ * Marketing page for visitors. Static: it reads no cookie, so it is built once and cached. Someone
+ * signed in never gets here, because src/proxy.ts sends a visit with a session cookie to /home.
+ */
+export default function RootPage() {
   return <Landing />;
 }

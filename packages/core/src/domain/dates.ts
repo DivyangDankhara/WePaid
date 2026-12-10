@@ -39,11 +39,23 @@ const ZONE_ALIASES: Record<string, string> = {
 
 /** The current IANA name for `timeZone` ("Asia/Calcutta" → "Asia/Kolkata"); other names unchanged. */
 export function canonicalTimeZone(timeZone: string): string {
-  return ZONE_ALIASES[timeZone] ?? timeZone;
+  // Intl accepts any letter case ("asia/calcutta"); its resolved name has the proper one.
+  let resolved = timeZone;
+  try {
+    resolved = new Intl.DateTimeFormat("en-US", { timeZone }).resolvedOptions().timeZone;
+  } catch {
+    /* not a zone: validation rejects it */
+  }
+  return ZONE_ALIASES[resolved] ?? resolved;
 }
 
-/** Whether this runtime recognises `timeZone` as an IANA zone name. */
+/**
+ * Whether `timeZone` is an IANA zone name ("Region/City", or "UTC"). Intl also takes offsets
+ * ("+05:30") and abbreviations ("EST"); those are refused: an offset ignores daylight saving, and an
+ * abbreviation means different places to different people.
+ */
 export function isValidTimeZone(timeZone: string): boolean {
+  if (timeZone !== "UTC" && !/^[A-Za-z]+(?:\/[A-Za-z0-9_+-]+)+$/.test(timeZone)) return false;
   try {
     new Intl.DateTimeFormat("en-US", { timeZone });
     return true;
@@ -60,11 +72,12 @@ export function addDaysISO(iso: string, days: number): string {
 }
 
 /**
- * The latest date anyone may enter: tomorrow on the server's calendar. The
- * extra day lets someone east of the server's time zone enter their "today".
+ * The latest date anyone may enter: tomorrow in `timeZone` (a household's or a person's ledger).
+ * Without a zone, the latest any zone could allow, UTC's today + 2 (UTC+14 is a day ahead): the
+ * loose check a schema can make before it knows whose ledger the date is for.
  */
-export function latestEntryDateISO(now = new Date()): string {
-  return addDaysISO(todayISO(now), 1);
+export function latestEntryDateISO(now = new Date(), timeZone?: string): string {
+  return timeZone ? addDaysISO(todayISO(now, timeZone), 1) : addDaysISO(todayISO(now, "UTC"), 2);
 }
 
 /** "2026-09-21" → "2026-09" */
@@ -104,7 +117,20 @@ export function shiftMonthKey(key: string, delta: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
 }
 
-/** Whole months between two ISO dates, minimum 1 (so ₹/month never divides by 0). */
+/**
+ * Months elapsed between two ISO dates (both days counted), as a fraction, minimum 1, so ₹/month
+ * never divides by 0. Elapsed, not calendar months touched: buying on 30 November instead of
+ * 1 December no longer doubles the count and halves the monthly figure.
+ */
+export function monthsElapsed(fromISO: string, toISO: string): number {
+  const days = (Date.parse(`${toISO}T00:00:00Z`) - Date.parse(`${fromISO}T00:00:00Z`)) / 86_400_000 + 1;
+  return Math.max(1, days / AVERAGE_MONTH_DAYS);
+}
+
+/** 365.25 / 12. */
+const AVERAGE_MONTH_DAYS = 30.4375;
+
+/** Calendar months touched between two ISO dates, inclusive, minimum 1. */
 export function monthsBetween(fromISO: string, toISO: string): number {
   const [fy, fm] = fromISO.split("-").map(Number);
   const [ty, tm] = toISO.split("-").map(Number);
@@ -125,10 +151,12 @@ export function isValidISODate(s: string): boolean {
 
 // --- display -----------------------------------------------------------------
 
-const dayFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
-const dayYearFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
-const monthFmt = new Intl.DateTimeFormat("en-GB", { month: "short" });
-const monthYearFmt = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric" });
+/**
+ * Short months from a fixed table, not Intl: en-GB writes September "Sept" among three-letter
+ * months, and runtimes (Node, Hermes, browsers) disagree. Same in every app and every year.
+ */
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const shortMonth = (iso: string) => SHORT_MONTHS[Number(iso.slice(5, 7)) - 1];
 const longMonthYearFmt = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" });
 
 function parseLocal(iso: string): Date {
@@ -137,19 +165,22 @@ function parseLocal(iso: string): Date {
 }
 
 /** "2026-09-21" → "21 Sep" (or "21 Sep 2025" if not the current year). */
-export function formatDate(iso: string, now = new Date()): string {
-  const d = parseLocal(iso);
-  return d.getFullYear() === now.getFullYear() ? dayFmt.format(d) : dayYearFmt.format(d);
+/** The current year where it matters: in `timeZone` when given (a household's), else this runtime's. */
+const currentYear = (now: Date, timeZone?: string) => (timeZone ? todayISO(now, timeZone).slice(0, 4) : String(now.getFullYear()));
+
+export function formatDate(iso: string, now = new Date(), timeZone?: string): string {
+  const day = `${Number(iso.slice(8, 10))} ${shortMonth(iso)}`;
+  return iso.slice(0, 4) === currentYear(now, timeZone) ? day : `${day} ${iso.slice(0, 4)}`;
 }
 
+/** "2026-09-21" → "21 Sep 2026", whatever the year. */
 export function formatDateFull(iso: string): string {
-  return dayYearFmt.format(parseLocal(iso));
+  return `${Number(iso.slice(8, 10))} ${shortMonth(iso)} ${iso.slice(0, 4)}`;
 }
 
 /** "2026-09" → "Sep" or "Sep 2025" if not the current year. */
-export function formatMonth(key: string, now = new Date()): string {
-  const d = parseLocal(key);
-  return d.getFullYear() === now.getFullYear() ? monthFmt.format(d) : monthYearFmt.format(d);
+export function formatMonth(key: string, now = new Date(), timeZone?: string): string {
+  return key.slice(0, 4) === currentYear(now, timeZone) ? shortMonth(key) : `${shortMonth(key)} ${key.slice(0, 4)}`;
 }
 
 export function formatMonthLong(key: string): string {
@@ -164,5 +195,5 @@ export function relativeDay(iso: string, now = new Date(), timeZone?: string): s
   const today = todayISO(now, timeZone);
   if (iso === today) return "Today";
   if (iso === addDaysISO(today, -1)) return "Yesterday";
-  return formatDate(iso, now);
+  return formatDate(iso, now, timeZone);
 }
