@@ -7,7 +7,7 @@ import { requireUser } from "@/interface/web/session";
 import { MemberAvatar } from "@/ui/web/components/app/member-avatar";
 import { SectionCard } from "@/ui/web/components/app/section-card";
 import { BalanceSentence } from "@/ui/web/components/friends/balance";
-import { RemoveFriendButton, SettleUpForm } from "@/ui/web/components/friends/friend-forms";
+import { RemoveFriendButton, SendFriendRequestButton, SettleUpForm } from "@/ui/web/components/friends/friend-forms";
 import { SharedActivityList } from "@/ui/web/components/friends/shared-expense-list";
 import { Badge } from "@/ui/web/components/ui/badge";
 import { Button } from "@/ui/web/components/ui/button";
@@ -94,7 +94,11 @@ export default async function FriendDetailPage({
                 <p className="text-sm text-muted-foreground">
                   Removing {friend.name} keeps your shared history, but they leave your friends list. You have to be square first.
                 </p>
-                <RemoveFriendButton friendshipId={friendship.friendshipId} name={friend.name} />
+                <RemoveFriendButton
+                  friendshipId={friendship.friendshipId}
+                  name={friend.name}
+                  blockedReason={balances.length ? `Settle up with ${friend.name} first: there is still money between you.` : undefined}
+                />
               </div>
             </SectionCard>
           ) : friend.viaHousehold ? (
@@ -102,10 +106,13 @@ export default async function FriendDetailPage({
               {friend.name} is in your household, so they are always available for a shared expense.
             </p>
           ) : !canShare ? (
-            <p className="text-sm text-muted-foreground">
-              You are not friends with {friend.name}, but you share history, so you can still see and settle what is between you. Add them as a
-              friend to split something new.
-            </p>
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-muted-foreground">
+                You are not friends with {friend.name}, but you share history, so you can still see and settle what is between you. Add them as a
+                friend to split something new.
+              </p>
+              <SendFriendRequestButton userId={friend.userId} name={friend.name} />
+            </div>
           ) : null}
         </div>
       </div>

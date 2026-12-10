@@ -17,7 +17,7 @@ import { Textarea } from "@/ui/web/components/ui/textarea";
 import { useToday } from "@/ui/web/lib/use-today";
 import { todayISO } from "@wepaid/core/domain/dates";
 import { currencySymbol, formatMoney, toInputValue, toMinor } from "@wepaid/core/domain/money";
-import { personalExpenseInput, type PersonalExpenseInput } from "@wepaid/core/application/validation";
+import { personalExpenseInput, type PersonalExpenseInput, TEXT_LIMITS } from "@wepaid/core/application/validation";
 import { runAction } from "@/ui/web/lib/run-action";
 
 export type FormCategory = { id: string; name: string; emoji: string; isArchived: boolean };
@@ -197,7 +197,7 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
                         c.isArchived && "opacity-60",
                       )}
                     >
-                      <span className="text-2xl leading-none">{c.emoji}</span>
+                      <span aria-hidden className="text-2xl leading-none">{c.emoji}</span>
                       <span className="line-clamp-2 w-full break-words">{c.name}</span>
                     </button>
                   );
@@ -212,7 +212,7 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
           <FieldLabel htmlFor="p-label">
             What was it? <span className="font-normal text-muted-foreground">(optional)</span>
           </FieldLabel>
-          <Input id="p-label" placeholder="Swiggy, Metro, Netflix…" autoComplete="off" {...form.register("label")} />
+          <Input id="p-label" maxLength={TEXT_LIMITS.label} placeholder="Swiggy, Metro, Netflix…" autoComplete="off" {...form.register("label")} />
           {suggestions.length ? (
             <div className="flex flex-wrap gap-1.5 pt-1">
               {suggestions.map((s) => {
@@ -221,6 +221,7 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
                   <button
                     key={s}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => form.setValue("label", active ? "" : s, { shouldDirty: true })}
                     className={cn(
                       "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors touch:min-h-11 touch:px-3.5",
@@ -245,7 +246,7 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
         {showNote ? (
           <Field data-invalid={!!form.formState.errors.note}>
             <FieldLabel htmlFor="p-note">Note</FieldLabel>
-            <Textarea id="p-note" rows={2} {...form.register("note")} />
+            <Textarea id="p-note" maxLength={TEXT_LIMITS.note} rows={2} {...form.register("note")} />
             <FieldError errors={[form.formState.errors.note]} />
           </Field>
         ) : (

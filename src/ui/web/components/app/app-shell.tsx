@@ -24,7 +24,8 @@ export function AppShell({
 }) {
   const hasHousehold = householdName !== null;
   return (
-    <div className="flex min-h-dvh w-full">
+    // The badge's count, for pages that know a fresher one (see SyncRequestBadge).
+    <div className="flex min-h-dvh w-full" data-friend-requests={friendRequests}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-[calc(var(--safe-top)+0.5rem)] focus:left-[max(0.5rem,var(--safe-left))] focus:z-50 focus:rounded-lg focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:shadow-md focus:ring-1 focus:ring-foreground/10"

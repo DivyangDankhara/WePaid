@@ -57,6 +57,12 @@ function Button({
   ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
   const classes = cn(buttonVariants({ variant, size, className }))
+  // An icon-only button shows its name on hover too (a calendar, a crown and a person-minus side by
+  // side say nothing by themselves). An explicit title wins.
+  const named = props as { "aria-label"?: string; title?: string }
+  if (size?.startsWith("icon") && named["aria-label"] && named.title === undefined) {
+    ;(props as { title?: string }).title = named["aria-label"]
+  }
 
   // A <Link>/<a> styled as a button stays a link: keep its native semantics and
   // skip Base UI's button behaviour, which would otherwise warn and stamp role="button".

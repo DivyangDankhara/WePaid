@@ -85,10 +85,12 @@ export function PersonalExpenseList({ expenses, categories, labelSuggestions, cu
         {groups.map((g) => (
           <section key={g.date}>
             <header className="flex items-baseline justify-between px-1 pb-1.5 text-xs text-muted-foreground">
-              <span className="font-medium">{relativeDay(g.date, undefined, timeZone)}</span>
+              <h3 id={`pday-${g.date}`} className="font-medium">
+                {relativeDay(g.date, undefined, timeZone)}
+              </h3>
               <Money minor={g.total} currency={currency} />
             </header>
-            <ul className="divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+            <ul aria-labelledby={`pday-${g.date}`} className="divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
               {g.rows.map((e) => (
                 <li key={e.id}>
                   <button

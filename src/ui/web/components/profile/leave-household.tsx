@@ -62,7 +62,8 @@ export function LeaveHousehold({ householdName, isOwner, othersCount }: Props) {
       </p>
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogTrigger render={<Button variant="destructive" className="self-start" disabled={pending} />}>
-          <LogOutIcon data-icon="inline-start" /> Leave {householdName}
+          {/* The name is in the dialog: on the button a long one broke the layout at 360px. */}
+          <LogOutIcon data-icon="inline-start" /> Leave household
         </AlertDialogTrigger>
         <AlertDialogContent>
           <AlertDialogHeader>

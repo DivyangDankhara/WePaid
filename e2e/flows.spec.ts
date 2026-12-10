@@ -196,7 +196,7 @@ test("a new user joins via invite code; a wrong code is rejected", async ({ brow
   await p2.getByRole("button", { name: "Change password" }).click();
   await expect(p2.getByText(/Password changed/)).toBeVisible();
 
-  await p2.getByRole("button", { name: /^Leave 12B Rosewood/ }).click();
+  await p2.getByRole("button", { name: "Leave household" }).first().click();
   await p2.getByRole("alertdialog").getByRole("button", { name: "Leave household" }).click();
   await p2.waitForURL("**/onboarding");
   await expect(p2.getByText("Join with a code")).toBeVisible();
@@ -205,7 +205,8 @@ test("a new user joins via invite code; a wrong code is rejected", async ({ brow
   await p2.getByRole("link", { name: "Your own money" }).click();
   await p2.waitForURL("**/me");
   await expect(p2.getByText(/^Your spending · \S+ \d{4}$/)).toBeVisible();
-  await expect(p2.getByText("Paid for the household")).toBeVisible(); // the household they were in still counts
+  // They paid nothing for the household they left, so there is no tile for it (it would read "₹0").
+  await expect(p2.getByText(/^Paid for /)).toHaveCount(0);
   await expect(p2.getByText("No household").first()).toBeVisible();
   await p2.goto("/friends");
   await expect(p2.getByRole("heading", { name: "Shared with people, not the house" })).toBeVisible();

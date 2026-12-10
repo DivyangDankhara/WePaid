@@ -292,7 +292,7 @@ GET    /api/v1/me/labels                  → { [categoryId]: string[] }
 GET    /api/v1/me/summary?month=YYYY-MM
        → { currency, month, today, monthTotal, lastMonth, lastMonthTotal, allTimeCount,
            overall: BudgetStatus, categories: [{ id, name, emoji, isArchived, monthlyBudgetMinor, spent, count, status: BudgetStatus|null }],
-           series, paidForHousehold, householdCurrency, timeZone }
+           series, paidForHousehold, householdCurrency, householdName, householdLeft, timeZone }
 ```
 
 `BudgetStatus = { budget, spent, remaining, ratio, daysInMonth, daysElapsed, daysLeft, perDayLeft, projected, pace: "under"|"watch"|"over" }`.

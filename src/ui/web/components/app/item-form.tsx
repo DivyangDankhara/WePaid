@@ -21,7 +21,7 @@ import { Textarea } from "@/ui/web/components/ui/textarea";
 import { useToday } from "@/ui/web/lib/use-today";
 import { ITEM_CATEGORIES, ITEM_CATEGORY_META, ITEM_EMOJIS, type ItemCategory } from "@wepaid/core/domain/constants";
 import { currencySymbol, toInputValue } from "@wepaid/core/domain/money";
-import { itemInput, type ItemInput } from "@wepaid/core/application/validation";
+import { itemInput, type ItemInput, TEXT_LIMITS } from "@wepaid/core/application/validation";
 import { runAction } from "@/ui/web/lib/run-action";
 
 export type ExistingItem = {
@@ -128,12 +128,13 @@ export function ItemForm({
                   invalid={!!fieldState.error}
                   describedBy="emoji-hint"
                 />
+                <FieldError errors={[fieldState.error]} />
               </Field>
             )}
           />
           <Field data-invalid={!!form.formState.errors.name} className="min-w-0 flex-1">
             <FieldLabel htmlFor="name">Name</FieldLabel>
-            <Input id="name" placeholder="Car, Kitchen, Washing machine…" autoFocus={!isEdit} {...registerWithDefault(form, "name")} />
+            <Input id="name" maxLength={TEXT_LIMITS.name} placeholder="Car, Kitchen, Washing machine…" autoFocus={!isEdit} {...registerWithDefault(form, "name")} />
             <FieldError errors={[form.formState.errors.name]} />
           </Field>
         </div>
@@ -211,7 +212,7 @@ export function ItemForm({
             <FieldDescription className="-mt-3">Both optional. Together they turn running costs into a cost-of-ownership figure.</FieldDescription>
             <Field data-invalid={!!form.formState.errors.notes}>
               <FieldLabel htmlFor="notes">Notes</FieldLabel>
-              <Textarea id="notes" rows={2} placeholder="Registration number, model, warranty ends…" {...registerWithDefault(form, "notes")} />
+              <Textarea id="notes" maxLength={TEXT_LIMITS.note} rows={2} placeholder="Registration number, model, warranty ends…" {...registerWithDefault(form, "notes")} />
               <FieldError errors={[form.formState.errors.notes]} />
             </Field>
           </>

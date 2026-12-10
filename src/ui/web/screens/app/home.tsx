@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRightIcon, BoxesIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, UsersIcon, WalletIcon } from "lucide-react";
 import { BarList } from "@/ui/web/components/app/bar-list";
@@ -15,6 +16,8 @@ import { formatMonth, formatMonthLong, isValidMonthKey, shiftMonthKey } from "@w
 import { formatMoney } from "@wepaid/core/domain/money";
 import { requireMemberWithPersonal } from "@/interface/web/session";
 import { app } from "@/interface/app";
+
+export const metadata: Metadata = { title: "Home" };
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ month?: string | string[] }> }) {
   const ctx = await requireMemberWithPersonal();

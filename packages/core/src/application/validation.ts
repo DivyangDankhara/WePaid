@@ -66,6 +66,12 @@ const optionalAmount = z
     if (message) ctx.addIssue({ code: "custom", message });
   });
 
+/**
+ * The length limits, one place: the schemas below and the inputs' `maxLength` (so a field stops at
+ * the limit instead of failing on submit). Labels are 60 in every ledger.
+ */
+export const TEXT_LIMITS = { name: 60, categoryName: 40, label: 60, note: 500, settlementNote: 200 } as const;
+
 /** Text as typed, cleaned first (NFC, no invisible or control characters; see domain/text). */
 const text = (opts?: { multiline?: boolean }) => z.string().overwrite((v) => cleanText(v, opts));
 
@@ -80,8 +86,8 @@ export const expenseInput = z.object({
   paidByMemberId: z.string().min(1, "Who paid?"),
   amount: amountString,
   date: entryDate,
-  label: optionalText(40),
-  note: optionalText(500, { multiline: true }),
+  label: optionalText(TEXT_LIMITS.label),
+  note: optionalText(TEXT_LIMITS.note, { multiline: true }),
   /**
    * Who the expense was for. Omit (or send every active member) for the normal
    * case — the whole household — which stores no participant rows.
@@ -103,7 +109,7 @@ export const itemInput = z.object({
       const message = v ? dateIssue(v, EARLIEST_PURCHASE_DATE) : null;
       if (message) ctx.addIssue({ code: "custom", message });
     }),
-  notes: optionalText(500, { multiline: true }),
+  notes: optionalText(TEXT_LIMITS.note, { multiline: true }),
 });
 export type ItemInput = z.input<typeof itemInput>;
 
@@ -208,8 +214,8 @@ export const personalExpenseInput = z.object({
   categoryId: z.string().min(1, "Pick a category"),
   amount: amountString,
   date: entryDate,
-  label: optionalText(60),
-  note: optionalText(500, { multiline: true }),
+  label: optionalText(TEXT_LIMITS.label),
+  note: optionalText(TEXT_LIMITS.note, { multiline: true }),
 });
 export type PersonalExpenseInput = z.input<typeof personalExpenseInput>;
 
@@ -260,8 +266,8 @@ export const sharedExpenseInput = z.object({
   amount: amountString,
   currency: currencyCode,
   date: entryDate,
-  label: optionalText(40),
-  note: optionalText(500, { multiline: true }),
+  label: optionalText(TEXT_LIMITS.label),
+  note: optionalText(TEXT_LIMITS.note, { multiline: true }),
   splitMode: z.enum(SPLIT_MODES),
   participants: z.array(participantInput).min(2, "Pick at least one other person").max(50, "That is a lot of people"),
 });
@@ -275,7 +281,7 @@ export const settlementInput = z.object({
   amount: amountString,
   currency: currencyCode,
   date: entryDate,
-  note: optionalText(200, { multiline: true }),
+  note: optionalText(TEXT_LIMITS.settlementNote, { multiline: true }),
 });
 export type SettlementInput = z.input<typeof settlementInput>;
 

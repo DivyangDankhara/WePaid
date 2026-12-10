@@ -268,6 +268,9 @@ export type PersonalSummary = {
    */
   paidForHousehold: number;
   householdCurrency: string | null;
+  /** The household those figures are for, and whether you have left it (it is then the last one you were in). */
+  householdName: string | null;
+  householdLeft: boolean;
   /** The zone "today" follows: the current household's, else the last one's, else the default. */
   timeZone: string;
 };
@@ -527,6 +530,8 @@ export function createSummaryUseCases(repos: Repositories) {
       series: monthlySeries(rows, 12, month),
       paidForHousehold: sumMinor(paidInHouseholds.map((a) => ({ amountMinor: a.total }))),
       householdCurrency,
+      householdName: current?.household.name ?? null,
+      householdLeft: !!current?.leftAt,
       timeZone: zone,
     };
   }

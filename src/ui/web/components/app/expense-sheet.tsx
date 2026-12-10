@@ -30,10 +30,12 @@ type Props = {
   members: FormMember[];
   labelSuggestions: Record<string, string[]>;
   currency: string;
+  /** The household's zone, for the form's "today". */
+  timeZone?: string;
   currentMemberId: string;
 };
 
-export function ExpenseSheet({ expense, onOpenChange, items, members, labelSuggestions, currency, currentMemberId }: Props) {
+export function ExpenseSheet({ expense, onOpenChange, items, members, labelSuggestions, currency, timeZone, currentMemberId }: Props) {
   const [deleting, startDelete] = useTransition();
   const [confirmOpen, setConfirmOpen] = useState(false);
   // Open on the title, not the amount: tapping a row to look at it shouldn't pop the keyboard.
@@ -77,6 +79,7 @@ export function ExpenseSheet({ expense, onOpenChange, items, members, labelSugge
                 members={members}
                 labelSuggestions={labelSuggestions}
                 currency={currency}
+                timeZone={timeZone}
                 currentMemberId={currentMemberId}
                 onDone={close}
                 onDirtyChange={(d) => {

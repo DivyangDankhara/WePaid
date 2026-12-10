@@ -37,7 +37,7 @@ import { Spinner } from "@/ui/web/components/ui/spinner";
 import type { BudgetStatus } from "@wepaid/core/domain/budget";
 import { CATEGORY_EMOJIS } from "@wepaid/core/domain/constants";
 import { currencySymbol, formatMoney, toInputValue } from "@wepaid/core/domain/money";
-import { categoryInput, type CategoryInput } from "@wepaid/core/application/validation";
+import { categoryInput, type CategoryInput, TEXT_LIMITS } from "@wepaid/core/application/validation";
 
 export type ManagedCategory = {
   id: string;
@@ -264,12 +264,13 @@ function CategoryDialog({
                       invalid={!!fieldState.error}
                       describedBy="cat-emoji-hint"
                     />
+                    <FieldError errors={[fieldState.error]} />
                   </Field>
                 )}
               />
               <Field className="min-w-0 flex-1" data-invalid={!!form.formState.errors.name}>
                 <FieldLabel htmlFor="cat-name">Name</FieldLabel>
-                <Input id="cat-name" autoFocus placeholder="Coffee, Gym, Kids…" {...form.register("name")} />
+                <Input id="cat-name" maxLength={TEXT_LIMITS.categoryName} autoFocus placeholder="Coffee, Gym, Kids…" {...form.register("name")} />
                 <FieldError errors={[form.formState.errors.name]} />
               </Field>
             </div>

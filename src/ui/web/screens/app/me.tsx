@@ -80,13 +80,14 @@ export default async function PersonalDashboardPage() {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatTile label="Last month" value={formatMoney(lastMonthTotal, currency, { round: true })} hint={formatMonth(lastMonth)} />
-        {/* Never in a household: nothing paid for one, so no household tiles. After leaving, the last one counts. */}
-        {householdCurrency !== null ? (
+        {/* Never in a household: nothing paid for one, so no household tiles. After leaving, only while the
+            month still has something paid for it, and named as the household you left. */}
+        {householdCurrency !== null && !(s.householdLeft && paidForHousehold === 0) ? (
           <>
             <StatTile
-              label="Paid for the household"
+              label={s.householdLeft ? `Paid for ${s.householdName ?? "your old household"}` : "Paid for the household"}
               value={formatMoney(paidForHousehold, householdCurrency, { round: true })}
-              hint={`${formatMonth(thisMonth)} · shared things`}
+              hint={s.householdLeft ? `${formatMonth(thisMonth)} · you have left it` : `${formatMonth(thisMonth)} · shared things`}
             />
             <StatTile
               label="Total out of pocket"

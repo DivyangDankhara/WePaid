@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/ui/web/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/ui/web/components/ui/field";
 import { Input } from "@/ui/web/components/ui/input";
+import { PasswordInput } from "@/ui/web/components/ui/password-input";
 import { Spinner } from "@/ui/web/components/ui/spinner";
 import { authClient } from "@/ui/web/lib/auth-client";
 import { useHydrated } from "@/ui/web/lib/use-hydrated";
@@ -16,8 +17,7 @@ import {
   accountNameInput,
   changePasswordInput,
   type AccountNameInput,
-  type ChangePasswordInput,
-} from "@wepaid/core/application/validation";
+  type ChangePasswordInput, TEXT_LIMITS } from "@wepaid/core/application/validation";
 
 // --- Account name --------------------------------------------------------------
 
@@ -41,7 +41,7 @@ export function AccountNameForm({ name, email }: { name: string; email: string }
       <FieldGroup>
         <Field data-invalid={!!form.formState.errors.name}>
           <FieldLabel htmlFor="account-name">Full name</FieldLabel>
-          <Input id="account-name" autoComplete="name" {...registerWithDefault(form, "name")} />
+          <Input id="account-name" maxLength={TEXT_LIMITS.name} autoComplete="name" {...registerWithDefault(form, "name")} />
           <FieldDescription>Your account name. Each household can still call you something shorter.</FieldDescription>
           <FieldError errors={[form.formState.errors.name]} />
         </Field>
@@ -89,18 +89,18 @@ export function ChangePasswordForm() {
       <FieldGroup>
         <Field data-invalid={!!form.formState.errors.currentPassword}>
           <FieldLabel htmlFor="current-password">Current password</FieldLabel>
-          <Input id="current-password" type="password" autoComplete="current-password" {...registerWithDefault(form, "currentPassword")} />
+          <PasswordInput id="current-password" autoComplete="current-password" {...registerWithDefault(form, "currentPassword")} />
           <FieldError errors={[form.formState.errors.currentPassword]} />
         </Field>
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field data-invalid={!!form.formState.errors.newPassword}>
             <FieldLabel htmlFor="new-password">New password</FieldLabel>
-            <Input id="new-password" type="password" autoComplete="new-password" {...registerWithDefault(form, "newPassword")} />
+            <PasswordInput id="new-password" autoComplete="new-password" {...registerWithDefault(form, "newPassword")} />
             <FieldError errors={[form.formState.errors.newPassword]} />
           </Field>
           <Field data-invalid={!!form.formState.errors.confirm}>
             <FieldLabel htmlFor="confirm-password">Repeat new password</FieldLabel>
-            <Input id="confirm-password" type="password" autoComplete="new-password" {...registerWithDefault(form, "confirm")} />
+            <PasswordInput id="confirm-password" autoComplete="new-password" {...registerWithDefault(form, "confirm")} />
             <FieldError errors={[form.formState.errors.confirm]} />
           </Field>
         </div>

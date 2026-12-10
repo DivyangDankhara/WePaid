@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRightIcon, UsersIcon } from "lucide-react";
+import { SyncRequestBadge } from "@/ui/web/components/friends/sync-request-badge";
 import { app } from "@/interface/app";
 import { requireUser } from "@/interface/web/session";
 import { EmptyState } from "@/ui/web/components/app/empty-state";
@@ -21,6 +22,7 @@ export default async function FriendsPage() {
 
   return (
     <div className="flex flex-col gap-6 py-4">
+      <SyncRequestBadge count={incoming.length} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="text-sm text-muted-foreground">Friends</div>

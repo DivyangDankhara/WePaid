@@ -199,7 +199,7 @@ export function ShareBreakdown({ expense, meId, colors = {} }: { expense: Expens
             <MemberAvatar name={s.name} color={colors[s.userId] ?? s.color ?? "#8a8a8a"} size="xs" />
             <span className="min-w-0 flex-1 truncate text-sm">
               {s.userId === meId ? "You" : s.name}
-              {paid ? <span className="ml-1.5 text-xs text-muted-foreground">paid the bill</span> : null}
+              {paid ? <span className="ml-1.5 text-xs text-muted-foreground">{" "}paid the bill</span> : null}
             </span>
             <span className="tnum shrink-0 text-sm font-medium whitespace-nowrap">{formatMoney(s.shareMinor, expense.currency)}</span>
           </li>

@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { cn } from "cn";
 import { CheckIcon, UsersIcon } from "lucide-react";
 import { useToday } from "@/ui/web/lib/use-today";
-import { amountProblemMessage as amountMessage, sharedExpenseInput, type SharedExpenseInput } from "@wepaid/core/application/validation";
+import { amountProblemMessage as amountMessage, sharedExpenseInput, type SharedExpenseInput, TEXT_LIMITS } from "@wepaid/core/application/validation";
 import { CURRENCIES } from "@wepaid/core/domain/constants";
 import { todayISO } from "@wepaid/core/domain/dates";
 import { currencySymbol, formatMoney, parseMinor, toInputValue, toMinor } from "@wepaid/core/domain/money";
@@ -269,7 +269,7 @@ export function SharedExpenseForm({
 
       {/* Who's on it */}
       <Field>
-        <FieldLabel>
+        <FieldLabel id="whos-on-this">
           Who&apos;s on this? <span className="font-normal text-muted-foreground">({selectedIds.length})</span>
         </FieldLabel>
         {candidates.length <= 1 ? (
@@ -292,7 +292,7 @@ export function SharedExpenseForm({
             )}
           </p>
         ) : (
-          <div className="flex flex-wrap gap-1.5">
+          <div role="group" aria-labelledby="whos-on-this" className="flex flex-wrap gap-1.5">
             {candidates.map((p) => {
               const on = selectedIds.includes(p.userId);
               const isMe = p.userId === me.userId;
@@ -387,20 +387,21 @@ export function SharedExpenseForm({
                 <MemberAvatar name={p?.name ?? "?"} color={p?.color ?? "#8a8a8a"} size="xs" />
                 <span className="min-w-0 flex-1 truncate text-sm">
                   {id === me.userId ? "You" : p?.name}
-                  {isPayer ? <span className="ml-1.5 text-xs text-muted-foreground">paid</span> : null}
+                  {isPayer ? <span className="ml-1.5 text-xs text-muted-foreground">{" "}paid</span> : null}
                 </span>
                 {splitMode === "equal" ? (
                   <span className="tnum text-sm font-medium">{formatMoney(equalShares[id] ?? 0, currency)}</span>
                 ) : (
                   <span className="flex items-center gap-1">
                     <span className="text-xs text-muted-foreground">{symbol}</span>
-                    <input
+                    {/* The input primitive: its border, focus ring and 44px touch height. */}
+                    <Input
                       value={exact[id] ?? ""}
                       onChange={(e) => setExact((prev) => ({ ...prev, [id]: e.target.value }))}
                       onFocus={(e) => e.currentTarget.select()}
                       inputMode="decimal"
                       aria-label={`Share for ${id === me.userId ? "you" : p?.name}`}
-                      className="tnum w-24 rounded-md border border-input bg-background px-2 py-1 text-right text-base focus:border-foreground md:text-sm"
+                      className="tnum w-24 text-right"
                     />
                     {unassigned !== 0 ? (
                       <button
@@ -432,7 +433,7 @@ export function SharedExpenseForm({
       <FieldGroup className="sm:grid-cols-2">
         <Field>
           <FieldLabel htmlFor="label">What for?</FieldLabel>
-          <Input id="label" placeholder="Dinner, cab, tickets…" maxLength={40} aria-invalid={!!form.formState.errors.label} {...form.register("label")} />
+          <Input id="label" maxLength={TEXT_LIMITS.label} placeholder="Dinner, cab, tickets…" aria-invalid={!!form.formState.errors.label} {...form.register("label")} />
           {form.formState.errors.label ? <FieldError>{form.formState.errors.label.message}</FieldError> : null}
         </Field>
         <Field>
@@ -469,7 +470,7 @@ export function SharedExpenseForm({
       {showNote ? (
         <Field>
           <FieldLabel htmlFor="note">Note</FieldLabel>
-          <Textarea id="note" rows={2} maxLength={500} aria-invalid={!!form.formState.errors.note} {...form.register("note")} />
+          <Textarea id="note" maxLength={TEXT_LIMITS.note} rows={2} aria-invalid={!!form.formState.errors.note} {...form.register("note")} />
           {form.formState.errors.note ? <FieldError>{form.formState.errors.note.message}</FieldError> : null}
         </Field>
       ) : (

@@ -62,8 +62,9 @@ const Toaster = ({ position, ...props }: ToasterProps) => {
         bottom: "calc(var(--safe-bottom) + 24px)",
         left: "calc(var(--safe-left) + 24px)",
       }}
+      // Phones: below the 3.5rem header, so a toast never covers its Back button.
       mobileOffset={{
-        top: "calc(var(--safe-top) + 16px)",
+        top: "calc(var(--safe-top) + 3.5rem + 8px)",
         right: "calc(var(--safe-right) + 16px)",
         bottom: "calc(var(--safe-bottom) + 16px)",
         left: "calc(var(--safe-left) + 16px)",

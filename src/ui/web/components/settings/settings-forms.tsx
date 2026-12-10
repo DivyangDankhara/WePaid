@@ -45,8 +45,7 @@ import {
   profileInput,
   type HouseholdInput,
   type MemberSinceInput,
-  type ProfileInput,
-} from "@wepaid/core/application/validation";
+  type ProfileInput, TEXT_LIMITS } from "@wepaid/core/application/validation";
 
 // --- Household -----------------------------------------------------------------
 
@@ -105,7 +104,7 @@ export function HouseholdForm({
       <FieldGroup>
         <Field data-invalid={!!form.formState.errors.name}>
           <FieldLabel htmlFor="hh-name">Name</FieldLabel>
-          <Input id="hh-name" disabled={!canEdit} {...registerWithDefault(form, "name")} />
+          <Input id="hh-name" maxLength={TEXT_LIMITS.name} disabled={!canEdit} {...registerWithDefault(form, "name")} />
           <FieldError errors={[form.formState.errors.name]} />
         </Field>
         <Field>
@@ -473,7 +472,14 @@ function MemberSinceEditor({ member }: { member: SettingsMember }) {
     setOpen(false);
   });
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        // A cancelled edit is thrown away: reopening shows the stored date, not the abandoned one.
+        if (!next) form.reset();
+      }}
+    >
       <DialogTrigger
         render={<Button variant="ghost" size="icon-sm" aria-label={`Change when ${member.displayName} became a member`} />}
       >
@@ -538,7 +544,7 @@ export function ProfileForm({ displayName, color }: { displayName: string; color
           <MemberAvatar name={name || "?"} color={current} size="lg" />
           <Field data-invalid={!!form.formState.errors.displayName} className="flex-1">
             <FieldLabel htmlFor="displayName">Display name</FieldLabel>
-            <Input id="displayName" {...registerWithDefault(form, "displayName")} />
+            <Input id="displayName" maxLength={TEXT_LIMITS.name} {...registerWithDefault(form, "displayName")} />
             <FieldError errors={[form.formState.errors.displayName]} />
           </Field>
         </div>

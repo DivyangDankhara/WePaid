@@ -102,6 +102,7 @@ export default async function GroupDetailPage({
           <SectionCard title="Group settings">
             <GroupForm
               people={people}
+              deletable={expenses.length === 0 && settlements.length === 0}
               currency={currency}
               group={{
                 id: group.id,

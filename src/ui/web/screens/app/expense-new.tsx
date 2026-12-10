@@ -46,6 +46,7 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
         />
       ) : (
         <ExpenseForm
+          timeZone={household.timeZone}
           items={ordered}
           members={members}
           labelSuggestions={labelSuggestions}

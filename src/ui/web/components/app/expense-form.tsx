@@ -19,7 +19,7 @@ import { Textarea } from "@/ui/web/components/ui/textarea";
 import { useToday } from "@/ui/web/lib/use-today";
 import { todayISO } from "@wepaid/core/domain/dates";
 import { currencySymbol, formatMoney, toInputValue, toMinor } from "@wepaid/core/domain/money";
-import { expenseInput, type ExpenseInput } from "@wepaid/core/application/validation";
+import { expenseInput, type ExpenseInput, TEXT_LIMITS } from "@wepaid/core/application/validation";
 import { runAction } from "@/ui/web/lib/run-action";
 
 /** Item chips shown before "More items" (the most recently used first). */
@@ -51,6 +51,8 @@ type Props = {
   currentMemberId: string;
   expense?: ExistingExpense;
   defaultItemId?: string;
+  /** The household's zone: "today" (the default date and the latest one) is the household's. */
+  timeZone?: string;
   /** Carried over from the personal form by the ledger switch. */
   defaultAmount?: string;
   defaultDate?: string;
@@ -70,6 +72,7 @@ export function ExpenseForm({
   currentMemberId,
   expense,
   defaultItemId,
+  timeZone,
   defaultAmount,
   defaultDate,
   defaultLabel,
@@ -104,7 +107,7 @@ export function ExpenseForm({
   const formerPayer = expense?.paidBy && !allIds.includes(expense.paidBy.id) ? expense.paidBy : null;
   const payerChoices: (FormMember & { left?: boolean })[] = formerPayer ? [...members, { ...formerPayer, left: true }] : members;
 
-  const today = useToday();
+  const today = useToday(timeZone);
   const form = useForm<ExpenseInput>({
     resolver: zodResolver(expenseInput),
     defaultValues: {
@@ -131,8 +134,8 @@ export function ExpenseForm({
 
   // "Today" comes from the device, not the server, and only after mount (no hydration mismatch).
   useEffect(() => {
-    if (!form.getValues("date")) form.setValue("date", todayISO());
-  }, [form]);
+    if (!form.getValues("date")) form.setValue("date", todayISO(new Date(), timeZone));
+  }, [form, timeZone]);
 
   // Keep the chips where they were for the life of the form: after "Save & add
   // another" the page refreshes with items re-sorted by recency, and a chip
@@ -283,7 +286,7 @@ export function ExpenseForm({
                           : "border-border bg-card hover:bg-muted/60",
                       )}
                     >
-                      <span className="text-2xl leading-none">{it.emoji}</span>
+                      <span aria-hidden className="text-2xl leading-none">{it.emoji}</span>
                       <span className="line-clamp-2 w-full break-words">{it.name}</span>
                       {/* Said in words, not by fading the chip (which fought the selected style). */}
                       {it.isArchived ? <span className="text-[0.75rem] font-normal opacity-80">archived</span> : null}
@@ -320,7 +323,7 @@ export function ExpenseForm({
           <FieldLabel htmlFor="label">
             Label <span className="font-normal text-muted-foreground">(optional)</span>
           </FieldLabel>
-          <Input id="label" placeholder="Fuel, Service, Groceries…" autoComplete="off" {...form.register("label")} />
+          <Input id="label" maxLength={TEXT_LIMITS.label} placeholder="Fuel, Service, Groceries…" autoComplete="off" {...form.register("label")} />
           {suggestions.length ? (
             <div className="flex flex-wrap gap-1.5 pt-1">
               {suggestions.map((s) => {
@@ -329,6 +332,7 @@ export function ExpenseForm({
                   <button
                     key={s}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => form.setValue("label", active ? "" : s, { shouldDirty: true })}
                     className={cn(
                       "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors touch:min-h-11 touch:px-3.5",
@@ -463,7 +467,7 @@ export function ExpenseForm({
         {showNote ? (
           <Field data-invalid={!!form.formState.errors.note}>
             <FieldLabel htmlFor="note">Note</FieldLabel>
-            <Textarea id="note" rows={2} placeholder="Anything worth remembering" {...form.register("note")} />
+            <Textarea id="note" maxLength={TEXT_LIMITS.note} rows={2} placeholder="Anything worth remembering" {...form.register("note")} />
             <FieldError errors={[form.formState.errors.note]} />
           </Field>
         ) : (
