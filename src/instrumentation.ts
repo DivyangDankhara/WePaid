@@ -10,5 +10,12 @@ export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   if (process.env.SKIP_MIGRATIONS === "1" || process.env.VERCEL) return;
   const { runMigrations } = await import("./infrastructure/db/migrate");
-  await runMigrations();
+  try {
+    await runMigrations();
+  } catch (error) {
+    // Don't stay up half-migrated, reporting "Ready" and failing every request: exit so the
+    // orchestrator (Docker restart policy, systemd) starts a fresh instance.
+    console.error("[migrate] could not apply migrations; exiting", error);
+    process.exit(1);
+  }
 }

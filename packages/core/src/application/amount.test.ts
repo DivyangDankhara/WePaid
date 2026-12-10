@@ -33,7 +33,7 @@ describe("parseAmountOrThrow", () => {
     ["", "INR", "Enter an amount"],
     ["1e3", "INR", "Use numbers only, like 1,250.50"],
     ["12abc34", "USD", "Use numbers only, like 1,250.50"],
-    ["100 200", "EUR", "Use numbers only, like 1,250.50"],
+    ["100 200", "EUR", "Use numbers only, like 1.250,50"],
     ["-5", "INR", "Enter an amount above zero"],
     ["0", "INR", "Enter an amount above zero"],
     ["0.00", "USD", "Enter an amount above zero"],

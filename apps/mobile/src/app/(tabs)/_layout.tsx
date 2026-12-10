@@ -5,7 +5,7 @@ import { useTheme } from '@/hooks/use-theme';
 export default function TabsLayout() {
   const theme = useTheme();
   return (
-    <NativeTabs backgroundColor={theme.background} tintColor={theme.brand} indicatorColor={theme.brandSoft}>
+    <NativeTabs backgroundColor={theme.background} tintColor={theme.brandText} indicatorColor={theme.brandSoft}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />

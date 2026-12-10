@@ -1,16 +1,17 @@
 "use client";
 
+import { ACTION_FAILED, runAction } from "@/ui/web/lib/run-action";
 import { useRef, useState, useTransition } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArchiveIcon, ArchiveRestoreIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
-import { cn } from "cn";
 import { createCategory, deleteCategory, setCategoryArchived, updateCategory } from "@/interface/web/actions/personal";
 import { EmojiInput } from "@/ui/web/components/app/emoji-input";
 import { ItemEmoji } from "@/ui/web/components/app/item-emoji";
 import { Money } from "@/ui/web/components/app/money";
-import { BudgetMeter } from "@/ui/web/components/personal/budget-meter";
+import { IconPicker } from "@/ui/web/components/app/icon-picker";
+import { BudgetMeter, PaceLabel } from "@/ui/web/components/personal/budget-meter";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,7 +36,7 @@ import { Input } from "@/ui/web/components/ui/input";
 import { Spinner } from "@/ui/web/components/ui/spinner";
 import type { BudgetStatus } from "@wepaid/core/domain/budget";
 import { CATEGORY_EMOJIS } from "@wepaid/core/domain/constants";
-import { currencySymbol, toInputValue } from "@wepaid/core/domain/money";
+import { currencySymbol, formatMoney, toInputValue } from "@wepaid/core/domain/money";
 import { categoryInput, type CategoryInput } from "@wepaid/core/application/validation";
 
 export type ManagedCategory = {
@@ -49,7 +50,16 @@ export type ManagedCategory = {
   status: BudgetStatus | null;
 };
 
-export function CategoryManager({ categories, currency }: { categories: ManagedCategory[]; currency: string }) {
+export function CategoryManager({
+  categories,
+  currency,
+  deletableIds = [],
+}: {
+  categories: ManagedCategory[];
+  currency: string;
+  /** Archived categories with no expenses: only these can be deleted; the rest stay archived for history. */
+  deletableIds?: string[];
+}) {
   const [editing, setEditing] = useState<ManagedCategory | "new" | null>(null);
   const [pending, start] = useTransition();
   // The dialog is opened from a row or the "New category" button, not a Trigger,
@@ -84,7 +94,18 @@ export function CategoryManager({ categories, currency }: { categories: ManagedC
           </span>
         </div>
         {c.status ? (
-          <BudgetMeter status={c.status} size="sm" className="mt-1.5" />
+          <>
+            <BudgetMeter status={c.status} currency={currency} label={`${c.name} budget`} size="sm" className="mt-1.5" />
+            {/* The pace in words too, so being over budget is never shown by colour alone. */}
+            <div className="mt-1 flex justify-between text-xs text-muted-foreground">
+              <PaceLabel status={c.status} />
+              <span>
+                {c.status.remaining >= 0
+                  ? `${formatMoney(c.status.remaining, currency)} left`
+                  : `${formatMoney(-c.status.remaining, currency)} over`}
+              </span>
+            </div>
+          </>
         ) : (
           <div className="mt-1 text-xs text-muted-foreground">
             {c.count} expense{c.count === 1 ? "" : "s"} this month · no budget
@@ -102,9 +123,9 @@ export function CategoryManager({ categories, currency }: { categories: ManagedC
           disabled={pending}
           onClick={() =>
             start(async () => {
-              const res = await setCategoryArchived(c.id, !c.isArchived);
+              const res = await runAction(() => setCategoryArchived(c.id, !c.isArchived), ACTION_FAILED);
               if (!res.ok) {
-                toast.error(res.error);
+                toast.error(res.error, { id: res.error });
                 return;
               }
               toast.success(c.isArchived ? `${c.name} is back` : `${c.name} archived`);
@@ -115,7 +136,7 @@ export function CategoryManager({ categories, currency }: { categories: ManagedC
         >
           {c.isArchived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
         </Button>
-        {c.isArchived ? (
+        {c.isArchived && deletableIds.includes(c.id) ? (
           <Button variant="ghost" size="icon-sm" aria-label={`Delete ${c.name}`} disabled={pending} onClick={() => setDeleting(c)}>
             <Trash2Icon />
           </Button>
@@ -158,8 +179,8 @@ export function CategoryManager({ categories, currency }: { categories: ManagedC
                 const target = deleting;
                 if (!target) return;
                 start(async () => {
-                  const res = await deleteCategory(target.id);
-                  if (!res.ok) toast.error(res.error);
+                  const res = await runAction(() => deleteCategory(target.id), ACTION_FAILED);
+                  if (!res.ok) toast.error(res.error, { id: res.error });
                   else toast.success(`${target.name} deleted`);
                   setDeleting(null);
                 });
@@ -211,7 +232,7 @@ function CategoryDialog({
   const onSubmit = form.handleSubmit(async (values) => {
     const res = isEdit ? await updateCategory(category.id, values) : await createCategory(values);
     if (!res.ok) {
-      toast.error(res.error);
+      toast.error(res.error, { id: res.error });
       return;
     }
     toast.success(isEdit ? "Category updated" : `${values.name} added`);
@@ -252,23 +273,14 @@ function CategoryDialog({
                 <FieldError errors={[form.formState.errors.name]} />
               </Field>
             </div>
-            <div className="-mt-2 flex flex-wrap gap-1" role="listbox" aria-label="Pick an icon" aria-describedby="cat-emoji-hint">
-              {CATEGORY_EMOJIS.map((e) => (
-                <button
-                  key={e}
-                  type="button"
-                  role="option"
-                  aria-selected={emoji === e}
-                  onClick={() => form.setValue("emoji", e, { shouldDirty: true })}
-                  className={cn(
-                    "size-8 rounded-lg text-lg leading-none transition-colors hover:bg-muted",
-                    emoji === e && "bg-foreground text-background hover:bg-foreground",
-                  )}
-                >
-                  {e}
-                </button>
-              ))}
-            </div>
+            <IconPicker
+              icons={CATEGORY_EMOJIS}
+              value={emoji}
+              onChange={(e) => form.setValue("emoji", e, { shouldDirty: true })}
+              describedBy="cat-emoji-hint"
+              size="sm"
+              className="-mt-2 gap-1"
+            />
             <FieldDescription id="cat-emoji-hint" className="-mt-3">
               Or tap the tile and type any emoji.
             </FieldDescription>

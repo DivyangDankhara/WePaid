@@ -5,12 +5,14 @@
  * src/infrastructure/repositories (Drizzle/SQLite). Use cases depend only on
  * these interfaces, never on a database.
  */
+import type { AccountRepository } from "./accounts";
 import type { ExpenseRepository } from "./expenses";
 import type { FriendRepository } from "./friends";
 import type { HouseholdRepository, MemberRepository } from "./household";
 import type { ItemRepository } from "./items";
 import type { PersonalRepository } from "./personal";
 
+export type * from "./accounts";
 export type * from "./expenses";
 export type * from "./friends";
 export type * from "./household";
@@ -25,4 +27,5 @@ export interface Repositories {
   expenses: ExpenseRepository;
   personal: PersonalRepository;
   friends: FriendRepository;
+  accounts: AccountRepository;
 }

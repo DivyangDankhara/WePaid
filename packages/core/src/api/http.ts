@@ -40,7 +40,15 @@ export type HttpConfig = {
   baseUrl: string;
   tokens: TokenStore;
   fetch?: typeof fetch;
+  /**
+   * Give up on a request after this long (ms), as a `network_error`. React Native has no timeout of
+   * its own (Android waits forever, iOS until the OS gives up), so a stalled network would otherwise
+   * leave the app on its splash screen. Defaults: 10 s for reads, 15 s for writes; 0 turns it off.
+   */
+  timeoutMs?: { read?: number; write?: number };
 };
+
+const DEFAULT_TIMEOUT = { read: 10_000, write: 15_000 };
 
 export type RequestOptions = {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
@@ -76,22 +84,51 @@ export function createHttp(config: HttpConfig) {
       if (token) headers.Authorization = `Bearer ${token}`;
     }
 
+    const method = opts.method ?? (opts.body !== undefined ? "POST" : "GET");
+    const limit = method === "GET" ? (config.timeoutMs?.read ?? DEFAULT_TIMEOUT.read) : (config.timeoutMs?.write ?? DEFAULT_TIMEOUT.write);
+    const controller = limit > 0 && typeof AbortController === "function" ? new AbortController() : null;
+    let timedOut = false;
+    const timer = controller
+      ? setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, limit)
+      : null;
+    const offline = (cause: unknown) => {
+      const err = new ApiClientError(
+        0,
+        "network_error",
+        timedOut
+          ? method === "GET"
+            ? "WePaid is taking too long to answer. Check your connection and try again."
+            : "WePaid didn't answer in time. Check whether it was saved before trying again."
+          : "Can't reach WePaid. Check your connection and try again.",
+      );
+      (err as Error & { cause?: unknown }).cause = cause;
+      return err;
+    };
+
     let res: Response;
+    let text: string;
     try {
       res = await doFetch(url, {
-        method: opts.method ?? (opts.body !== undefined ? "POST" : "GET"),
+        method,
         headers,
+        signal: controller?.signal,
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
         // Bearer token only, never cookies. React Native keeps and replays cookies by default (iOS
         // URLSession, Android OkHttp); a sign-in cookie sent back without an Origin (native apps have
         // none) makes Better Auth refuse the next sign-in or sign-out with 403 MISSING_OR_NULL_ORIGIN.
         credentials: "omit",
       });
+      // The body counts towards the limit too: a response can stall halfway.
+      text = res.status === 204 ? "" : await res.text();
     } catch (cause) {
-      // fetch only rejects when there is no HTTP response at all (React Native: "Network request failed").
-      const err = new ApiClientError(0, "network_error", "Can't reach WePaid. Check your connection and try again.");
-      (err as Error & { cause?: unknown }).cause = cause;
-      throw err;
+      // fetch only rejects when there is no HTTP response at all (React Native: "Network request failed"),
+      // or when the timeout above aborted it.
+      throw offline(cause);
+    } finally {
+      if (timer) clearTimeout(timer);
     }
 
     // Better Auth's bearer plugin hands out / refreshes the token in this header.
@@ -100,7 +137,6 @@ export function createHttp(config: HttpConfig) {
 
     if (res.status === 204) return { data: undefined as T, headers: res.headers };
 
-    const text = await res.text();
     let json: unknown = null;
     try {
       json = text ? JSON.parse(text) : null;

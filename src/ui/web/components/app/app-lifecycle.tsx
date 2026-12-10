@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { rememberTimeZone } from "@/interface/web/actions/personal";
 import { authClient } from "@/ui/web/lib/auth-client";
 
 /** How long the app may sit in the background before coming back re-fetches what's on screen. */
@@ -20,6 +21,17 @@ const RENEW_EVERY_MS = 60 * 60_000;
  */
 export function AppLifecycle() {
   const router = useRouter();
+
+  // Tell the server this device's time zone once per session: without a household, "today" in your
+  // own ledger follows it (otherwise it would be India time for everyone).
+  useEffect(() => {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!zone || sessionStorage.getItem("wepaid-zone") === zone) return;
+    rememberTimeZone(zone).then(
+      () => sessionStorage.setItem("wepaid-zone", zone),
+      () => {},
+    );
+  }, []);
 
   useEffect(() => {
     let lastRenewal = 0;

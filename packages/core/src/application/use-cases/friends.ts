@@ -13,6 +13,7 @@ import type {
 } from "@wepaid/core/application/ports/repositories";
 import { friendRequestInput, groupInput, settlementInput, sharedExpenseInput } from "@wepaid/core/application/validation";
 import {
+  applyOutsideBalance,
   balanceList,
   edgesFor,
   isSquare,
@@ -217,6 +218,26 @@ export function createFriendUseCases(repos: Repositories) {
     return netByCounterparty(edgesFor(expenses, settlements), userId);
   }
 
+  /**
+   * Your balance with each person inside each of your groups, net of what the two of you settled or
+   * spent outside any group (see `applyOutsideBalance`), so a group never asks for money already paid
+   * on the person's page. `source` is everything you are on (`balanceSource(userId)`).
+   */
+  function groupBalancesNetOfOutside(source: BalanceSource, userId: string): Map<string, Map<string, CurrencyBalance>> {
+    const overall = netByCounterparty(edgesFor(source.expenses, source.settlements), userId);
+    const groupIds = [...new Set([...source.expenses, ...source.settlements].map((r) => r.groupId).filter((g): g is string => !!g))];
+    const raw = new Map(groupIds.map((g) => [g, groupBalances(source, userId, g)]));
+    const result = new Map<string, Map<string, CurrencyBalance>>(groupIds.map((g) => [g, new Map()]));
+    const people = new Set([...raw.values()].flatMap((net) => [...net.keys()]));
+    for (const other of people) {
+      const byGroup = new Map(groupIds.filter((g) => raw.get(g)!.has(other)).map((g) => [g, raw.get(g)!.get(other)!]));
+      for (const [g, balance] of applyOutsideBalance(overall.get(other), byGroup)) {
+        if (balance.size > 0) result.get(g)!.set(other, balance);
+      }
+    }
+    return result;
+  }
+
   /** You may read an expense only if you are on it. */
   async function readableExpense(ctx: UserContext, id: string) {
     if (!isId(id)) throw notFound("Expense");
@@ -288,6 +309,25 @@ export function createFriendUseCases(repos: Repositories) {
       ids.filter((id) => !already.has(id)),
     );
 
+    if (existing) {
+      // Anyone on an expense may correct its amount, date or split, but only whoever paid for it (or
+      // created it) may take other people off it or say someone else paid: otherwise someone who owes
+      // could drop the person they owe, or point the debt at a person who never agreed to share.
+      const steward = ctx.userId === existing.paidByUserId || ctx.userId === existing.createdByUserId;
+      const dropped = [...already].filter((id) => !ids.includes(id));
+      if (dropped.length > 0 && !steward) {
+        throw forbidden("Only whoever paid for this expense can take people off it");
+      }
+      if (data.paidByUserId !== existing.paidByUserId) {
+        if (!steward) throw forbidden("Only whoever paid for this expense can change who paid");
+        // The new payer is owed by everyone else on it, so they must be able to share with each of them.
+        await assertAllowed(
+          data.paidByUserId,
+          ids.filter((id) => id !== data.paidByUserId),
+        );
+      }
+    }
+
     const groupId = data.groupId || null;
     if (groupId) {
       const group = await repos.friends.findGroup(groupId);
@@ -297,8 +337,17 @@ export function createFriendUseCases(repos: Repositories) {
       if (!group || (!unchanged && !inGroup(ctx.userId))) throw notFound("Group");
       const outsider = ids.find((id) => !inGroup(id) && !(unchanged && already.has(id)));
       if (outsider) throw badRequest("Everyone on a group expense must be in the group", { participants: ["Not in this group"] });
+      // Checked again inside the write: someone may be removed from the group meanwhile.
+      const mustBeMembers = ids.filter((id) => !(unchanged && already.has(id)));
+      return { groupId, guard: (members: string[]) => assertStillInGroup(members, mustBeMembers) };
     }
-    return { groupId };
+    return { groupId, guard: undefined };
+  }
+
+  function assertStillInGroup(members: string[], ids: string[]) {
+    if (ids.some((id) => !members.includes(id))) {
+      throw conflict("Someone left the group while this was being saved. Check who is on it and try again");
+    }
   }
 
   return {
@@ -316,6 +365,7 @@ export function createFriendUseCases(repos: Repositories) {
         repos.friends.balanceSource(ctx.userId),
       ]);
       const net = netByCounterparty(edgesFor(source.expenses, source.settlements), ctx.userId);
+      const groupNets = groupBalancesNetOfOutside(source, ctx.userId);
       const friendshipOf = new Map(friends.map((f) => [f.userId, f]));
 
       /**
@@ -352,7 +402,7 @@ export function createFriendUseCases(repos: Repositories) {
         groups: groups.map((g) => ({
           ...withFriendEmails(g, participants),
           memberCount: g.members.length,
-          balances: totalsByCurrency(groupBalances(source, ctx.userId, g.id), g.currency)
+          balances: totalsByCurrency(groupNets.get(g.id) ?? new Map(), g.currency)
             .filter((t) => t.net !== 0)
             .map((t) => ({ currency: t.currency, amountMinor: t.net })),
         })),
@@ -458,11 +508,12 @@ export function createFriendUseCases(repos: Repositories) {
       // Only this group's rows, not your whole history; edges you are not on net to nothing for you.
       const [activity, source, participants] = await Promise.all([
         history(ctx.userId, { groupId: id }, page),
-        repos.friends.groupBalanceSource(id),
+        repos.friends.balanceSource(ctx.userId),
         participantsOf(ctx.userId),
       ]);
       const group = withFriendEmails(found, participants);
-      const net = netByCounterparty(edgesFor(source.expenses, source.settlements), ctx.userId);
+      // Your balance with each member here, net of anything settled with them outside the group.
+      const net = groupBalancesNetOfOutside(source, ctx.userId).get(id) ?? new Map<string, CurrencyBalance>();
       return {
         group,
         ...activity,
@@ -475,6 +526,10 @@ export function createFriendUseCases(repos: Repositories) {
 
     async createGroup(ctx: UserContext, input: unknown): Promise<FriendGroup> {
       const data = parseOrThrow(groupInput, input);
+      // A group of one has nobody to split with, and its "Add expense" could never be saved.
+      if (data.memberIds.filter((id) => id !== ctx.userId).length === 0) {
+        throw badRequest("Add at least one other person", { memberIds: ["Add at least one other person"] });
+      }
       const memberIds = [...new Set(data.memberIds.filter((id) => id !== ctx.userId))];
       await assertAllowed(ctx.userId, memberIds);
       return repos.friends.createGroup(
@@ -501,14 +556,15 @@ export function createFriendUseCases(repos: Repositories) {
        */
       const keeping = new Set([ctx.userId, ...memberIds]);
       const leaving = group.members.filter((m) => !keeping.has(m.userId));
-      if (leaving.length > 0) {
-        const source = await repos.friends.groupBalanceSource(id);
+      // Checked inside the write, against the balances as they are then: an expense with someone
+      // being removed can't land between the check and the removal.
+      const guard = (source: BalanceSource) => {
         const edges = edgesFor(source.expenses, source.settlements);
         const unsettled = leaving.find((m) => netByCounterparty(edges, m.userId).size > 0);
         if (unsettled) throw conflict(`${unsettled.name} still has a balance in this group — settle it before removing them`);
-      }
+      };
 
-      return repos.friends.updateGroup(id, { name: data.name, emoji: data.emoji, currency: data.currency }, [ctx.userId, ...memberIds]);
+      return repos.friends.updateGroup(id, { name: data.name, emoji: data.emoji, currency: data.currency }, [ctx.userId, ...memberIds], leaving.length > 0 ? guard : undefined);
     },
 
     async deleteGroup(ctx: UserContext, id: string): Promise<void> {
@@ -532,7 +588,7 @@ export function createFriendUseCases(repos: Repositories) {
 
     async createExpense(ctx: UserContext, input: unknown): Promise<SharedExpense> {
       const data = parseOrThrow(sharedExpenseInput, input);
-      const { groupId } = await validateExpense(ctx, data);
+      const { groupId, guard } = await validateExpense(ctx, data);
       const amountMinor = parseAmountOrThrow(data.amount, data.currency);
       return repos.friends.createExpense(
         {
@@ -547,18 +603,19 @@ export function createFriendUseCases(repos: Repositories) {
           createdByUserId: ctx.userId,
         },
         sharesFor(data, amountMinor),
+        guard,
       );
     },
 
     /**
-     * Any participant can correct a shared expense — the same trust model as
-     * the household ledger — under the same rules as creating one. People
-     * already on it stay even if the editor is not their friend.
+     * Any participant can correct a shared expense's amount, date, label and split, under the same
+     * rules as creating one. People already on it stay even if the editor is not their friend. Taking
+     * someone else off it, or changing who paid, is for whoever paid (or created it) only.
      */
     async updateExpense(ctx: UserContext, id: string, input: unknown): Promise<SharedExpense> {
       const existing = await readableExpense(ctx, id);
       const data = parseOrThrow(sharedExpenseInput, input);
-      const { groupId } = await validateExpense(ctx, data, existing);
+      const { groupId, guard } = await validateExpense(ctx, data, existing);
       const amountMinor = parseAmountOrThrow(data.amount, data.currency);
       return repos.friends.updateExpense(
         id,
@@ -573,6 +630,7 @@ export function createFriendUseCases(repos: Repositories) {
           splitMode: data.splitMode,
         },
         sharesFor(data, amountMinor),
+        guard,
       );
     },
 
@@ -596,7 +654,8 @@ export function createFriendUseCases(repos: Repositories) {
       const data = parseOrThrow(settlementInput, input);
       if (data.otherUserId === ctx.userId) throw badRequest("Pick the other person");
       // Anyone you share history with — settling needs no fresh consent, only new expenses do.
-      if (!(await counterpartyOf(ctx.userId, data.otherUserId))) {
+      const counterparty = await counterpartyOf(ctx.userId, data.otherUserId);
+      if (!counterparty) {
         throw badRequest("You can only settle up with people you share expenses with", { otherUserId: ["Not someone you share expenses with"] });
       }
 
@@ -611,6 +670,28 @@ export function createFriendUseCases(repos: Repositories) {
 
       const amountMinor = parseAmountOrThrow(data.amount, data.currency);
       const iPaid = data.direction === "iPaidThem";
+
+      /**
+       * A settlement is money changing hands, so with someone you could not put on a new expense (an
+       * ex-friend, a friend-of-a-friend from a group) it may only pay down what is really outstanding:
+       * the right currency, the right direction, and no more than is owed. Otherwise "I paid them"
+       * would put them in debt to you with no expense they agreed to. With a friend or housemate an
+       * overpayment stays possible (the form warns), as it was.
+       */
+      if (!counterparty.canShare) {
+        const owed = (await balancesFor(ctx.userId)).get(data.otherUserId)?.get(data.currency) ?? 0; // > 0: they owe you
+        const outstanding = iPaid ? -owed : owed;
+        if (outstanding <= 0) {
+          throw badRequest(
+            iPaid ? "You don't owe them anything in this currency" : "They don't owe you anything in this currency",
+            { amount: ["Nothing to settle in this currency"] },
+          );
+        }
+        if (amountMinor > outstanding) {
+          throw badRequest("That is more than is owed", { amount: ["At most what is owed"] });
+        }
+      }
+
       return repos.friends.createSettlement({
         groupId,
         fromUserId: iPaid ? ctx.userId : data.otherUserId,

@@ -7,18 +7,18 @@ Household spending, tracked by the **things you share** — not just by who owes
 In a shared home, money goes on the car, the bike, the geyser, the kitchen, by whoever happens to be around. WePaid tags every expense to a household **item** and records **who paid**, so two questions always have an answer:
 
 - **What has the car actually cost us** this month, this year, since we bought it?
-- **Who has put more into the household**, overall and per item, against an equal share?
+- **Who has been paying for it**, overall and per item?
 
-Items are shared by the whole household. There are no per-expense splits and no settling up — just a clear ledger of what each thing costs and who has been paying.
+Items are shared by the whole household. Household spending is not split and nobody settles up — it is a clear ledger of what each thing costs and who has been paying. (Splitting and settling up do exist, in a separate ledger for things you share with friends; see below.)
 
 ## Features
 
 - **Items** — vehicles, appliances, spaces (Kitchen, Bathroom) or anything else. Optional purchase price + date turn running costs into a cost-of-ownership figure.
 - **Expenses** — amount, item, who paid, date, free-text label with per-item suggestions (Fuel, Service, Groceries…), note. Add in three taps from your phone.
-- **Dashboard** — this month's total vs last, where it went by item, who paid vs their share, 12-month trend, recent activity.
+- **Dashboard** — this month's total vs last, where it went by item, who paid and what part of the month's spend that was, 12-month trend, recent activity.
 - **Item pages** — month/year/all-time totals, cost of ownership, 12-month chart, breakdown by label and by payer.
-- **People** — paid vs share for this month / this year / all time, plus an item × member matrix. Every expense is split between the people it was for, so nobody owes a share of a meal they were not at or of spend from before they joined.
-- **Who it was for** — an expense defaults to the whole household, but you can narrow it to the people who were actually there (the three of you who went out for panipuri). It still counts as household spend; only the share does.
+- **People** — what each person paid and their part of the household's spend, for this month / this year / all time, plus an item × member matrix. Former members keep their history.
+- **Who it was for** — an expense defaults to the whole household, but you can note the people who were actually there (the three of you who went out for panipuri). It is a note only: the expense still counts in full as household spend, and nobody's numbers change.
 - **Accounts** — each member signs in; households are joined with an 8-character invite code. Owner can rename the household, change currency, rotate the code, remove members or hand over ownership.
 - **Personal ledger** — each member gets a private budgeting space beside the household: categories with emoji, optional monthly budgets per category and overall, left-to-spend and per-day pacing with on-track / trending-over / over states, 12-month trend, and a "total out of pocket" that adds what you paid into the household. Nobody else can see it and it never counts toward household totals.
 - **Profile** — display name and colour per household, account name, password change, and a clear picture of your membership: role, joined date, what you have paid. Members can leave; owners hand over first (or leave when they are the last one — rejoining with the code reactivates them).
@@ -72,6 +72,28 @@ docker compose up -d --build
 
 The database lives in the `wepaid-data` volume; migrations apply on every start.
 
+> **`docker compose down -v` deletes that volume, and with it every expense.** Take a backup first.
+
+## Backups (self-hosted)
+
+The database is one SQLite file, but don't copy `wepaid.db` by hand while the app runs: recent writes sit in `wepaid.db-wal` until a checkpoint, so a plain copy can miss them or come out torn. Use the backup script, which takes a consistent snapshot through SQLite (`VACUUM INTO`) without stopping the app:
+
+```bash
+docker compose exec wepaid node scripts/backup.mjs                              # → /data/backups/wepaid-YYYYMMDD-HHMM.db
+docker compose cp wepaid:/data/backups ./backups                                # copy them off the volume
+```
+
+Outside Docker, `npm run db:backup` does the same for the `DATABASE_URL` in `.env` (pass a path after `--` to choose where). Keep copies off the machine, e.g. a nightly cron job that runs the two commands above.
+
+**Restore:** stop the app (`docker compose stop wepaid`), copy the backup over the database and remove the stale WAL files, then start it again:
+
+```bash
+docker compose run --rm --entrypoint sh -v "$PWD/backups:/backups" wepaid -c 'cp /backups/wepaid-YYYYMMDD-HHMM.db /data/wepaid.db && rm -f /data/wepaid.db-wal /data/wepaid.db-shm'
+docker compose start wepaid
+```
+
+On Vercel + Turso, backups are Turso's: see [docs/deploy.md](docs/deploy.md).
+
 ## One backend, web *and* mobile
 
 The project follows Clean Architecture (`domain → application → infrastructure → interface → ui`). The web UI is only one client. Every capability lives once in `packages/core/src/application/use-cases/` and is exposed twice: as thin Next.js server actions for the web, and as a JSON REST API under `/api/v1` for native apps and scripts. Native clients authenticate with a bearer token (`Authorization: Bearer …`, obtained from Better Auth sign-in) and get exactly the same numbers the web dashboards show — the summaries are shared read-models.
@@ -92,18 +114,20 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/v1/summary
 | `npm run dev` / `build` / `start` | Next.js |
 | `npm run check` | lint + typecheck + unit tests |
 | `npm test` | Vitest: money parsing, dates, aggregation, server actions against an in-memory DB |
-| `npx playwright test` | Browser E2E in the system Edge against a seeded DB (`npm run db:seed` first) |
+| `npx playwright test` | Browser E2E against a seeded DB (`npm run db:seed` first) and `npm run build`; system Edge by default, `E2E_BROWSER=chromium` for Playwright's own Chromium |
 | `npm run db:generate` | Generate a migration after editing `src/infrastructure/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations by hand (they also run on boot, and in `vercel-build` on Vercel) |
 | `npm run db:studio` | Drizzle Studio |
 | `npm run db:seed` | Demo data |
+| `npm run db:backup` | A consistent snapshot of a local SQLite database (see Backups) |
 
 ## How the numbers work
 
 - **Item total** = sum of its expenses in the period.
-- **Fair share** = period total × (your days in the household during the period ÷ everyone's days). With everyone present all period that is simply total ÷ members. Someone who joined last week does not owe a share of January's insurance.
-- **Ahead / behind** = paid − fair share. Positive means you have put in more than your share; the household evens out over time by whoever is behind paying for the next few things.
+- **Paid** = what a person paid for the household in the period; their **part of the spend** = paid ÷ period total. That is all the household screens show: household spending is not split (a product decision, October 2026), so there is no fair share, no ahead/behind and nothing to settle.
 - Members who leave keep their history; their payments still count toward totals.
+- **Friends' shared expenses** are the one place money *is* split: each expense's shares always add up to its total, and balances net per currency into who owes whom. They never reach household totals.
+- The `/api/v1` read models still include `fairShare`/`delta` (the API is frozen, see [docs/api.md](docs/api.md)); the web app does not show them.
 
 ## Project layout
 
@@ -124,7 +148,7 @@ scripts/              seed + migrate CLIs
 e2e/                  Playwright flows (desktop + phone)
 ```
 
-Routes: `/` landing · `/login`, `/signup` · `/onboarding` create/join · `/home`, `/expenses`, `/items`, `/people`, `/profile`, `/settings` household (behind `requireMember()`) · `/me/**` personal ledger (private, by `userId`) · `/friends/**` shared with friends and groups · `/api/v1/**` REST · `/api/auth/**` Better Auth.
+Routes: `/` landing · `/login`, `/signup` · `/onboarding` create/join · `/home`, `/expenses`, `/items`, `/people`, `/profile`, `/settings` household (behind `requireMember()`) · `/me/**` personal ledger (private, by `userId`) · `/friends/**` shared with friends and groups (both work without a household) · `/api/v1/**` REST · `/api/auth/**` Better Auth.
 
 ## Review & roadmap
 
@@ -132,4 +156,4 @@ A full product, market, engineering and UI review with a prioritised roadmap liv
 
 ## Not in v1 (natural next steps)
 
-Settlements between members · custom per-expense splits · recurring expenses (insurance, EMI) · receipt photos · odometer readings → ₹/km · CSV export · multiple households per account.
+Recurring expenses (insurance, EMI) · receipt photos · odometer readings → ₹/km · CSV export · multiple households per account.

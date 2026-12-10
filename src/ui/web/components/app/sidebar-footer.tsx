@@ -11,7 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/ui/web
  * as the phone's avatar menu). The whole card is the button, so the menu opens right above it at
  * its width instead of hanging over the page.
  */
-export function SidebarFooter({ name, color, email }: { name: string; color: string; email: string }) {
+export function SidebarFooter({ name, color, email, hasHousehold = true }: { name: string; color: string; email: string; hasHousehold?: boolean }) {
   return (
     <div className="shrink-0 border-t pt-3">
       <DropdownMenu>
@@ -30,7 +30,7 @@ export function SidebarFooter({ name, color, email }: { name: string; color: str
           </span>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" sideOffset={8}>
-          <AccountMenuItems />
+          <AccountMenuItems hasHousehold={hasHousehold} />
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

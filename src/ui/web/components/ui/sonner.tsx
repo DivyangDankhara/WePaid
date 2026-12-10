@@ -1,15 +1,28 @@
 "use client"
 
+import { useSyncExternalStore } from "react"
 import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
-const Toaster = ({ ...props }: ToasterProps) => {
+// Desktop toasts go bottom-right, away from the form's first field (the floating Add button is
+// hidden on form pages, so that corner is free). Phones keep the given position: their bottom
+// edge belongs to the tab bar.
+const DESKTOP = "(min-width: 1024px)"
+const subscribe = (onChange: () => void) => {
+  const mq = window.matchMedia(DESKTOP)
+  mq.addEventListener("change", onChange)
+  return () => mq.removeEventListener("change", onChange)
+}
+
+const Toaster = ({ position, ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
+  const desktop = useSyncExternalStore(subscribe, () => window.matchMedia(DESKTOP).matches, () => false)
 
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
+      position={desktop ? "bottom-right" : position}
       className="toaster group"
       icons={{
         success: (

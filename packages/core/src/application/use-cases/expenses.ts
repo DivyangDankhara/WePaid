@@ -5,6 +5,7 @@ import type { ExpenseFilters, Repositories } from "@wepaid/core/application/port
 import { expenseInput } from "@wepaid/core/application/validation";
 import { idArg } from "@wepaid/core/application/use-cases/args";
 import { isValidMonthKey } from "@wepaid/core/domain/dates";
+import { presenceFromPeriods, presentOn } from "@wepaid/core/domain/stats";
 import type { Expense } from "@wepaid/core/domain/entities";
 
 /**
@@ -53,6 +54,7 @@ export function createExpenseUseCases(repos: Repositories) {
   async function resolveParticipants(
     ctx: MemberContext,
     input: string[] | undefined,
+    date: string,
     existing?: string[],
   ): Promise<string[] | undefined> {
     if (input === undefined) return existing ? undefined : [];
@@ -71,8 +73,19 @@ export function createExpenseUseCases(repos: Repositories) {
         participantMemberIds: [`${member.displayName} has left — pick people who are still in the household`],
       });
     }
-    // Everyone selected is the same as no restriction at all.
-    if (ids.length === activeIds.size && ids.every((id) => activeIds.has(id))) return [];
+    // No rows means "everyone in the household on the expense's date", so a list collapses to that
+    // only when it is exactly the people who were there on that date. Everyone active *today* on a
+    // back-dated expense can be a different set (someone joined since), and is stored as named.
+    const periods = await repos.members.listPeriods(ctx.householdId);
+    const byMember = new Map<string, { startDate: string; endDate: string | null }[]>();
+    for (const p of periods) byMember.set(p.memberId, [...(byMember.get(p.memberId) ?? []), p]);
+    const presentThen = new Set(
+      presenceFromPeriods([...byMember].map(([id, ps]) => ({ id, periods: ps })))
+        .filter((m) => presentOn(m, date))
+        .map((m) => m.id),
+    );
+    // Also only when they are all still here: a list naming someone who has left stays explicit.
+    if (ids.length === presentThen.size && ids.every((id) => presentThen.has(id) && activeIds.has(id))) return [];
     return ids;
   }
 
@@ -90,6 +103,9 @@ export function createExpenseUseCases(repos: Repositories) {
     if (filters.month !== undefined && !isValidMonthKey(filters.month)) {
       throw badRequest("Use a month like 2026-09", { month: ["Use a month like 2026-09"] });
     }
+    if (filters.year !== undefined && !/^\d{4}$/.test(filters.year)) {
+      throw badRequest("Use a year like 2026", { year: ["Use a year like 2026"] });
+    }
     return filters;
   }
 
@@ -100,6 +116,10 @@ export function createExpenseUseCases(repos: Repositories) {
     /** Total + count for a filter (same conditions as `list`, so headers always match the rows). */
     async aggregate(ctx: MemberContext, filters: ExpenseFilters = {}) {
       return repos.expenses.aggregate(ctx.householdId, checkFilters(filters));
+    },
+    /** Each listed date's whole total and count under the same filters (a page may show only part of a day). */
+    async dayTotals(ctx: MemberContext, filters: ExpenseFilters, dates: string[]) {
+      return repos.expenses.dayTotals(ctx.householdId, { ...checkFilters(filters), limit: undefined, offset: undefined }, dates);
     },
     months: (ctx: MemberContext) => repos.expenses.months(ctx.householdId),
 
@@ -112,7 +132,7 @@ export function createExpenseUseCases(repos: Repositories) {
     async create(ctx: MemberContext, input: unknown): Promise<Expense> {
       const { itemId, paidByMemberId, amount, date, label, note, participantMemberIds } = parseOrThrow(expenseInput, input);
       await validateRefs(ctx, itemId, paidByMemberId);
-      const participants = (await resolveParticipants(ctx, participantMemberIds)) ?? [];
+      const participants = (await resolveParticipants(ctx, participantMemberIds, date)) ?? [];
       return repos.expenses.create(
         {
           householdId: ctx.householdId,
@@ -133,7 +153,7 @@ export function createExpenseUseCases(repos: Repositories) {
       if (!existing) throw notFound("Expense");
       const { itemId, paidByMemberId, amount, date, label, note, participantMemberIds } = parseOrThrow(expenseInput, input);
       await validateRefs(ctx, itemId, paidByMemberId, existing);
-      const participants = await resolveParticipants(ctx, participantMemberIds, existing.participantMemberIds);
+      const participants = await resolveParticipants(ctx, participantMemberIds, date, existing.participantMemberIds);
       return repos.expenses.update(
         id,
         {

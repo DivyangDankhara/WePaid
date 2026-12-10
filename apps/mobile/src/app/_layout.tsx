@@ -36,9 +36,9 @@ function Navigation() {
     <ThemeProvider
       value={{
         ...base,
-        colors: { ...base.colors, primary: theme.brand, background: theme.background, card: theme.card, text: theme.foreground, border: theme.border },
+        colors: { ...base.colors, primary: theme.brandText, background: theme.background, card: theme.card, text: theme.foreground, border: theme.border },
       }}>
-      <Stack screenOptions={{ headerShown: false, headerTintColor: theme.brand, headerTitleStyle: { color: theme.foreground } }}>
+      <Stack screenOptions={{ headerShown: false, headerTintColor: theme.brandText, headerTitleStyle: { color: theme.foreground } }}>
         {/* While loading, the welcome screen sits under the splash screen. */}
         <Stack.Protected guard={status === 'signedOut' || status === 'loading'}>
           <Stack.Screen name="welcome" />

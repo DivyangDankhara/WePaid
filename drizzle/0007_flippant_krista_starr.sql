@@ -1,0 +1,1 @@
+ALTER TABLE `personal_profiles` ADD `time_zone` text;

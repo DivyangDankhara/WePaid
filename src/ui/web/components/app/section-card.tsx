@@ -27,7 +27,7 @@ export function SectionCard({
         <CardTitle>
           <Heading>{title}</Heading>
         </CardTitle>
-        {description ? <CardDescription>{description}</CardDescription> : null}
+        {description ? <CardDescription className="[overflow-wrap:anywhere]">{description}</CardDescription> : null}
         {action ? <CardAction>{action}</CardAction> : null}
       </CardHeader>
       <CardContent className={cn(contentClassName)}>{children}</CardContent>

@@ -197,8 +197,9 @@ export const drizzleFriends: FriendRepository = {
       return group;
     }),
 
-  updateGroup: (id, patch, memberIds) =>
+  updateGroup: (id, patch, memberIds, guard) =>
     db.transaction(async (tx) => {
+      if (guard) guard(await balanceRows(eq(schema.sharedExpenses.groupId, id), eq(schema.settlements.groupId, id), tx));
       const [row] = await tx.update(schema.friendGroups).set(patch).where(eq(schema.friendGroups.id, id)).returning();
       if (memberIds) {
         // Only the difference moves: people staying keep their row.
@@ -280,15 +281,17 @@ export const drizzleFriends: FriendRepository = {
   },
 
   /** The expense and its shares land together or not at all — shares must always add up to the total. */
-  createExpense: (data, shares) =>
+  createExpense: (data, shares, guard) =>
     db.transaction(async (tx) => {
+      if (guard && data.groupId) guard(await groupMemberIds(data.groupId, tx));
       const [row] = await tx.insert(schema.sharedExpenses).values(data).returning();
       await tx.insert(schema.sharedExpenseShares).values(shares.map((s) => ({ ...s, expenseId: row.id })));
       return row;
     }),
 
-  updateExpense: (id, patch, shares) =>
+  updateExpense: (id, patch, shares, guard) =>
     db.transaction(async (tx) => {
+      if (guard && patch.groupId) guard(await groupMemberIds(patch.groupId, tx));
       const [row] = await tx.update(schema.sharedExpenses).set(patch).where(eq(schema.sharedExpenses.id, id)).returning();
       // Shares are replaced wholesale — participants can be added or dropped.
       await tx.delete(schema.sharedExpenseShares).where(eq(schema.sharedExpenseShares.expenseId, id));
@@ -350,13 +353,24 @@ export const drizzleFriends: FriendRepository = {
 // --- helpers ---------------------------------------------------------------------
 
 /** The minimal rows balance maths needs, for whichever expenses and settlements match. */
-async function balanceRows(expensesWhere: SQL, settlementsWhere: SQL): Promise<BalanceSource> {
-  const expenses = await db.query.sharedExpenses.findMany({
+/** `db`, or the transaction a read has to see (and be serialised with). */
+type Reader = Pick<typeof db, "query" | "select">;
+
+async function groupMemberIds(groupId: string, reader: Reader): Promise<string[]> {
+  const rows = await reader
+    .select({ userId: schema.friendGroupMembers.userId })
+    .from(schema.friendGroupMembers)
+    .where(eq(schema.friendGroupMembers.groupId, groupId));
+  return rows.map((r) => r.userId);
+}
+
+async function balanceRows(expensesWhere: SQL, settlementsWhere: SQL, reader: Reader = db): Promise<BalanceSource> {
+  const expenses = await reader.query.sharedExpenses.findMany({
     where: expensesWhere,
     columns: { paidByUserId: true, groupId: true, currency: true },
     with: { shares: { columns: { userId: true, shareMinor: true } } },
   });
-  const settlements = await db
+  const settlements = await reader
     .select({
       fromUserId: schema.settlements.fromUserId,
       toUserId: schema.settlements.toUserId,

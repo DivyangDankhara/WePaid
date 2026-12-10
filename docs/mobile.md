@@ -49,7 +49,7 @@ Deliberately small: the petrol-pump case.
 | Welcome: three swipeable slides on the orange hero (what WePaid is for), "Get started" / "I already have an account" | `src/app/welcome.tsx`, `src/components/onboarding/illustrations.tsx` | none |
 | Sign in / create account, with show/hide password | `src/app/sign-in.tsx`, `sign-up.tsx` | `/api/auth/*` |
 | Household setup: choose join or start; 8-box invite code (pasting works); name + currency (the phone's time zone); a celebration that shows the new code to share before Home | `src/app/onboarding.tsx`, `src/components/onboarding/*` | `POST /household/join`, `POST /household` |
-| Home: the month's total vs last month, who paid (ahead/behind), where it went, recent | `src/app/(tabs)/index.tsx` | `GET /summary`, `GET /expenses?limit=5` |
+| Home: the month's total vs last month, who paid and their part of the spend, where it went, recent | `src/app/(tabs)/index.tsx` | `GET /summary`, `GET /expenses?limit=5` |
 | Expenses, grouped by day, 50 per page as you scroll | `src/app/(tabs)/expenses.tsx` | `GET /expenses` (`X-Has-More`) |
 | Add / edit / delete an expense | `src/app/expense/new.tsx`, `expense/[id].tsx` | `POST`, `GET`, `PATCH`, `DELETE /expenses` |
 | Add an item (so a new household is never stuck) | `src/app/item/new.tsx` | `POST /items` |

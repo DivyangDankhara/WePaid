@@ -9,9 +9,14 @@ import { generateInviteCode } from "@wepaid/core/domain/ids";
 import { minorUnitsFor } from "@wepaid/core/domain/money";
 
 export function createHouseholdUseCases(repos: Repositories) {
+  /** A free palette colour, or once all eight are taken, the least-used one (palette order breaks ties). */
   async function pickColor(householdId: string) {
-    const used = new Set(await repos.members.usedColors(householdId));
-    return MEMBER_COLORS.find((c) => !used.has(c)) ?? MEMBER_COLORS[used.size % MEMBER_COLORS.length];
+    const uses = new Map<string, number>(MEMBER_COLORS.map((c) => [c, 0]));
+    for (const c of await repos.members.usedColors(householdId)) {
+      const key = c.toLowerCase();
+      if (uses.has(key)) uses.set(key, uses.get(key)! + 1);
+    }
+    return MEMBER_COLORS.reduce((best, c) => (uses.get(c)! < uses.get(best)! ? c : best), MEMBER_COLORS[0]);
   }
 
   async function uniqueInviteCode() {
@@ -63,6 +68,21 @@ export function createHouseholdUseCases(repos: Repositories) {
     return { ...user, member, household, householdId: household.id };
   }
 
+  /**
+   * A personal ledger opened before any household (the money page works without one) starts in the
+   * default currency. While it holds no money, it follows the household you then create or join.
+   */
+  async function adoptHouseholdCurrency(userId: string, currency: string) {
+    const profile = await repos.personal.ensureProfile(userId, currency);
+    if (profile.currency === currency || profile.monthlyBudgetMinor !== null) return;
+    const [{ count }, categories] = await Promise.all([
+      repos.personal.aggregate(userId),
+      repos.personal.listCategories(userId, { includeArchived: true }),
+    ]);
+    if (count > 0 || categories.some((c) => c.monthlyBudgetMinor !== null)) return;
+    await repos.personal.updateProfile(userId, { currency });
+  }
+
   return {
     membershipOf,
 
@@ -78,6 +98,7 @@ export function createHouseholdUseCases(repos: Repositories) {
       );
       // Lost a race with a second create (a double click): the first one won.
       if (!created) throw conflict("You are already in a household");
+      await adoptHouseholdCurrency(user.userId, created.household.currency);
       return created;
     },
 
@@ -100,6 +121,7 @@ export function createHouseholdUseCases(repos: Repositories) {
         startDate: todayISO(new Date(), household.timeZone),
       });
       if (!member) throw conflict("You are already in a household");
+      await adoptHouseholdCurrency(user.userId, household.currency);
       return { household, member };
     },
 
@@ -147,8 +169,18 @@ export function createHouseholdUseCases(repos: Repositories) {
     /** Everyone who was ever in the household, with emails (owner-facing screens only). */
     listMembersIncludingFormer: (ctx: MemberContext) => repos.members.listAll(ctx.householdId),
 
-    updateProfile: (ctx: MemberContext, input: unknown): Promise<Member> =>
-      repos.members.update(ctx.member.id, parseOrThrow(profileInput, input)),
+    /**
+     * A colour must come from the palette (any hex let people pick white-on-white avatars and
+     * the brand's own orange). Keeping a colour you already have still works, so an older
+     * member whose colour predates the rule can save their name without changing it.
+     */
+    async updateProfile(ctx: MemberContext, input: unknown): Promise<Member> {
+      const data = parseOrThrow(profileInput, input);
+      const color = data.color.toLowerCase();
+      const allowed = (MEMBER_COLORS as readonly string[]).includes(color) || color === ctx.member.color.toLowerCase();
+      if (!allowed) throw badRequest("Pick one of the colours", { color: ["Pick one of the colours"] });
+      return repos.members.update(ctx.member.id, { ...data, color: (MEMBER_COLORS as readonly string[]).includes(color) ? color : data.color });
+    },
 
     /**
      * Soft-remove: their expenses and their share of the past stay attributed
@@ -162,11 +194,12 @@ export function createHouseholdUseCases(repos: Repositories) {
       await activeOther(ctx, memberId);
       const code = await uniqueInviteCode();
       const now = new Date();
-      await repos.members.end(memberId, {
+      const ended = await repos.members.end(memberId, {
         leftAt: now,
         endDate: todayISO(now, ctx.household.timeZone),
         rotateInviteCode: { code, when: "always" },
       });
+      if (ended.ownerless) throw conflict("They own the household now: they have to hand it over before they can be removed");
       return { inviteCode: code };
     },
 
@@ -191,11 +224,13 @@ export function createHouseholdUseCases(repos: Repositories) {
         if (others.length > 0) throw conflict("Transfer ownership to another member before leaving");
       }
       const now = new Date();
-      const { inviteCode } = await repos.members.end(ctx.member.id, {
+      const { inviteCode, ownerless } = await repos.members.end(ctx.member.id, {
         leftAt: now,
         endDate: todayISO(now, ctx.household.timeZone),
         rotateInviteCode: { code: await uniqueInviteCode(), when: "ifEmpty" },
       });
+      // Someone joined, or ownership came to you, since the check above: nothing was written.
+      if (ownerless) throw conflict("Transfer ownership to another member before leaving");
       return { inviteCode };
     },
 

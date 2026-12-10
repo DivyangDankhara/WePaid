@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_AMOUNT_MINOR, formatMoney, parseMinor, toInputValue, toMinor } from "./money";
+import { MAX_AMOUNT_MINOR, currencySymbol, formatMoney, parseMinor, toInputValue, toMinor } from "./money";
 
 describe("toMinor is strict", () => {
   // [input, currency, expected minor units]
@@ -64,9 +64,9 @@ describe("toMinor is strict", () => {
     ["1,5,000", "INR", "format"],
     ["123,45,678", "INR", "format"],
     ["1,234,56", "EUR", "format"], // only a single comma can be a decimal comma
-    ["1.234,56", "EUR", "format"], // dotted grouping is not accepted
+    ["1.234,56", "USD", "format"], // dotted grouping only where the currency is written that way
     ["12,50.5", "EUR", "format"],
-    ["12,", "EUR", "format"],
+    ["12,", "INR", "format"],
     [",50", "EUR", "format"],
     ["--5", "INR", "format"],
     ["+5", "INR", "format"],
@@ -179,5 +179,57 @@ describe("toInputValue", () => {
     }
     expect(toInputValue(150050)).toBe("1500.5");
     expect(toInputValue(150000)).toBe("1500");
+  });
+});
+
+describe("parseMinor on hostile input", () => {
+  it("rejects very long input quickly instead of scanning it", () => {
+    for (const input of ["1" + " ".repeat(100_000) + "1", " ".repeat(100_000) + "₹", "1".repeat(100_000)]) {
+      const start = performance.now();
+      expect(parseMinor(input).ok).toBe(false);
+      expect(performance.now() - start).toBeLessThan(50);
+    }
+  });
+
+  it("still strips a trailing mark after spaces", () => {
+    expect(parseMinor("12,50  €", "EUR")).toEqual({ ok: true, minor: 1250 });
+    expect(parseMinor("1500 Rs.")).toEqual({ ok: true, minor: 150000 });
+    expect(parseMinor("1500₹")).toEqual({ ok: true, minor: 150000 });
+  });
+});
+
+describe("amounts written the ledger's way, and only in its currency", () => {
+  it("takes euros as they are shown: 1.234,56 and 45.000", () => {
+    expect(parseMinor("1.234,56", "EUR")).toEqual({ ok: true, minor: 123456 });
+    expect(parseMinor("1.234,56 €", "EUR")).toEqual({ ok: true, minor: 123456 });
+    expect(parseMinor("45.000", "EUR")).toEqual({ ok: true, minor: 4500000 });
+    expect(parseMinor("12,", "EUR")).toEqual({ ok: true, minor: 1200 });
+    // The international way still works where it is unambiguous.
+    expect(parseMinor("12.50", "EUR")).toEqual({ ok: true, minor: 1250 });
+    // Round trip: anything WePaid prints in euros can be typed back in.
+    for (const minor of [1, 99, 123456, 4500000, 66229417579]) expect(toMinor(formatMoney(minor, "EUR", { trimZeros: false }), "EUR")).toBe(minor);
+  });
+
+  it("refuses another currency's sign instead of relabelling it", () => {
+    expect(parseMinor("$20", "INR")).toEqual({ ok: false, problem: "currency" });
+    expect(parseMinor("€12", "USD")).toEqual({ ok: false, problem: "currency" });
+    expect(parseMinor("1500円", "USD")).toEqual({ ok: false, problem: "currency" });
+    expect(parseMinor("JPY 7", "EUR")).toEqual({ ok: false, problem: "currency" });
+    expect(parseMinor("$20", "AUD")).toEqual({ ok: true, minor: 2000 }); // "$" is any dollar
+    expect(parseMinor("Rs. 500", "INR")).toEqual({ ok: true, minor: 50000 });
+    // Before the currency is known (validation), any sign passes; the use case checks it.
+    expect(parseMinor("$20").ok).toBe(true);
+  });
+});
+
+describe("which dollar", () => {
+  it("never prints another dollar as a bare $", () => {
+    expect(formatMoney(150000, "USD")).toBe("$1,500");
+    expect(formatMoney(150000, "AUD")).toBe("A$1,500");
+    expect(formatMoney(150050, "CAD")).toBe("CA$1,500.50");
+    expect(formatMoney(150000, "SGD")).toBe("S$1,500");
+    expect(currencySymbol("AUD")).toBe("A$");
+    // And they still parse back in their own currency.
+    expect(toMinor(formatMoney(150050, "CAD", { trimZeros: false }), "CAD")).toBe(150050);
   });
 });

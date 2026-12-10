@@ -16,7 +16,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { Button } from '@/components/button';
 import { Logo } from '@/components/logo';
-import { QuickAdd, SharedThings, WhoIsAhead } from '@/components/onboarding/illustrations';
+import { QuickAdd, SharedThings, WhoPaid } from '@/components/onboarding/illustrations';
 import { AppText } from '@/components/text';
 import { HeroGradient, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -36,10 +36,10 @@ const SLIDES = [
     body: 'Amount, item, done. Everyone in the household sees it straight away, at the petrol pump or the shop.',
   },
   {
-    key: 'fair',
-    Picture: WhoIsAhead,
-    title: 'Always know who’s ahead',
-    body: 'Each expense is split fairly between the people it was for, so nobody has to keep score in their head.',
+    key: 'paid',
+    Picture: WhoPaid,
+    title: 'Always know who paid',
+    body: 'See what each person has put into the house this month, so nobody has to keep score in their head.',
   },
 ] as const;
 

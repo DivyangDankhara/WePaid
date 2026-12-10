@@ -3,6 +3,7 @@
  * panipuri, dad and bro didn't" case. It is still household spend and still
  * shows in the household ledger; only the fair share narrows.
  */
+import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => {
@@ -339,5 +340,42 @@ describe("argument types", () => {
       await expect(app.expenses.delete(ctx, id as never)).rejects.toMatchObject({ status: 400 });
     }
     expect(await app.expenses.aggregate(ctx, {})).toMatchObject({ count: 1 });
+  });
+});
+
+describe("'everyone' means the people there on the expense's date", () => {
+  it("stores today's whole household by name on an expense dated before someone joined", async () => {
+    // Everyone in the household before Kid joins; the expense is dated before that.
+    await db.insert(schema.user).values({ id: "u-kid", name: "Kid", email: "kid@demo.local" }).onConflictDoNothing();
+    // Kid joins a month after the household started (a same-day joiner would count as a founder).
+    vi.setSystemTime(new Date(Date.now() + 30 * 86_400_000));
+    await app.household.join(userOf("u-kid", "Kid"), { code: ctx.household.inviteCode });
+    const kid = (await app.household.listMembers(ctx)).find((m) => m.userId === "u-kid")!;
+    const everyoneToday = (await app.household.listMembers(ctx)).map((m) => m.id);
+    const created = await app.expenses.create(ctx, { ...panipuri(everyoneToday), date: "2026-01-05" });
+    const stored = await db.select().from(schema.expenseParticipants).where(eq(schema.expenseParticipants.expenseId, created.id));
+    // Kid was not in the household on 5 Jan, so "no rows" (whoever was there then) would leave Kid out.
+    expect(stored.map((r) => r.memberId)).toContain(kid.id);
+  });
+});
+
+describe("list filters and day totals", () => {
+  const add = (amount: string, date: string) => app.expenses.create(ctx, { itemId, paidByMemberId: ids["u-me"], amount, date });
+
+  it("filters by calendar year, and refuses a malformed one", async () => {
+    await add("100", "2025-12-31");
+    await add("200", "2026-01-01");
+    await add("400", "2026-09-20");
+    expect(await app.expenses.aggregate(ctx, { year: "2026" })).toEqual({ total: 60000, count: 2 });
+    await expect(app.expenses.list(ctx, { year: "26" })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("gives a day's whole total even when only part of the day is on the page", async () => {
+    await add("100", "2026-09-20");
+    await add("200", "2026-09-20");
+    await add("400", "2026-09-19");
+    const page = await app.expenses.list(ctx, { limit: 1 });
+    const totals = await app.expenses.dayTotals(ctx, { limit: 1 }, page.map((e) => e.date));
+    expect(totals).toEqual({ "2026-09-20": { total: 30000, count: 2 } });
   });
 });

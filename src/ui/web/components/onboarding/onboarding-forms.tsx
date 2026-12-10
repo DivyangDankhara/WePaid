@@ -1,5 +1,7 @@
 "use client";
 
+import { runAction } from "@/ui/web/lib/run-action";
+import { registerWithDefault } from "@/ui/web/lib/register-with-default";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -56,7 +58,7 @@ function CreateForm() {
   const onSubmit = form.handleSubmit(async (values) => {
     setServerError(null);
     // The household's "today" follows the zone of whoever sets it up; the owner can change it in Settings.
-    const res = await createHousehold({ ...values, timeZone: browserTimeZone() });
+    const res = await runAction(() => createHousehold({ ...values, timeZone: browserTimeZone() }));
     // A successful create redirects server-side; we only get here on failure.
     if (res && !res.ok) setServerError(res.error);
   });
@@ -72,12 +74,12 @@ function CreateForm() {
           <FieldGroup>
             <Field data-invalid={!!form.formState.errors.name}>
               <FieldLabel htmlFor="hh-name">Household name</FieldLabel>
-              <Input id="hh-name" placeholder="e.g. 12B Rosewood, The Sharmas" autoFocus {...form.register("name")} />
+              <Input id="hh-name" placeholder="e.g. 12B Rosewood, The Sharmas" autoFocus {...registerWithDefault(form, "name")} />
               <FieldError errors={[form.formState.errors.name]} />
             </Field>
             <Field data-invalid={!!form.formState.errors.currency}>
               <FieldLabel htmlFor="hh-currency">Currency</FieldLabel>
-              <NativeSelect id="hh-currency" className="w-full" {...form.register("currency")}>
+              <NativeSelect id="hh-currency" className="w-full" {...registerWithDefault(form, "currency")}>
                 {CURRENCIES.map((c) => (
                   <NativeSelectOption key={c.code} value={c.code}>
                     {c.label}
@@ -113,7 +115,7 @@ function JoinForm({ initialCode, autoFocus }: { initialCode: string; autoFocus: 
   // real characters before the schema strips the spacing. What gets submitted is the normalised code.
   const onSubmit = form.handleSubmit(async (values) => {
     setServerError(null);
-    const res = await joinHousehold(values);
+    const res = await runAction(() => joinHousehold(values));
     if (res && !res.ok) setServerError(res.error);
   });
 
@@ -137,7 +139,7 @@ function JoinForm({ initialCode, autoFocus }: { initialCode: string; autoFocus: 
                 spellCheck={false}
                 autoFocus={autoFocus}
                 className="tnum text-center text-lg font-semibold tracking-[0.3em] uppercase"
-                {...form.register("code")}
+                {...registerWithDefault(form, "code")}
               />
               <FieldError errors={[form.formState.errors.code]} />
             </Field>

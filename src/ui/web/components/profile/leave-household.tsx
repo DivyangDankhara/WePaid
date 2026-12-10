@@ -1,5 +1,6 @@
 "use client";
 
+import { ACTION_FAILED, runAction } from "@/ui/web/lib/run-action";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -17,6 +18,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/ui/web/components/ui/alert-dialog";
+import { ShareInvite } from "@/ui/web/components/settings/settings-forms";
 import { Button } from "@/ui/web/components/ui/button";
 
 type Props = {
@@ -31,6 +33,8 @@ export function LeaveHousehold({ householdName, isOwner, othersCount }: Props) {
   const router = useRouter();
   /** Set after the last member leaves: the rotated invite code, their only way back. */
   const [returnCode, setReturnCode] = useState<string | null>(null);
+  /** The confirmation is closed when the code is shown, so the two dialogs never stack. */
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const blocked = isOwner && othersCount > 0;
 
   if (blocked) {
@@ -56,7 +60,7 @@ export function LeaveHousehold({ householdName, isOwner, othersCount }: Props) {
           ? "You are the only member. Leaving keeps the household and its history. The invite code changes as you leave, and you'll be shown the new one — the only way back in."
           : "You lose access to the household. Everything you paid for, and your share of what was spent while you were here, stays in its history and totals. You can rejoin with the invite code."}
       </p>
-      <AlertDialog>
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogTrigger render={<Button variant="destructive" className="self-start" disabled={pending} />}>
           <LogOutIcon data-icon="inline-start" /> Leave {householdName}
         </AlertDialogTrigger>
@@ -73,14 +77,18 @@ export function LeaveHousehold({ householdName, isOwner, othersCount }: Props) {
           <AlertDialogFooter>
             <AlertDialogCancel>Stay</AlertDialogCancel>
             <AlertDialogAction
+              disabled={pending}
               variant="destructive"
               onClick={() =>
                 start(async () => {
-                  const res = await leaveHousehold();
+                  const res = await runAction(() => leaveHousehold(), ACTION_FAILED);
                   // A successful leave redirects — except for the last member, who gets the new code first.
                   if (!res) return;
-                  if (!res.ok) toast.error(res.error);
-                  else if (res.data.inviteCode) setReturnCode(res.data.inviteCode);
+                  if (!res.ok) toast.error(res.error, { id: res.error });
+                  else if (res.data.inviteCode) {
+                    setConfirmOpen(false);
+                    setReturnCode(res.data.inviteCode);
+                  }
                 })
               }
             >
@@ -94,10 +102,15 @@ export function LeaveHousehold({ householdName, isOwner, othersCount }: Props) {
           <AlertDialogHeader>
             <AlertDialogTitle>You have left {householdName}</AlertDialogTitle>
             <AlertDialogDescription>
-              Keep this code to come back — the old one no longer works:{" "}
-              <code className="tnum font-semibold tracking-widest text-foreground select-all">{returnCode}</code>
+              Keep this code to come back: the old one no longer works, and it isn&apos;t shown anywhere else once you continue.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {returnCode ? (
+            <div className="flex flex-col items-start gap-3">
+              <code className="tnum text-lg font-semibold tracking-widest select-all">{returnCode}</code>
+              <ShareInvite code={returnCode} householdName={householdName} />
+            </div>
+          ) : null}
           <AlertDialogFooter>
             <AlertDialogAction
               onClick={() => {

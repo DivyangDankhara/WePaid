@@ -9,7 +9,7 @@ import {
   SPLIT_MODES,
 } from "@wepaid/core/domain/constants";
 import { canonicalTimeZone, isValidISODate, isValidTimeZone, latestEntryDateISO } from "@wepaid/core/domain/dates";
-import { parseMinor } from "@wepaid/core/domain/money";
+import { MAX_AMOUNT_INPUT_LENGTH, parseMinor } from "@wepaid/core/domain/money";
 
 /**
  * What is wrong with a YYYY-MM-DD date, or null. The upper bound is read at
@@ -44,6 +44,7 @@ function amountIssue(v: string, { optional = false } = {}): string | null {
 /** Free-text money as typed; converted to minor units in the use case. */
 const amountString = z
   .string()
+  .max(MAX_AMOUNT_INPUT_LENGTH, "That doesn't look like an amount")
   .trim()
   .superRefine((v, ctx) => {
     const message = amountIssue(v);
@@ -53,6 +54,7 @@ const amountString = z
 /** Optional money (budgets, purchase prices): blank or missing means "none". */
 const optionalAmount = z
   .string()
+  .max(MAX_AMOUNT_INPUT_LENGTH, "That doesn't look like an amount")
   .trim()
   .nullish()
   .superRefine((v, ctx) => {
@@ -143,6 +145,10 @@ export const profileInput = z.object({
 });
 export type ProfileInput = z.input<typeof profileInput>;
 
+/** Deleting your account: typing your email is the confirmation. */
+export const deleteAccountInput = z.object({ confirmEmail: z.string().trim().toLowerCase().max(320) });
+export type DeleteAccountInput = z.input<typeof deleteAccountInput>;
+
 /** When a member started sharing the household's costs (owner-editable). Same window as an expense date. */
 export const memberSinceInput = z.object({ memberSince: entryDate });
 export type MemberSinceInput = z.input<typeof memberSinceInput>;
@@ -206,6 +212,8 @@ export type CategoryInput = z.input<typeof categoryInput>;
 export const personalBudgetInput = z.object({
   monthlyBudget: optionalAmount,
   currency: currencyCode,
+  /** Optional: your device's zone, for "today" when you are in no household. */
+  timeZone: z.string().trim().refine(isValidTimeZone, "Pick a real time zone, e.g. Asia/Kolkata").transform(canonicalTimeZone).optional(),
 });
 export type PersonalBudgetInput = z.input<typeof personalBudgetInput>;
 
@@ -232,7 +240,7 @@ export type GroupInput = z.input<typeof groupInput>;
  */
 export const participantInput = z.object({
   userId: z.string().min(1),
-  amount: z.string().trim().nullish(),
+  amount: z.string().max(MAX_AMOUNT_INPUT_LENGTH, "That doesn't look like an amount").trim().nullish(),
 });
 
 export const sharedExpenseInput = z.object({
@@ -259,3 +267,6 @@ export const settlementInput = z.object({
   note: optionalText(200),
 });
 export type SettlementInput = z.input<typeof settlementInput>;
+
+/** The amount error messages, for forms that check an amount against their currency before sending. */
+export { amountProblemMessage } from "@wepaid/core/application/amount";

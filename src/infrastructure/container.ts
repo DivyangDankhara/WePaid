@@ -2,7 +2,7 @@ import "server-only";
 
 import { createUseCases } from "@wepaid/core/application/use-cases";
 import { betterAuthSessionGateway } from "@/infrastructure/auth/session-gateway";
-import { checkDatabase } from "@/infrastructure/db/health";
+import { checkDatabase, checkHealth } from "@/infrastructure/db/health";
 import { drizzleRepositories } from "@/infrastructure/repositories";
 
 /**
@@ -13,4 +13,4 @@ import { drizzleRepositories } from "@/infrastructure/repositories";
 export const repositories = drizzleRepositories;
 export const sessionGateway = betterAuthSessionGateway;
 export const useCases = createUseCases(repositories);
-export const health = { database: checkDatabase };
+export const health = { database: checkDatabase, report: checkHealth };

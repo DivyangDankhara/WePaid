@@ -6,6 +6,19 @@
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
     <title>Offline · WePaid</title>
+    <script>
+      // Same origin as the app, so the theme picked there applies here too (before first paint).
+      try {
+        const theme = localStorage.getItem("theme");
+        if (theme === "light" || theme === "dark") {
+          document.documentElement.classList.add(theme);
+          for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+            meta.removeAttribute("media");
+            meta.content = theme === "dark" ? "#0a0a0a" : "#ffffff";
+          }
+        }
+      } catch {}
+    </script>
     <style>
       /* Shown by sw.js when a page can't be reached. Self-contained: no network for fonts or CSS. */
       :root {
@@ -17,7 +30,7 @@
         color-scheme: light dark;
       }
       @media (prefers-color-scheme: dark) {
-        :root {
+        :root:not(.light) {
           --background: #0a0a0a;
           --foreground: #fafafa;
           --muted: #a1a1a1;
@@ -25,6 +38,16 @@
           --primary-foreground: #171717;
         }
       }
+      /* The theme chosen in the app (next-themes keeps it in localStorage), when it differs from the system's. */
+      :root.dark {
+        --background: #0a0a0a;
+        --foreground: #fafafa;
+        --muted: #a1a1a1;
+        --primary: #e5e5e5;
+        --primary-foreground: #171717;
+        color-scheme: dark;
+      }
+      :root.light { color-scheme: light; }
       * { box-sizing: border-box; }
       body {
         margin: 0;

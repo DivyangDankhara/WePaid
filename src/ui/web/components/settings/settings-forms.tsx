@@ -1,9 +1,12 @@
 "use client";
 
+import { ACTION_FAILED, runAction } from "@/ui/web/lib/run-action";
+import { handleRadioGroupKeyDown, radioTabIndex } from "@/ui/web/components/app/radio-group-keys";
+import { registerWithDefault } from "@/ui/web/lib/register-with-default";
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CalendarIcon, CheckIcon, CopyIcon, CrownIcon, RefreshCwIcon, Share2Icon, UserMinusIcon } from "lucide-react";
+import { CalendarIcon, CheckIcon, CopyIcon, CrownIcon, LinkIcon, RefreshCwIcon, Share2Icon, UserMinusIcon } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import {
@@ -69,8 +72,8 @@ export function HouseholdForm({
   const locked = allowedCurrencies.length < CURRENCIES.length;
 
   const save = async (values: HouseholdInput) => {
-    const res = await updateHousehold(values);
-    if (!res.ok) toast.error(res.error);
+    const res = await runAction(() => updateHousehold(values));
+    if (!res.ok) toast.error(res.error, { id: res.error });
     else {
       toast.success("Household updated");
       form.reset(values);
@@ -88,12 +91,12 @@ export function HouseholdForm({
       <FieldGroup>
         <Field data-invalid={!!form.formState.errors.name}>
           <FieldLabel htmlFor="hh-name">Name</FieldLabel>
-          <Input id="hh-name" disabled={!canEdit} {...form.register("name")} />
+          <Input id="hh-name" disabled={!canEdit} {...registerWithDefault(form, "name")} />
           <FieldError errors={[form.formState.errors.name]} />
         </Field>
         <Field>
           <FieldLabel htmlFor="hh-currency">Currency</FieldLabel>
-          <NativeSelect id="hh-currency" className="w-full" disabled={!canEdit} {...form.register("currency")}>
+          <NativeSelect id="hh-currency" className="w-full" disabled={!canEdit} {...registerWithDefault(form, "currency")}>
             {CURRENCIES.map((c) => {
               const allowed = c.code === saved || allowedCurrencies.includes(c.code);
               return (
@@ -114,7 +117,7 @@ export function HouseholdForm({
         </Field>
         <Field data-invalid={!!form.formState.errors.timeZone}>
           <FieldLabel htmlFor="hh-time-zone">Time zone</FieldLabel>
-          <NativeSelect id="hh-time-zone" className="w-full" disabled={!canEdit} {...form.register("timeZone")}>
+          <NativeSelect id="hh-time-zone" className="w-full" disabled={!canEdit} {...registerWithDefault(form, "timeZone")}>
             {zones.map((z) => (
               <NativeSelectOption key={z.id} value={z.id}>
                 {z.label}
@@ -174,7 +177,7 @@ export function ShareInvite({
   householdName: string;
   size?: "default" | "lg";
 }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"code" | "link" | null>(null);
   // False on the server and in browsers without a share sheet; no hydration mismatch.
   const canShare = useSyncExternalStore(
     noSubscription,
@@ -182,24 +185,26 @@ export function ShareInvite({
     () => false,
   );
 
-  const message = () =>
-    `Join ${householdName} on WePaid: create an account at ${window.location.origin} and enter the invite code ${code}`;
+  // The invite link opens sign-up on the Join path with the code filled in (and, for someone already
+  // signed in, onboarding's Join tab), so nobody has to find the right door and retype the code.
+  const link = () => `${window.location.origin}/signup?code=${encodeURIComponent(code)}`;
+  const message = () => `Join ${householdName} on WePaid: ${link()} (invite code ${code})`;
 
-  const copy = async () => {
+  const copy = async (what: "code" | "link") => {
     try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+      await navigator.clipboard.writeText(what === "code" ? code : link());
+      setCopied(what);
+      setTimeout(() => setCopied(null), 1500);
     } catch {
-      toast.error("Could not copy — select the code and copy it manually");
+      toast.error(`Could not copy — select the ${what} and copy it manually`);
     }
   };
   const share = async () => {
     try {
-      await navigator.share({ title: `Join ${householdName}`, text: message() });
+      await navigator.share({ title: `Join ${householdName}`, text: message(), url: link() });
     } catch (err) {
       // Dismissing the share sheet is not an error.
-      if ((err as Error).name !== "AbortError") await copy();
+      if ((err as Error).name !== "AbortError") await copy("link");
     }
   };
 
@@ -214,9 +219,14 @@ export function ShareInvite({
       >
         {code}
       </code>
-      <Button variant="outline" onClick={copy}>
-        {copied ? <CheckIcon data-icon="inline-start" /> : <CopyIcon data-icon="inline-start" />}
-        {copied ? "Copied" : "Copy"}
+      <Button variant="outline" onClick={() => copy("link")}>
+        {copied === "link" ? <CheckIcon data-icon="inline-start" /> : <LinkIcon data-icon="inline-start" />}
+        {copied === "link" ? "Copied" : "Copy link"}
+      </Button>
+      {/* The code alone, for reading out or typing on another device. */}
+      <Button variant="outline" onClick={() => copy("code")}>
+        {copied === "code" ? <CheckIcon data-icon="inline-start" /> : <CopyIcon data-icon="inline-start" />}
+        {copied === "code" ? "Copied" : "Copy code"}
       </Button>
       {canShare ? (
         <Button variant="outline" onClick={share}>
@@ -262,10 +272,11 @@ export function InviteCode({
             <AlertDialogFooter>
               <AlertDialogCancel>Keep this code</AlertDialogCancel>
               <AlertDialogAction
+                disabled={pending}
                 onClick={() =>
                   start(async () => {
-                    const res = await regenerateInviteCode();
-                    if (!res.ok) toast.error(res.error);
+                    const res = await runAction(() => regenerateInviteCode(), ACTION_FAILED);
+                    if (!res.ok) toast.error(res.error, { id: res.error });
                     else {
                       setCode(res.data.code);
                       toast.success("New invite code — the old one no longer works");
@@ -357,10 +368,11 @@ export function MembersList({
                   <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
                     <AlertDialogAction
+                      disabled={pending}
                       onClick={() =>
                         start(async () => {
-                          const res = await transferOwnership(m.id);
-                          if (!res.ok) toast.error(res.error);
+                          const res = await runAction(() => transferOwnership(m.id), ACTION_FAILED);
+                          if (!res.ok) toast.error(res.error, { id: res.error });
                           else toast.success(`${m.displayName} is now the owner`);
                         })
                       }
@@ -386,11 +398,12 @@ export function MembersList({
                   <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
                     <AlertDialogAction
+                      disabled={pending}
                       variant="destructive"
                       onClick={() =>
                         start(async () => {
-                          const res = await removeMember(m.id);
-                          if (!res.ok) toast.error(res.error);
+                          const res = await runAction(() => removeMember(m.id), ACTION_FAILED);
+                          if (!res.ok) toast.error(res.error, { id: res.error });
                           else toast.success(`${m.displayName} removed · new invite code ${res.data.inviteCode}`);
                         })
                       }
@@ -421,7 +434,7 @@ function MemberSinceEditor({ member }: { member: SettingsMember }) {
     defaultValues: { memberSince: member.since ?? todayISO() },
   });
   const onSubmit = form.handleSubmit(async (values) => {
-    const res = await setMemberSince(member.id, values);
+    const res = await runAction(() => setMemberSince(member.id, values));
     if (!res.ok) {
       const message = res.fieldErrors?.memberSince?.[0] ?? res.error;
       form.setError("memberSince", { message });
@@ -449,7 +462,7 @@ function MemberSinceEditor({ member }: { member: SettingsMember }) {
           </DialogHeader>
           <Field data-invalid={!!form.formState.errors.memberSince}>
             <FieldLabel htmlFor={`since-${member.id}`}>Member since</FieldLabel>
-            <Input id={`since-${member.id}`} type="date" max={member.sinceLimit ?? today} {...form.register("memberSince")} />
+            <Input id={`since-${member.id}`} type="date" max={member.sinceLimit ?? today} {...registerWithDefault(form, "memberSince")} />
             <FieldError errors={[form.formState.errors.memberSince]} />
           </Field>
           <DialogFooter>
@@ -483,8 +496,8 @@ export function ProfileForm({ displayName, color }: { displayName: string; color
   const current = useWatch({ control: form.control, name: "color" });
   const name = useWatch({ control: form.control, name: "displayName" });
   const onSubmit = form.handleSubmit(async (values) => {
-    const res = await updateProfile(values);
-    if (!res.ok) toast.error(res.error);
+    const res = await runAction(() => updateProfile(values));
+    if (!res.ok) toast.error(res.error, { id: res.error });
     else {
       toast.success("Profile updated");
       form.reset(values);
@@ -497,24 +510,34 @@ export function ProfileForm({ displayName, color }: { displayName: string; color
           <MemberAvatar name={name || "?"} color={current} size="lg" />
           <Field data-invalid={!!form.formState.errors.displayName} className="flex-1">
             <FieldLabel htmlFor="displayName">Display name</FieldLabel>
-            <Input id="displayName" {...form.register("displayName")} />
+            <Input id="displayName" {...registerWithDefault(form, "displayName")} />
             <FieldError errors={[form.formState.errors.displayName]} />
           </Field>
         </div>
         <Field>
           <FieldLabel>Colour</FieldLabel>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Avatar colour">
-            {MEMBER_COLORS.map((c) => (
+          <div
+            className="flex flex-wrap gap-2"
+            role="radiogroup"
+            aria-label="Avatar colour"
+            onKeyDown={(e) =>
+              handleRadioGroupKeyDown(e, MEMBER_COLORS, (MEMBER_COLORS as readonly string[]).includes(current) ? (current as (typeof MEMBER_COLORS)[number]) : undefined, (c) =>
+                form.setValue("color", c, { shouldDirty: true }),
+              )
+            }
+          >
+            {MEMBER_COLORS.map((c, index) => (
               <button
                 key={c}
                 type="button"
                 role="radio"
                 aria-checked={current === c}
+                tabIndex={radioTabIndex(current === c, index, (MEMBER_COLORS as readonly string[]).includes(current))}
                 aria-label={COLOR_NAMES[c] ?? c}
                 title={COLOR_NAMES[c] ?? c}
                 onClick={() => form.setValue("color", c, { shouldDirty: true })}
                 className={cn(
-                  "size-8 rounded-full ring-offset-2 ring-offset-background transition-transform hover:scale-110",
+                  "size-8 rounded-full ring-offset-2 ring-offset-background transition-transform hover:scale-110 touch:size-11",
                   current === c && "ring-2 ring-foreground",
                 )}
                 style={{ backgroundColor: c }}

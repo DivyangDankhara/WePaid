@@ -36,6 +36,12 @@ describe("safeNextPath", () => {
     expect(safeNextPath("/loginx")).toBe("/loginx");
   });
 
+  it("refuses paths that only become another site after normalisation", () => {
+    for (const bad of ["/.//evil.example", "/..//evil.example", "/x/..//evil.example", "/%2e//evil.example", "/./%2e//evil.example/login"]) {
+      expect(safeNextPath(bad), bad).toBeNull();
+    }
+  });
+
   it("normalises dot segments before checking", () => {
     expect(safeNextPath("/items/../login")).toBeNull();
     expect(safeNextPath("/a/../items")).toBe("/items");

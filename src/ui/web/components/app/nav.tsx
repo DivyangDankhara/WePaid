@@ -2,11 +2,12 @@
 
 import { useEffect, useId } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BoxesIcon,
   ChevronLeftIcon,
   HouseIcon,
+  HousePlusIcon,
   PlusIcon,
   ReceiptTextIcon,
   SlidersHorizontalIcon,
@@ -144,12 +145,15 @@ function NavGroup({
   );
 }
 
-export function SidebarNav({ friendRequests = 0 }: NavCounts = {}) {
+/** Where the household's place in the nav leads when you are in none: start one or join with a code. */
+const noHousehold: NavLink = { href: "/onboarding", label: "Start or join a household", short: "Household", icon: HousePlusIcon };
+
+export function SidebarNav({ friendRequests = 0, hasHousehold = true }: NavCounts & { hasHousehold?: boolean } = {}) {
   const pathname = usePathname();
   const counts = { friendRequests };
   return (
     <nav aria-label="Main" className="flex flex-col gap-6">
-      <NavGroup label="Household" links={household} pathname={pathname} counts={counts} />
+      <NavGroup label="Household" links={hasHousehold ? household : [noHousehold]} pathname={pathname} counts={counts} />
       <NavGroup title="Personal" links={personal} pathname={pathname} counts={counts} />
       <NavGroup title="Shared with friends" links={friends} pathname={pathname} counts={counts} />
     </nav>
@@ -226,13 +230,16 @@ function MeIcon({ me, active }: { me: Me; active: boolean }) {
  * opens your page (your profile, your money, Household settings, theme, sign-out). The bar is 3.5rem tall
  * plus the home-indicator inset (sticky form footers sit above it).
  */
-export function BottomTabs({ friendRequests = 0, me }: NavCounts & { me: Me }) {
+export function BottomTabs({ friendRequests = 0, me, hasHousehold = true }: NavCounts & { me: Me; hasHousehold?: boolean }) {
   const pathname = usePathname();
-  const ledger = ledgerFor(pathname);
+  const ledger = ledgerFor(pathname, hasHousehold);
   const current = activeTabFor(pathname);
   const counts = { friendRequests };
   const mePage: NavLink = { href: ME_PAGE, label: "Me", icon: personal[0].icon };
-  const left: NavLink[] = [household[0], ledger === "personal" ? personal[1] : household[1]];
+  // In no household, Home's slot starts or joins one and the Expenses slot is always My expenses.
+  const left: NavLink[] = hasHousehold
+    ? [household[0], ledger === "personal" ? personal[1] : household[1]]
+    : [noHousehold, personal[1]];
   const right: NavLink[] = [friends[0], mePage];
   const tab = (t: NavLink) => (
     <TabLink
@@ -253,9 +260,14 @@ export function BottomTabs({ friendRequests = 0, me }: NavCounts & { me: Me }) {
         {left.map(tab)}
         <div className="flex flex-1 items-center justify-center">
           <Link
-            href={addHrefFor(pathname)}
+            href={addHrefFor(pathname, hasHousehold)}
             aria-label={ADD_LABEL[ledger]}
-            className="-mt-6 inline-flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background transition-transform active:scale-95"
+            // On a form page the sticky Save row sits right on the bar, so the "+" stays inside it
+            // instead of rising over the row's buttons.
+            className={cn(
+              "inline-flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background transition-transform active:scale-95",
+              isFormPage(pathname) ? "size-10 shadow-none ring-0" : "-mt-6",
+            )}
           >
             <PlusIcon className="size-6" strokeWidth={2.5} />
           </Link>
@@ -299,23 +311,35 @@ export function SectionTabs() {
 /** This browser tab's visits, so the back button knows what stepping back would land on. */
 const visits = createVisitLog();
 
+/** Set by the browser's back/forward (popstate), read by the next recorded visit. */
+let poppedHistory = false;
+if (typeof window !== "undefined") window.addEventListener("popstate", () => (poppedHistory = true));
+
 /**
  * Phones and tablets: the start of the top bar. On top-level pages, the brand and household (as at the
  * top of the sidebar); deeper in, a back button, because an installed iPhone app has no browser back.
  */
-export function TopBarStart({ householdName }: { householdName: string }) {
+export function TopBarStart({ householdName }: { householdName: string | null }) {
   const pathname = usePathname();
   const router = useRouter();
-  useEffect(() => visits.record(pathname), [pathname]);
+  const search = useSearchParams();
+  useEffect(() => {
+    visits.record(pathname, { back: poppedHistory });
+    poppedHistory = false;
+  }, [pathname]);
+  // Opened with filters from another page: a drill-down, which gets a way back (see backFor). The log
+  // records this page after rendering, so until then the page before it is the log's last entry.
+  const before = visits.current() === pathname ? visits.previous() : visits.current();
+  const drilledIn = search.size > 0 && before !== undefined && before !== pathname;
 
-  const back = backFor(pathname);
+  const back = backFor(pathname, { drilledIn });
   if (!back) {
     return (
-      <Link href="/home" className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg">
+      <Link href={householdName === null ? "/me" : "/home"} className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg">
         <Logo withText={false} />
         <span className="min-w-0 leading-tight">
           <span className="block font-semibold tracking-tight">WePaid</span>
-          <span className="block truncate text-xs text-muted-foreground">{householdName}</span>
+          <span className="block truncate text-xs text-muted-foreground">{householdName ?? "No household"}</span>
         </span>
       </Link>
     );
@@ -342,15 +366,15 @@ export function TopBarStart({ householdName }: { householdName: string }) {
  * Desktop: the add button floats at the bottom right, over the page, and follows the ledger you are
  * in. Phones and tablets have the round "+" in the middle of the tab bar instead. Form pages hide it.
  */
-export function AddFab() {
+export function AddFab({ hasHousehold = true }: { hasHousehold?: boolean }) {
   const pathname = usePathname();
   if (isFormPage(pathname)) return null;
   return (
     <Link
-      href={addHrefFor(pathname)}
+      href={addHrefFor(pathname, hasHousehold)}
       className="fixed right-[max(2rem,var(--safe-right))] bottom-[max(2rem,var(--safe-bottom))] z-40 hidden h-12 items-center gap-2 rounded-full bg-primary pr-5 pl-4 text-sm font-semibold text-primary-foreground shadow-lg shadow-foreground/15 ring-1 ring-foreground/5 transition-[transform,background-color] hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0 lg:inline-flex"
     >
-      <PlusIcon className="size-5" strokeWidth={2.5} /> {ADD_LABEL[ledgerFor(pathname)]}
+      <PlusIcon className="size-5" strokeWidth={2.5} /> {ADD_LABEL[ledgerFor(pathname, hasHousehold)]}
     </Link>
   );
 }

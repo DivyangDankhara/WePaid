@@ -291,6 +291,8 @@ export const personalProfiles = sqliteTable("personal_profiles", {
   currency: text("currency").notNull().default("INR"),
   /** Overall monthly budget in minor units; null = not set. */
   monthlyBudgetMinor: integer("monthly_budget_minor"),
+  /** The person's own time zone (from their device), for "today" when they are in no household. */
+  timeZone: text("time_zone"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
 });
 
@@ -383,9 +385,11 @@ export const friendGroups = sqliteTable(
     name: text("name").notNull(),
     emoji: text("emoji").notNull(),
     currency: text("currency").notNull().default("INR"),
-    createdByUserId: text("created_by_user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    /**
+     * Who made it, for the record only (no rule depends on it). `set null`, never `cascade`: removing
+     * the creator's user row must not delete the group, and with it everyone's shared expenses.
+     */
+    createdByUserId: text("created_by_user_id").references(() => user.id, { onDelete: "set null" }),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(now),
   },
   (t) => [index("friend_groups_creator_idx").on(t.createdByUserId)],

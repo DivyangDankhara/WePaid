@@ -374,6 +374,30 @@ describe("shared expenses", () => {
       expect((await app.friends.balances(rahul)).byUser).toEqual({ "u-alex": { INR: 100000 }, "u-priya": { INR: 100000 } });
     });
 
+    it("does not let a participant who owes take the payer (or anyone else) off it", async () => {
+      const e = await app.friends.createExpense(alex, dinner(["u-alex", "u-priya", "u-rahul"], "u-alex", "3000"));
+      await expect(app.friends.updateExpense(priya, e.id, dinner(["u-priya", "u-rahul"], "u-priya", "3000"))).rejects.toMatchObject({ status: 403 });
+      await expect(app.friends.updateExpense(priya, e.id, dinner(["u-alex", "u-priya"], "u-alex", "3000"))).rejects.toMatchObject({ status: 403 });
+      expect((await app.friends.getExpense(alex, e.id)).shares.map((s) => s.userId).sort()).toEqual(["u-alex", "u-priya", "u-rahul"]);
+      expect((await app.friends.balances(alex)).byUser).toEqual({ "u-priya": { INR: 100000 }, "u-rahul": { INR: 100000 } });
+    });
+
+    it("does not let a participant say someone else paid", async () => {
+      const e = await app.friends.createExpense(alex, dinner(["u-alex", "u-priya", "u-rahul"], "u-alex", "3000"));
+      await expect(app.friends.updateExpense(priya, e.id, dinner(["u-alex", "u-priya", "u-rahul"], "u-priya", "3000"))).rejects.toMatchObject({ status: 403 });
+      expect((await app.friends.getExpense(alex, e.id)).paidByUserId).toBe("u-alex");
+    });
+
+    it("lets whoever paid take someone off, and hand the payment to someone who may share with everyone on it", async () => {
+      const e = await app.friends.createExpense(alex, dinner(["u-alex", "u-priya", "u-rahul"], "u-alex", "3000"));
+      // Priya is not friends with Rahul, so she cannot become the person Rahul owes.
+      await expect(app.friends.updateExpense(alex, e.id, dinner(["u-alex", "u-priya", "u-rahul"], "u-priya", "3000"))).rejects.toMatchObject({ status: 400 });
+      await app.friends.updateExpense(alex, e.id, dinner(["u-alex", "u-priya"], "u-alex", "2000"));
+      expect((await app.friends.balances(alex)).byUser).toEqual({ "u-priya": { INR: 100000 } });
+      await app.friends.updateExpense(alex, e.id, dinner(["u-alex", "u-priya"], "u-priya", "2000"));
+      expect((await app.friends.balances(alex)).byUser).toEqual({ "u-priya": { INR: -100000 } });
+    });
+
     it("still needs consent for anyone newly added", async () => {
       const e = await app.friends.createExpense(alex, dinner(["u-alex", "u-priya", "u-rahul"], "u-alex", "3000"));
       await expect(
@@ -892,5 +916,93 @@ describe("overview", () => {
     const { household } = await app.household.create(alex, { name: "Home", currency: "INR" });
     await app.household.join(priya, { code: household.inviteCode });
     expect((await app.friends.overview(alex)).friends).toEqual([]);
+  });
+});
+
+describe("money paid outside a group counts in the group too", () => {
+  it("a payment on a person's page pays their group debt down, so the group never asks for it again", async () => {
+    await befriend(alex, priya);
+    await befriend(alex, rahul);
+    const g = await app.friends.createGroup(alex, { name: "Goa", emoji: "🏖️", currency: "INR", memberIds: ["u-priya", "u-rahul"] });
+    await app.friends.createExpense(alex, { ...dinner(["u-alex", "u-priya", "u-rahul"], "u-alex", "2400"), groupId: g.id });
+    // Priya owes Alex ₹800 in the group, then pays ₹300 on Alex's page (no group).
+    await app.friends.settle(priya, { otherUserId: "u-alex", direction: "iPaidThem", amount: "300", currency: "INR", date: "2026-09-21" });
+
+    const priyaGroup = await app.friends.getGroup(priya, g.id);
+    expect(priyaGroup.balances.find((m) => m.userId === "u-alex")?.balances).toEqual([{ currency: "INR", amountMinor: -50000 }]);
+    const alexOverview = await app.friends.overview(alex);
+    expect(alexOverview.groups.find((x) => x.id === g.id)?.balances).toEqual([{ currency: "INR", amountMinor: 50000 + 80000 }]);
+    expect(alexOverview.totals).toEqual([{ currency: "INR", owed: 130000, owe: 0, net: 130000 }]);
+
+    // Paid in full outside the group: the group shows Priya square, Rahul still owing.
+    await app.friends.settle(priya, { otherUserId: "u-alex", direction: "iPaidThem", amount: "500", currency: "INR", date: "2026-09-22" });
+    const after = await app.friends.getGroup(alex, g.id);
+    expect(after.balances.find((m) => m.userId === "u-priya")?.balances).toEqual([]);
+    expect(after.balances.find((m) => m.userId === "u-rahul")?.balances).toEqual([{ currency: "INR", amountMinor: 80000 }]);
+  });
+});
+
+describe("settling with someone you can't share with only pays down what is owed", () => {
+  it("lets a group co-member who isn't a friend settle a real debt, but not invent one", async () => {
+    await befriend(alex, priya);
+    await befriend(alex, rahul);
+    // Priya and Rahul are not friends; they share a group through Alex.
+    const g = await app.friends.createGroup(alex, { name: "Trip", emoji: "✈️", currency: "INR", memberIds: ["u-priya", "u-rahul"] });
+    await app.friends.createExpense(alex, { ...dinner(["u-alex", "u-priya", "u-rahul"], "u-rahul", "3000"), groupId: g.id }); // Priya owes Rahul ₹1,000
+    const settle = (who: UserContext, other: string, direction: "iPaidThem" | "theyPaidMe", amount: string, currency = "INR") =>
+      app.friends.settle(who, { otherUserId: other, direction, amount, currency, date: "2026-09-21" });
+
+    // Inventing a debt: Rahul "pays" Priya, or Priya says Rahul paid her. Refused.
+    await expect(settle(rahul, "u-priya", "iPaidThem", "5000")).rejects.toMatchObject({ status: 400 });
+    await expect(settle(priya, "u-rahul", "theyPaidMe", "500")).rejects.toMatchObject({ status: 400 });
+    // Another currency, or more than is owed. Refused.
+    await expect(settle(priya, "u-rahul", "iPaidThem", "100", "USD")).rejects.toMatchObject({ status: 400 });
+    await expect(settle(priya, "u-rahul", "iPaidThem", "1500")).rejects.toMatchObject({ status: 400 });
+    // Paying down what is really owed works, in parts.
+    await settle(priya, "u-rahul", "iPaidThem", "600");
+    await settle(rahul, "u-priya", "theyPaidMe", "400");
+    expect((await app.friends.balances(priya)).byUser["u-rahul"]).toBeUndefined();
+  });
+
+  it("still lets friends overpay (the form warns), as before", async () => {
+    await befriend(alex, priya);
+    await app.friends.settle(alex, { otherUserId: "u-priya", direction: "iPaidThem", amount: "500", currency: "INR", date: "2026-09-21" });
+    expect((await app.friends.balances(alex)).byUser["u-priya"]).toEqual({ INR: 50000 });
+  });
+});
+
+describe("group membership is re-checked inside the write", () => {
+  it("a group expense naming someone removed from the group meanwhile is not saved", async () => {
+    await befriend(alex, priya);
+    await befriend(alex, rahul);
+    const g = await app.friends.createGroup(alex, { name: "Trip", emoji: "✈️", currency: "INR", memberIds: ["u-priya", "u-rahul"] });
+    // The use case checked Rahul was in the group; then he is removed before the write runs.
+    await app.friends.updateGroup(alex, g.id, { name: "Trip", emoji: "✈️", currency: "INR", memberIds: ["u-priya"] });
+    const before = (await app.friends.listExpenses(alex)).length;
+    await expect(
+      drizzleRepositories.friends.createExpense(
+        { groupId: g.id, paidByUserId: "u-alex", amountMinor: 30000, currency: "INR", date: "2026-09-21", label: null, note: null, splitMode: "equal", createdByUserId: "u-alex" },
+        [{ userId: "u-alex", shareMinor: 15000 }, { userId: "u-rahul", shareMinor: 15000 }],
+        (members) => {
+          if (!members.includes("u-rahul")) throw new Error("Rahul is no longer in the group");
+        },
+      ),
+    ).rejects.toThrow("no longer in the group");
+    expect((await app.friends.listExpenses(alex)).length).toBe(before);
+  });
+
+  it("removing a member checks their balance as it is at the moment of removal", async () => {
+    await befriend(alex, priya);
+    const g = await app.friends.createGroup(alex, { name: "Trip", emoji: "✈️", currency: "INR", memberIds: ["u-priya"] });
+    await app.friends.createExpense(alex, { ...dinner(["u-alex", "u-priya"], "u-alex", "1000"), groupId: g.id });
+    await expect(app.friends.updateGroup(alex, g.id, { name: "Trip", emoji: "✈️", currency: "INR", memberIds: [] })).rejects.toMatchObject({ status: 409 });
+    expect((await app.friends.getGroup(alex, g.id)).group.members.map((m) => m.userId).sort()).toEqual(["u-alex", "u-priya"]);
+  });
+});
+
+describe("groups need someone else", () => {
+  it("refuses a group with only you in it", async () => {
+    await expect(app.friends.createGroup(alex, { name: "Solo", emoji: "🧍", currency: "INR", memberIds: [] })).rejects.toMatchObject({ status: 400 });
+    await expect(app.friends.createGroup(alex, { name: "Solo", emoji: "🧍", currency: "INR", memberIds: ["u-alex"] })).rejects.toMatchObject({ status: 400 });
   });
 });

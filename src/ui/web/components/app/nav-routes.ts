@@ -16,17 +16,33 @@ export const ME_PAGE = "/account";
 
 const inSection = (pathname: string, root: string) => pathname === root || pathname.startsWith(root + "/");
 
-/** Which of the three ledgers the current page belongs to. Your page counts as personal (it holds your money). */
-export function ledgerFor(pathname: string): Ledger {
+/**
+ * Which of the three ledgers the current page belongs to. Your page counts as personal (it holds your
+ * money). With no household there is no household ledger: the account pages add to your own.
+ */
+export function ledgerFor(pathname: string, hasHousehold = true): Ledger {
   if (inSection(pathname, "/me") || pathname === ME_PAGE) return "personal";
   if (inSection(pathname, "/friends")) return "friends";
-  return "household";
+  return hasHousehold ? "household" : "personal";
 }
 
-/** The "+" should add to whichever ledger you are looking at. */
-export function addHrefFor(pathname: string) {
-  const ledger = ledgerFor(pathname);
-  return ledger === "personal" ? "/me/expenses/new" : ledger === "friends" ? "/friends/new" : "/expenses/new";
+/** Friend pages that are not a person: /friends/new, /friends/groups/…, /friends/expenses/…, /friends/requests. */
+const NOT_A_FRIEND = new Set(["new", "groups", "expenses", "requests"]);
+
+/**
+ * The "+" adds to whichever ledger you are looking at, and to the thing you are looking at: on an
+ * item it is an expense for that item, on a person or a group a shared expense with them.
+ */
+export function addHrefFor(pathname: string, hasHousehold = true) {
+  const ledger = ledgerFor(pathname, hasHousehold);
+  const [first, second, third] = pathname.split("/").filter(Boolean);
+  if (ledger === "friends") {
+    if (second === "groups" && third && third !== "new") return `/friends/new?group=${third}`;
+    if (second && !third && !NOT_A_FRIEND.has(second)) return `/friends/new?with=${second}`;
+    return "/friends/new";
+  }
+  if (ledger === "household" && first === "items" && second && second !== "new" && !third) return `/expenses/new?item=${second}`;
+  return ledger === "personal" ? "/me/expenses/new" : "/expenses/new";
 }
 
 export const ADD_LABEL = { household: "Add expense", personal: "Add personal expense", friends: "Add shared expense" } as const;
@@ -81,7 +97,11 @@ export type Back = { href: string; label: string; mode: "up" | "back" };
  * account pages sit under your page, so they go up to it. Top-level pages (Home's section tabs,
  * Friends, your page) have none.
  */
-export function backFor(pathname: string): Back | null {
+export function backFor(pathname: string, { drilledIn = false }: { drilledIn?: boolean } = {}): Back | null {
+  // A list opened filtered from another page (an item's label, a person on Home, a category on Your
+  // spending) is a drill-down even though it is a tab's root: offer the way back to where it came from.
+  if (drilledIn && pathname === "/expenses") return { href: "/home", label: "Back", mode: "back" };
+  if (drilledIn && pathname === "/me/expenses") return { href: "/me", label: "Back", mode: "back" };
   const section = sectionFor(pathname);
   if (pathname === "/friends" || pathname === ME_PAGE || section?.label === "Household") return null;
   if (section || ACCOUNT_PAGES.has(pathname)) return { href: ME_PAGE, label: "Me", mode: "up" };
@@ -91,6 +111,8 @@ export function backFor(pathname: string): Back | null {
     return { href, label: "Back", mode: "back" };
   }
   if (first === "items") return { href: "/items", label: "Items", mode: "up" };
+  // A shared expense is opened from a person or a group as often as from Friends: go back there.
+  if (first === "friends" && second === "expenses") return { href: "/friends", label: "Back", mode: "back" };
   if (first === "friends") return { href: "/friends", label: "Friends", mode: "up" };
   return { href: "/home", label: "Home", mode: "up" };
 }
@@ -107,11 +129,18 @@ export const stepsBack = (back: Back, previous: string | undefined) =>
 export function createVisitLog() {
   const visited: string[] = [];
   return {
-    record(pathname: string) {
+    /**
+     * `back` is true only for a real step back through history (a `popstate`). Every other
+     * navigation is a new visit, even to a page already in the log: a form that saves *pushes* the
+     * page it came from, and treating that as a step back would make "previous" skip the form that
+     * is really the entry behind it in the browser's history.
+     */
+    record(pathname: string, { back = false }: { back?: boolean } = {}) {
       if (visited.at(-1) === pathname) return;
-      if (visited.at(-2) === pathname) visited.pop();
+      if (back && visited.at(-2) === pathname) visited.pop();
       else visited.push(pathname);
     },
     previous: () => visited.at(-2),
+    current: () => visited.at(-1),
   };
 }

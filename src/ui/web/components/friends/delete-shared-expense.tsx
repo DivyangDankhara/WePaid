@@ -1,12 +1,14 @@
 "use client";
 
+import { ACTION_FAILED, runAction } from "@/ui/web/lib/run-action";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Trash2Icon } from "lucide-react";
 import { deleteSharedExpense } from "@/interface/web/actions/friends";
 import { ConfirmButton } from "@/ui/web/components/friends/confirm-button";
 
-export function DeleteSharedExpenseButton({ id }: { id: string }) {
+/** `then`: where to go once it is gone (its group, or the one other person on it). */
+export function DeleteSharedExpenseButton({ id, then = "/friends" }: { id: string; then?: string }) {
   const router = useRouter();
   return (
     <ConfirmButton
@@ -17,13 +19,13 @@ export function DeleteSharedExpenseButton({ id }: { id: string }) {
       cancelLabel="Keep it"
       destructive
       onConfirm={async () => {
-        const res = await deleteSharedExpense(id);
+        const res = await runAction(() => deleteSharedExpense(id), ACTION_FAILED);
         if (!res.ok) {
-          toast.error(res.error);
+          toast.error(res.error, { id: res.error });
           return false;
         }
         toast.success("Expense deleted");
-        router.push("/friends");
+        router.replace(then);
         router.refresh();
         return true;
       }}

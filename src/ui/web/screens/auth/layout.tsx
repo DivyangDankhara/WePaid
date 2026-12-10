@@ -5,7 +5,7 @@ import { Logo } from "@/ui/web/components/app/logo";
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
-      <Link href="/" className="mb-8" aria-label="WePaid home">
+      <Link href="/" className="mb-8 touch:inline-flex touch:min-h-11 touch:items-center" aria-label="WePaid home">
         <Logo className="text-lg" />
       </Link>
       <div className="w-full max-w-sm">{children}</div>

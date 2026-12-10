@@ -16,6 +16,7 @@ Self-hosting (a home machine, Tailscale or Docker) is in the [README](../README.
 | The site's own address | `BETTER_AUTH_URL` is optional on Vercel: it defaults to the project's production domain (`VERCEL_PROJECT_PRODUCTION_URL`: your custom domain once added, else `<project>.vercel.app`). |
 | "Today" and months | Each household has its own time zone, so Vercel's UTC clock does not matter. |
 | Sign-in rate limits | Counted in the database (`rate_limit` table), so they hold across Vercel's many instances. |
+| Security headers | `next.config.ts` sends them with every response: the app can't be framed by another site (CSP `frame-ancestors 'none'`, `X-Frame-Options`), plus `nosniff`, a `Referrer-Policy` and no `X-Powered-By`. Vercel adds HSTS itself. |
 | Client IP | Vercel replaces `X-Forwarded-For` with the real client IP, which is what Better Auth reads. Leave `AUTH_TRUSTED_PROXIES` and `AUTH_IP_HEADERS` unset. |
 
 ## 1. Create the database (Turso)
@@ -45,7 +46,7 @@ Done in the browser. The Turso CLI needs WSL on Windows, so the dashboard is sim
 
 4. **Deploy.** The build log shows `✓ migrations applied to libsql://…` before `next build`. The first deploy creates every table.
 
-It is live when `https://<your-app>/api/health` answers and you can sign up. The database starts empty: sign up and create your household there. The demo accounts (`npm run db:seed`) refuse to run in production because their password is public.
+It is live when `https://<your-app>/api/health` answers and you can sign up. The database starts empty: sign up and create your household there. The demo accounts (`npm run db:seed`) refuse to run against a remote database or in production, because their password is public.
 
 From then on, **every push to `master` deploys by itself.**
 

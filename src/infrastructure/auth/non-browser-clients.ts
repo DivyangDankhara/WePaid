@@ -19,12 +19,15 @@
  */
 const STRAY_METADATA = ["sec-fetch-mode", "sec-fetch-dest", "sec-fetch-user"];
 
-export function forNonBrowserClients(req: Request): Request {
+export async function forNonBrowserClients(req: Request): Promise<Request> {
   if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") return req;
   const h = req.headers;
   if (h.has("origin") || h.has("referer") || h.has("sec-fetch-site") || h.has("cookie")) return req;
   if (!STRAY_METADATA.some((name) => h.has(name))) return req;
   const headers = new Headers(h);
   for (const name of STRAY_METADATA) headers.delete(name);
-  return new Request(req, { headers });
+  // Rebuilt from its parts, not `new Request(req, …)`: copying the incoming request object throws in
+  // the production server ("Cannot read private member #state"), which turned every such sign-in
+  // into an empty 500. The body is small (credentials), so reading it here is fine.
+  return new Request(req.url, { method: req.method, headers, body: await req.arrayBuffer() });
 }

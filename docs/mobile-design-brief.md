@@ -7,7 +7,7 @@ You are designing the Android and iOS app for **WePaid**. Design it modern, slic
 A household (a family, or flatmates; 2–6 people) shares things: the car, the bike, the kitchen, the geyser, the washing machine. Whoever pays for something records it: "₹1,500 · Car · Fuel · Priya paid". WePaid then answers two questions nobody can answer today:
 
 1. **What does each thing really cost us?** (the car this month, this year)
-2. **Who is ahead or behind?** Every expense is split fairly between the people it was for, so each person is "+₹2,310 ahead" or "−₹1,150 behind". There is no "settle up" in the household: it is about fairness at a glance, not debts.
+2. **Who paid?** What each person has put into the house, and their part of the month's spend ("₹8,229 · 46% of it"). Household spending is not split (product decision, October 2026): no fair share, no ahead/behind, no settle-up.
 
 Every expense belongs to an **item** (the car, the kitchen). Items have an emoji chosen by the household. Labels ("Fuel", "Groceries") are free text with suggestions.
 
@@ -15,7 +15,7 @@ Every expense belongs to an **item** (the car, the kitchen). Items have an emoji
 
 - **Indian households first.** Rupees with Indian digit grouping (₹1,50,000), English UI.
 - **Adding an expense happens standing at the petrol pump or the shop counter**, one-handed, right after paying, sometimes on a weak signal. It must take about five seconds: amount, item, done.
-- **Checking happens at home, a few times a week:** this month's total, who is ahead, what the car cost.
+- **Checking happens at home, a few times a week:** this month's total, who paid, what the car cost.
 - People who joined late or rarely open the app must understand Home in one look.
 
 ## Direction
@@ -32,7 +32,7 @@ Design each at **390 × 844** (a modern iPhone), in light and dark. Name every a
 
 | Artboard | What it is | Content and actions | States to show |
 |---|---|---|---|
-| `welcome` | First screen when signed out: what WePaid is, in 2–3 swipeable slides | 1) Everything your home shares, in one place; 2) Whoever pays adds it in seconds; 3) Always know who’s ahead. Buttons: **Get started** (→ sign-up), **I already have an account** (→ sign-in) | each slide |
+| `welcome` | First screen when signed out: what WePaid is, in 2–3 swipeable slides | 1) Everything your home shares, in one place; 2) Whoever pays adds it in seconds; 3) Always know who paid. Buttons: **Get started** (→ sign-up), **I already have an account** (→ sign-in) | each slide |
 | `sign-in` | Email + password | Show/hide password, error message, link to sign-up, back | empty, error ("Invalid email or password") |
 | `sign-up` | Name, email, password (min 8 chars) | Field errors, link to sign-in | empty, field errors |
 | `onboarding-choose` | Signed in, no household yet | Greeting with first name; **Join your household** (have a code) / **Start a new household**; "Signed in as…", use another account | – |
@@ -58,7 +58,7 @@ The tab bar has three tabs: **Home, Expenses, Account**. A prominent add button 
 - Household name and month ("12B Rosewood · September 2026").
 - **This month’s total**, big: ₹17,758. Below it: "−19% vs Aug (₹21,961)" or "Nothing recorded last month".
 - **Add expense**, very easy to reach.
-- **Who paid this month:** each member with their colour and initial, amount paid, and how far ahead or behind their fair share they are ("+₹2,310 ahead", "−₹2,651 behind", "even"). Your own row says "You".
+- **Who paid this month:** each member with their colour and initial, amount paid, and their part of the month's spend ("46% of spend"). Your own row says "You".
 - **Where it went:** this month’s top items with amount and share (a simple bar each).
 - **Recent:** the last 5 expenses, and a way to see all.
 - Optional, if you want it: a 12-month bar chart of monthly totals (the data exists).
@@ -73,11 +73,11 @@ The tab bar has three tabs: **Home, Expenses, Account**. A prominent add button 
 
   More members take `#eda100`, `#e87ba4`, `#008300`, `#4a3aa7`, `#e34948` in that order.
 - **Items:** 🚗 Car, 🏍️ Bike, 🍳 Kitchen, 🚿 Geyser, 🫧 Washing machine.
-- **September:** total ₹17,758; August ₹21,961 (−19%); fair share about ₹5,919 each.
+- **September:** total ₹17,758; August ₹21,961 (−19%).
   - **People:**
-    - You paid ₹6,261 (+₹342 ahead);
-    - Priya paid ₹3,268 (−₹2,651 behind);
-    - Sam paid ₹8,229 (+₹2,310 ahead).
+    - You paid ₹6,261 (35%);
+    - Priya paid ₹3,268 (18%);
+    - Sam paid ₹8,229 (46%).
   - **Top items:** Kitchen ₹8,534 · Car ₹7,129 · Bike ₹1,575 · Washing machine ₹520.
 - **Recent expenses:**
   - Kitchen · Groceries, You paid, ₹1,731;
@@ -92,7 +92,7 @@ The tab bar has three tabs: **Home, Expenses, Account**. A prominent add button 
 - **Money style:**
   - Headline figures in whole rupees (₹17,758). Rows keep paise when there are any (₹1,500.50).
   - Negative amounts use a real minus (−₹1,150).
-  - Never show "ahead/behind" by colour alone: keep the sign or the word.
+  - Never show money direction by colour alone: keep the sign or the word.
 
 ## What the app cannot do yet (don’t design these as if they exist)
 

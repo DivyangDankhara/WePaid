@@ -77,6 +77,20 @@ describe("createHttp", () => {
     expect((err as Error & { cause?: unknown }).cause).toBeInstanceOf(TypeError);
   });
 
+  it("gives up on a request that never answers, as a network error", async () => {
+    const stalled = ((_: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+      })) as typeof fetch;
+    const http = createHttp({ baseUrl: "https://w.example", tokens: memoryTokenStore(), fetch: stalled, timeoutMs: { read: 20, write: 20 } });
+    const read = await http.get("/api/v1/me").catch((e: unknown) => e);
+    expect(read).toMatchObject({ status: 0, code: "network_error", isNetworkError: true });
+    expect((read as Error).message).toMatch(/taking too long/);
+    const write = await http.post("/api/v1/expenses", {}).catch((e: unknown) => e);
+    // A write that timed out may still have been saved: the message says to check first.
+    expect((write as Error).message).toMatch(/check whether it was saved/i);
+  });
+
   it("returns undefined data for 204", async () => {
     const { fn } = fakeFetch(() => new Response(null, { status: 204 }));
     expect((await createHttp({ baseUrl: "https://w.example", tokens: memoryTokenStore(), fetch: fn }).del("/api/v1/expenses/x")).data).toBeUndefined();

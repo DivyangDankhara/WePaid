@@ -11,7 +11,12 @@ export function amountProblemMessage(problem: AmountProblem | "zero", currency?:
     case "empty":
       return "Enter an amount";
     case "format":
+      // The example follows the ledger's own way of writing money (1.250,50 € in euros, no decimals in yen).
+      if (currency && minorUnitsFor(currency) === 0) return "Use numbers only, like 1,250";
+      if (currency && formatMoney(125050, currency, { trimZeros: false }).includes("1.250,50")) return "Use numbers only, like 1.250,50";
       return "Use numbers only, like 1,250.50";
+    case "currency":
+      return currency ? `This is in ${currency}: leave out other currencies' signs` : "Leave out other currencies' signs";
     case "negative":
     case "zero":
       return "Enter an amount above zero";

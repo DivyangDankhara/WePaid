@@ -30,7 +30,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const monthLong = formatMonthLong(s.month); // "September 2026"
   const rangeLabel = range === "month" ? monthLong : s.rangeLabel; // "September 2026" · "2026 so far" · "All time"
   const spendOf = range === "month" ? `${monthLong.split(" ")[0]}'s spend` : range === "year" ? "this year's spend" : "all spend";
-  const linkSuffix = range === "month" ? `&month=${s.month}` : "";
+  // Cells open the expenses they add up: the same month, the same year, or everything.
+  const linkSuffix = range === "month" ? `&month=${s.month}` : range === "year" ? `&year=${s.month.slice(0, 4)}` : "";
 
   // One order everywhere: you first, then everyone else in the order they joined.
   const meFirst = <T extends { memberId?: string; id?: string }>(list: T[]) => [
@@ -72,7 +73,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         {/* Their part of the household's spend: one hue, the number readable without the bar. */}
         <div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
-            <div className="h-full rounded-full" style={{ width: `${Math.round(p.share * 100)}%`, backgroundColor: p.color }} />
+            <div data-slot="bar-fill" className="h-full rounded-full bg-brand" style={{ width: `${Math.round(p.share * 100)}%` }} />
           </div>
           <div className="mt-1.5 text-xs text-muted-foreground">
             {s.total ? `${Math.round(p.share * 100)}% of ${spendOf}` : "Nothing spent yet"}
@@ -106,7 +107,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{current.map(card)}</div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{current.map(card)}</div>
 
       {former.length ? (
         <section aria-labelledby="former-title" className="flex flex-col gap-3">
@@ -116,7 +117,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
             </h2>
             <p className="text-sm text-muted-foreground">What they paid while they were part of the household.</p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{former.map(card)}</div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{former.map(card)}</div>
         </section>
       ) : null}
 

@@ -148,6 +148,30 @@ describe("summary inputs", () => {
   });
 });
 
+describe("comparing with last month", () => {
+  it("compares a running month with the same days of last month, and a past month with all of it", async () => {
+    // Today is 23 Sep: August's 1–23 against September's 1–23.
+    await spend("u-asha", "100", "2026-08-10");
+    await spend("u-asha", "900", "2026-08-28");
+    await spend("u-asha", "150", "2026-09-05");
+    const now = await app.summaries.dashboard(ctx);
+    expect(now).toMatchObject({ lastMonthTotal: 100000, lastMonthToDateTotal: 10000, monthToDateDeltaPct: 50 });
+    expect(now.monthDeltaPct).toBe(-85); // the frozen whole-month figure is unchanged
+    const past = await app.summaries.dashboard(ctx, "2026-08");
+    expect(past.lastMonthToDateTotal).toBe(past.lastMonthTotal);
+  });
+
+  it("clamps to the length of a shorter last month", async () => {
+    vi.setSystemTime(new Date(2026, 2, 31, 12)); // 31 Mar: February has 28 days
+    try {
+      await spend("u-asha", "280", "2026-02-28");
+      expect((await app.summaries.dashboard(ctx)).lastMonthToDateTotal).toBe(28000);
+    } finally {
+      vi.setSystemTime(new Date(2026, 8, 23, 12));
+    }
+  });
+});
+
 describe("personal summary: paid for the household", () => {
   it("keeps what you paid after you leave", async () => {
     await spend("u-bharat", "300", "2026-09-10");
@@ -161,6 +185,34 @@ describe("personal summary: paid for the household", () => {
     expect(after.paidForHousehold).toBe(30000);
     expect(after.householdCurrency).toBe("INR");
     expect((await app.summaries.personal(personalCtx, "2026-08")).paidForHousehold).toBe(20000);
+  });
+});
+
+describe("personal ledger without a household", () => {
+  it("follows the household's zone, keeps the last one's after leaving, and uses the default with none", async () => {
+    await db.update(schema.households).set({ timeZone: "Europe/London" }).where(eq(schema.households.id, ctx.householdId));
+    const bharatPersonal = await app.personal.withProfile(bharat);
+    expect((await app.summaries.personal(bharatPersonal)).timeZone).toBe("Europe/London");
+    expect(await app.personal.timeZone(bharatPersonal)).toBe("Europe/London");
+
+    await app.household.leave((await app.household.membershipOf(bharat))!);
+    expect((await app.summaries.personal(bharatPersonal)).timeZone).toBe("Europe/London");
+    expect(await app.personal.timeZone(bharatPersonal)).toBe("Europe/London");
+
+    const loner = userOf("u-loner", "Loner");
+    await db.insert(schema.user).values({ id: loner.userId, name: loner.user.name, email: loner.user.email });
+    const lonerPersonal = await app.personal.withProfile(loner);
+    const summary = await app.summaries.personal(lonerPersonal);
+    expect(summary).toMatchObject({ timeZone: "Asia/Kolkata", householdCurrency: null, paidForHousehold: 0, currency: "INR" });
+    expect(await app.personal.timeZone(lonerPersonal)).toBe("Asia/Kolkata");
+
+    // Once their device reports its zone, that is "today" for them (not India time).
+    await app.personal.rememberTimeZone(lonerPersonal, "America/New_York");
+    const lonerNY = await app.personal.withProfile(loner);
+    expect(await app.personal.timeZone(lonerNY)).toBe("America/New_York");
+    expect((await app.summaries.personal(lonerNY)).timeZone).toBe("America/New_York");
+    await app.personal.rememberTimeZone(lonerNY, "Not/AZone"); // ignored
+    expect((await app.personal.withProfile(loner)).profile.timeZone).toBe("America/New_York");
   });
 });
 
@@ -179,6 +231,17 @@ describe("no whole-history loads", () => {
       const personalCtx = await app.personal.withProfile(asha);
       await Promise.all([app.summaries.dashboard(ctx), app.summaries.personal(personalCtx)]);
       expect(rows).toHaveBeenCalledTimes(1);
+      // …and only the 12 months the chart draws; all-time figures are summed in the database.
+      expect(rows).toHaveBeenCalledWith(ctx.householdId, { from: "2025-10-01", to: "2026-09-30" });
+
+      // People reads only the range it shows; Items reads no rows at all.
+      rows.mockClear();
+      await app.summaries.people(ctx, "month");
+      expect(rows).toHaveBeenCalledWith(ctx.householdId, { from: "2026-09-01", to: "2026-09-30" });
+      rows.mockClear();
+      const overview = await app.summaries.items(ctx);
+      expect(rows).not.toHaveBeenCalled();
+      expect(overview.items.find((i) => i.item.id === otherId)).toMatchObject({ allTimeTotal: 90000, yearTotal: 90000 });
     } finally {
       rows.mockRestore();
     }

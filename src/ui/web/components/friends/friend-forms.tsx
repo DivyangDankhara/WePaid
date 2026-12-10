@@ -1,5 +1,6 @@
 "use client";
 
+import { IconPicker } from "@/ui/web/components/app/icon-picker";
 import { useState, useTransition, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
@@ -40,6 +41,8 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/ui/web/components/u
 import { Input } from "@/ui/web/components/ui/input";
 import { NativeSelect } from "@/ui/web/components/ui/native-select";
 import { Spinner } from "@/ui/web/components/ui/spinner";
+import { ACTION_FAILED, runAction } from "@/ui/web/lib/run-action";
+import { focusPageHeading } from "@/ui/web/lib/focus-page";
 
 type Person = { userId: string; name: string; color: string; viaHousehold?: boolean };
 
@@ -51,7 +54,7 @@ export function AddFriendForm() {
 
   async function submit(values: FriendRequestInput) {
     setServerError(null);
-    const res = await sendFriendRequest(values);
+    const res = await runAction(() => sendFriendRequest(values));
     if (!res.ok) return setServerError(res.error);
     toast.success(res.data.status === "accepted" ? "You are now friends" : "Request sent");
     form.reset();
@@ -76,29 +79,34 @@ export function AddFriendForm() {
 export function RequestActions({ friendshipId, incoming }: { friendshipId: string; incoming: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  // Stays busy until the refreshed list has landed (and this row is gone), so a second tap can't
+  // answer the same request again.
+  const [refreshing, startRefresh] = useTransition();
 
   async function respond(accept: boolean) {
     setBusy(true);
-    const res = incoming ? await respondToFriendRequest(friendshipId, accept) : await removeFriend(friendshipId);
-    setBusy(false);
-    if (!res.ok) return toast.error(res.error);
+    const res = await runAction(() => (incoming ? respondToFriendRequest(friendshipId, accept) : removeFriend(friendshipId)));
+    if (!res.ok) {
+      setBusy(false);
+      return toast.error(res.error, { id: res.error });
+    }
     toast.success(incoming ? (accept ? "Friend added" : "Request declined") : "Request cancelled");
-    router.refresh();
+    startRefresh(() => router.refresh());
   }
 
   if (!incoming) {
     return (
-      <Button variant="ghost" size="sm" disabled={busy} onClick={() => respond(false)}>
+      <Button variant="ghost" size="sm" disabled={busy || refreshing} onClick={() => respond(false)}>
         Cancel
       </Button>
     );
   }
   return (
     <div className="flex gap-1.5">
-      <Button size="sm" disabled={busy} onClick={() => respond(true)}>
-        <CheckIcon data-icon="inline-start" /> Accept
+      <Button size="sm" disabled={busy || refreshing} onClick={() => respond(true)}>
+        {busy || refreshing ? <Spinner /> : <CheckIcon data-icon="inline-start" />} Accept
       </Button>
-      <Button variant="ghost" size="sm" disabled={busy} onClick={() => respond(false)} aria-label="Decline">
+      <Button variant="ghost" size="sm" disabled={busy || refreshing} onClick={() => respond(false)} aria-label="Decline" title="Decline">
         <XIcon />
       </Button>
     </div>
@@ -116,9 +124,9 @@ export function RemoveFriendButton({ friendshipId, name }: { friendshipId: strin
       cancelLabel="Keep"
       destructive
       onConfirm={async () => {
-        const res = await removeFriend(friendshipId);
+        const res = await runAction(() => removeFriend(friendshipId), ACTION_FAILED);
         if (!res.ok) {
-          toast.error(res.error);
+          toast.error(res.error, { id: res.error });
           return false;
         }
         toast.success(`${name} removed`);
@@ -212,23 +220,28 @@ export function SettleUpForm({
   function record(values: SettlementInput) {
     startSaving(async () => {
       setServerError(null);
-      const res = await recordSettlement(values);
+      const res = await runAction(() => recordSettlement(values));
       setConfirming(null);
       if (!res.ok) return setServerError(res.error);
       const { id } = res.data;
-      toast.success("Settled up", {
+      // Say what was recorded (it may be a part payment), and leave time to reach Undo.
+      const recorded = formatMoney(toMinor(values.amount, values.currency) ?? 0, values.currency);
+      toast.success(`${recorded} recorded`, {
+        duration: 10_000,
         action: {
           label: "Undo",
           onClick: async () => {
-            const undone = await deleteSettlement(id);
-            if (!undone.ok) return toast.error(undone.error);
+            const undone = await runAction(() => deleteSettlement(id), ACTION_FAILED);
+            if (!undone.ok) return toast.error(undone.error, { id: undone.error });
             toast.success("Settlement removed");
             router.refresh();
+            focusPageHeading();
           },
         },
       });
       onDone?.();
       router.refresh();
+      focusPageHeading();
     });
   }
 
@@ -268,7 +281,8 @@ export function SettleUpForm({
         </Field>
         <Field>
           <FieldLabel htmlFor="settle-date">When</FieldLabel>
-          <Input id="settle-date" type="date" max={today} {...form.register("date")} />
+          <Input id="settle-date" type="date" max={today} aria-invalid={!!form.formState.errors.date} {...form.register("date")} />
+          {form.formState.errors.date ? <FieldError>{form.formState.errors.date.message}</FieldError> : null}
         </Field>
       </FieldGroup>
       {overpaid ? (
@@ -383,18 +397,22 @@ export function GroupForm({
     },
   });
 
+  /** Set once a save succeeded and the page is moving on: keeps the button busy until it has gone. */
+  const [leaving, setLeaving] = useState(false);
+
   async function submit(values: GroupInput) {
     setServerError(null);
     const payload = { ...values, emoji, memberIds };
     if (group) {
-      const res = await updateGroup(group.id, payload);
+      const res = await runAction(() => updateGroup(group.id, payload));
       if (!res.ok) return setServerError(res.error);
       toast.success("Group updated");
       onDone?.();
     } else {
-      const res = await createGroup(payload);
+      const res = await runAction(() => createGroup(payload));
       if (!res.ok) return setServerError(res.error);
       toast.success("Group created");
+      setLeaving(true);
       onDone?.();
       router.push(`/friends/groups/${res.data.id}`);
     }
@@ -422,24 +440,8 @@ export function GroupForm({
       </Field>
 
       <Field>
-        <FieldLabel>Icon</FieldLabel>
-        <div className="flex flex-wrap gap-1.5">
-          {GROUP_EMOJI.map((e) => (
-            <button
-              key={e}
-              type="button"
-              onClick={() => setEmoji(e)}
-              aria-pressed={emoji === e}
-              aria-label={`Icon ${e}`}
-              className={cn(
-                "inline-flex size-10 items-center justify-center rounded-lg border text-xl transition-colors",
-                emoji === e ? "border-foreground bg-muted" : "hover:bg-muted",
-              )}
-            >
-              {e}
-            </button>
-          ))}
-        </div>
+        <FieldLabel id="group-icon-label">Icon</FieldLabel>
+        <IconPicker icons={GROUP_EMOJI} value={emoji} onChange={setEmoji} label="Icon" />
       </Field>
 
       <Field>
@@ -457,7 +459,7 @@ export function GroupForm({
                   aria-pressed={on}
                   onClick={() => setMemberIds((prev) => (on ? prev.filter((id) => id !== p.userId) : [...prev, p.userId]))}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition-colors",
+                    "inline-flex items-center gap-1.5 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition-colors touch:min-h-11 touch:pl-1.5",
                     on ? "border-foreground bg-foreground text-background" : "border-border hover:bg-muted",
                   )}
                 >
@@ -474,8 +476,8 @@ export function GroupForm({
 
       {serverError ? <p className="text-sm text-destructive">{serverError}</p> : null}
       <div className="flex gap-2">
-        <Button type="submit" disabled={form.formState.isSubmitting}>
-          {form.formState.isSubmitting ? <Spinner /> : null} {isEdit ? "Save group" : "Create group"}
+        <Button type="submit" disabled={form.formState.isSubmitting || leaving}>
+          {form.formState.isSubmitting || leaving ? <Spinner /> : null} {isEdit ? "Save group" : "Create group"}
         </Button>
         {isEdit ? <DeleteGroupButton id={group.id} name={group.name} /> : null}
       </div>
@@ -494,9 +496,9 @@ function DeleteGroupButton({ id, name }: { id: string; name: string }) {
       cancelLabel="Keep it"
       destructive
       onConfirm={async () => {
-        const res = await deleteGroup(id);
+        const res = await runAction(() => deleteGroup(id), ACTION_FAILED);
         if (!res.ok) {
-          toast.error(res.error);
+          toast.error(res.error, { id: res.error });
           return false;
         }
         toast.success("Group deleted");

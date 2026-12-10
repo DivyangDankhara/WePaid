@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { formatMonth, formatMonthLong } from '@wepaid/core/domain/dates';
-import { formatMoney, minorUnitsFor } from '@wepaid/core/domain/money';
+import { formatMoney } from '@wepaid/core/domain/money';
 
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
@@ -82,11 +82,16 @@ export default function HomeScreen() {
 
           {alone ? invite : null}
           {alone ? null : (
-          <Card title="Who paid this month" description={s.people.total ? `About ${money(s.people.fairShare)} each${s.people.prorated ? ' on average' : ''}` : undefined}>
+          // Household spending is not split (docs/mobile.md): who paid and their part of the month, never ahead/behind.
+          <Card title="Who paid this month">
             {people.map((p) => {
-              const even = Math.round(p.delta / 10 ** minorUnitsFor(currency)) === 0;
+              const pct = Math.round(p.share * 100);
               return (
-                <View key={p.memberId} style={styles.person}>
+                <View
+                  key={p.memberId}
+                  style={styles.person}
+                  accessible
+                  accessibilityLabel={`${p.memberId === member.id ? 'You' : p.displayName}: paid ${money(p.paid)}${s.people.total ? `, ${pct}% of the month's spend` : ''}`}>
                   <Avatar name={p.displayName} color={p.color} />
                   <View style={styles.flex}>
                     <AppText variant="label" numberOfLines={1}>
@@ -97,12 +102,14 @@ export default function HomeScreen() {
                       Paid {money(p.paid)}
                     </AppText>
                   </View>
-                  <View style={styles.delta}>
-                    <AppText variant="label" numeric tone={even ? 'muted' : p.delta > 0 ? 'positive' : 'negative'}>
-                      {even ? money(0) : `${p.delta > 0 ? '+' : '−'}${money(Math.abs(p.delta))}`}
-                    </AppText>
-                    <AppText variant="caption">{even ? 'even' : p.delta > 0 ? 'ahead' : 'behind'}</AppText>
-                  </View>
+                  {s.people.total ? (
+                    <View style={styles.share}>
+                      <AppText variant="label" numeric tone="muted">
+                        {pct}%
+                      </AppText>
+                      <AppText variant="caption">of spend</AppText>
+                    </View>
+                  ) : null}
                 </View>
               );
             })}
@@ -154,7 +161,7 @@ const styles = StyleSheet.create({
   inviteCode: { alignItems: 'center', paddingVertical: Spacing.one },
   flex: { flex: 1 },
   person: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  delta: { alignItems: 'flex-end' },
+  share: { alignItems: 'flex-end' },
   item: { gap: Spacing.one + 2 },
   itemLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   emoji: { fontSize: 18, lineHeight: 22 },

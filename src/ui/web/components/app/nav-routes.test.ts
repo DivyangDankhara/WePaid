@@ -23,11 +23,24 @@ describe("tabs and sections", () => {
   });
 
   it("adds to the ledger you are in; your page holds your money, so it adds a personal expense", () => {
-    expect(addHrefFor("/items/i1")).toBe("/expenses/new");
+    expect(addHrefFor("/items")).toBe("/expenses/new");
     expect(addHrefFor("/me/categories")).toBe("/me/expenses/new");
     expect(addHrefFor("/account")).toBe("/me/expenses/new");
     expect(addHrefFor("/settings")).toBe("/expenses/new");
-    expect(addHrefFor("/friends/groups/g1")).toBe("/friends/new");
+    expect(addHrefFor("/friends")).toBe("/friends/new");
+    expect(addHrefFor("/friends/expenses/e1")).toBe("/friends/new");
+  });
+
+  it("adds to the thing you are looking at: an item, a friend, a group", () => {
+    expect(addHrefFor("/items/i1")).toBe("/expenses/new?item=i1");
+    expect(addHrefFor("/friends/u1")).toBe("/friends/new?with=u1");
+    expect(addHrefFor("/friends/groups/g1")).toBe("/friends/new?group=g1");
+  });
+
+  it("with no household, the household pages add to your own ledger", () => {
+    expect(addHrefFor("/profile", false)).toBe("/me/expenses/new");
+    expect(addHrefFor("/onboarding", false)).toBe("/me/expenses/new");
+    expect(addHrefFor("/friends", false)).toBe("/friends/new");
   });
 });
 
@@ -47,7 +60,8 @@ describe("backFor", () => {
     expect(backFor("/items/i1")).toEqual({ href: "/items", label: "Items", mode: "up" });
     expect(backFor("/friends/u1")).toEqual({ href: "/friends", label: "Friends", mode: "up" });
     expect(backFor("/friends/groups/g1")).toEqual({ href: "/friends", label: "Friends", mode: "up" });
-    expect(backFor("/friends/expenses/e1")).toEqual({ href: "/friends", label: "Friends", mode: "up" });
+    // A shared expense steps back to the person or group it was opened from (see below).
+    expect(backFor("/friends/expenses/e1")).toEqual({ href: "/friends", label: "Back", mode: "back" });
   });
 
   it("takes your money and account pages up to your page", () => {
@@ -62,12 +76,18 @@ describe("backFor", () => {
     expect(backFor("/items/new")?.href).toBe("/items");
     expect(backFor("/items/i1/edit")).toEqual({ href: "/items/i1", label: "Back", mode: "back" });
   });
+
+  it("gives a filtered list opened from another page a way back", () => {
+    expect(backFor("/expenses", { drilledIn: true })).toEqual({ href: "/home", label: "Back", mode: "back" });
+    expect(backFor("/me/expenses", { drilledIn: true })).toEqual({ href: "/me", label: "Back", mode: "back" });
+    expect(backFor("/expenses")).toBeNull();
+  });
 });
 
 describe("stepping back through history", () => {
   const visit = (...pages: string[]) => {
     const log = createVisitLog();
-    pages.forEach(log.record);
+    pages.forEach((page) => log.record(page));
     return log;
   };
 
@@ -98,9 +118,24 @@ describe("stepping back through history", () => {
     expect(stepsBack(backFor("/settings")!, visit("/profile", "/settings").previous())).toBe(false);
   });
 
+  it("treats a save that pushes the page you came from as a new visit, not a step back", () => {
+    // Items → an item → Edit → Save pushes the item again: history is /items, item, edit, item.
+    const log = visit("/items", "/items/i1", "/items/i1/edit", "/items/i1");
+    expect(log.previous()).toBe("/items/i1/edit");
+    // So "< Items" goes up to the list instead of stepping back into the saved form.
+    expect(stepsBack(backFor("/items/i1")!, log.previous())).toBe(false);
+  });
+
+  it("returns from a shared expense to the person or group it was opened from", () => {
+    expect(backFor("/friends/expenses/e1")).toMatchObject({ href: "/friends", mode: "back" });
+    expect(stepsBack(backFor("/friends/expenses/e1")!, visit("/friends/groups/g1", "/friends/expenses/e1").previous())).toBe(true);
+    // Opened directly: up to Friends.
+    expect(stepsBack(backFor("/friends/expenses/e1")!, visit("/friends/expenses/e1").previous())).toBe(false);
+  });
+
   it("follows the browser's own back and forth", () => {
     const log = visit("/home", "/items", "/items/i1");
-    log.record("/items"); // back
+    log.record("/items", { back: true }); // the browser's back
     expect(log.previous()).toBe("/home");
     log.record("/items/i2"); // on to another item
     expect(log.previous()).toBe("/items");

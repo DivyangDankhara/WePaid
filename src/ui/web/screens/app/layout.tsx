@@ -1,17 +1,25 @@
 import { AppShell } from "@/ui/web/components/app/app-shell";
+import { MEMBER_COLORS } from "@wepaid/core/domain/constants";
 import { app } from "@/interface/app";
-import { requireMember } from "@/interface/web/session";
+import { getMembership, requireUser } from "@/interface/web/session";
 
+/**
+ * The signed-in app. A household is optional here: your personal ledger and friends belong to you, so
+ * they stay reachable after leaving a household. Household pages require one themselves
+ * (`requireMember()` sends you to /onboarding).
+ */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const ctx = await requireMember();
-  const { member, household, user } = ctx;
+  const user = await requireUser();
+  const m = await getMembership();
   // Only a badge: if the count can't be read, render the app without it rather than failing every page.
-  const friendRequests = await app.friends.incomingRequestCount(ctx).catch((error: unknown) => {
+  const friendRequests = await app.friends.incomingRequestCount(user).catch((error: unknown) => {
     console.error("friend request count failed", error);
     return 0;
   });
+  // Without a household you have no member name or colour: use your account name and the first colour.
+  const me = m?.member ? { displayName: m.member.displayName, color: m.member.color } : { displayName: user.user.name, color: MEMBER_COLORS[0] };
   return (
-    <AppShell householdName={household.name} member={member} email={user.email} friendRequests={friendRequests}>
+    <AppShell householdName={m?.household?.name ?? null} member={me} email={user.user.email} friendRequests={friendRequests}>
       {children}
     </AppShell>
   );

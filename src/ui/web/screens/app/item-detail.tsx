@@ -44,6 +44,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
     app.expenses.labels(ctx),
   ]);
   const labelSuggestions = labelInfo.byItem;
+  const dayTotals = await app.expenses.dayTotals(ctx, { itemId: id }, expenses.map((e) => e.date));
   const expenseCount = summary.expenseCount;
   const { monthTotal, yearTotal, allTimeTotal: allTotal, ownership, series, labels, payers } = summary;
   const thisMonth = summary.month;
@@ -53,11 +54,11 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   return (
     <div className="flex flex-col gap-6 py-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <span className="inline-flex size-16 items-center justify-center rounded-2xl bg-muted text-4xl leading-none">{item.emoji}</span>
-          <div>
+        <div className="flex min-w-0 items-center gap-4">
+          <span className="inline-flex size-16 shrink-0 items-center justify-center rounded-2xl bg-muted text-4xl leading-none">{item.emoji}</span>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight">{item.name}</h1>
+              <h1 className="min-w-0 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">{item.name}</h1>
               <Badge variant="secondary">{ITEM_CATEGORY_META[item.category].label}</Badge>
               {item.isArchived ? <Badge variant="outline">Archived</Badge> : null}
             </div>
@@ -80,17 +81,19 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="This month" value={formatMoney(monthTotal, currency)} />
-        <StatTile label="This year" value={formatMoney(yearTotal, currency)} />
-        <StatTile label="All time" value={formatMoney(allTotal, currency)} hint={`${expenseCount} expense${expenseCount === 1 ? "" : "s"}`} />
+        <StatTile label="This month" value={formatMoney(monthTotal, currency, { round: true })} />
+        <StatTile label="This year" value={formatMoney(yearTotal, currency, { round: true })} />
+        <StatTile label="All time" value={formatMoney(allTotal, currency, { round: true })} hint={`${expenseCount} expense${expenseCount === 1 ? "" : "s"}`} />
         <StatTile
           label="Cost of ownership"
-          value={formatMoney(ownership.total, currency)}
+          value={formatMoney(ownership.total, currency, { round: true })}
           hint={
-            ownership.since
-              ? `${formatMoney(ownership.perMonth, currency)} / month${ownership.purchase ? " incl. purchase" : ""}`
-              : item.purchasePriceMinor != null
-                ? "Add the purchase date in Edit for a monthly figure"
+            // A price with no purchase date would be spread over the months since the first
+            // expense ("₹74,444 / month"): no monthly figure until the date is known.
+            item.purchasePriceMinor != null && !item.purchaseDate
+              ? "Add the purchase date in Edit for a monthly figure"
+              : ownership.since
+                ? `${formatMoney(ownership.perMonth, currency)} / month${ownership.purchase ? " incl. purchase" : ""}`
                 : "Add a purchase price in Edit"
           }
         />
@@ -100,7 +103,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         <MonthlyChart data={series} currency={currency} currentMonth={thisMonth} />
       </SectionCard>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <SectionCard title="By label" description="All time">
           {labels.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">Nothing to break down yet.</p>
@@ -129,7 +132,6 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
                 value: <Money minor={p.paid} currency={currency} />,
                 ratio: maxPayer ? p.paid / maxPayer : 0,
                 hint: `${Math.round(p.share * 100)}% of this item`,
-                color: p.color,
                 href: `/expenses?item=${item.id}&member=${p.memberId}`,
               }))}
             />
@@ -161,6 +163,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
             currentMemberId={member.id}
             hideItem
             timeZone={household.timeZone}
+            dayTotals={dayTotals}
           />
         )}
         {expenses.length >= 200 ? (

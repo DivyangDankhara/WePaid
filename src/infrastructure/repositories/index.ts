@@ -1,4 +1,5 @@
 import type { Repositories } from "@wepaid/core/application/ports/repositories";
+import { drizzleAccounts } from "./drizzle-accounts";
 import { drizzleExpenses } from "./drizzle-expenses";
 import { drizzleFriends } from "./drizzle-friends";
 import { drizzleHouseholds, drizzleMembers } from "./drizzle-household";
@@ -13,4 +14,5 @@ export const drizzleRepositories: Repositories = {
   expenses: drizzleExpenses,
   personal: drizzlePersonal,
   friends: drizzleFriends,
+  accounts: drizzleAccounts,
 };

@@ -69,5 +69,10 @@ export interface MemberRepository {
    */
   join(data: { householdId: string; userId: string; displayName: string; color: string; startDate: string }): Promise<Member | null>;
   /** Atomic leave / removal: sets leftAt and closes the open period (and optionally rotates the invite code). */
-  end(memberId: string, end: MembershipEnd): Promise<{ emptied: boolean; inviteCode: string | null }>;
+  /**
+   * End an active membership. Refused (`ownerless: true`, nothing written) when it would leave active
+   * members with no active owner: checked inside the write, so a concurrent join or ownership transfer
+   * can't slip between the check and the leave.
+   */
+  end(memberId: string, end: MembershipEnd): Promise<{ emptied: boolean; inviteCode: string | null; ownerless?: true }>;
 }

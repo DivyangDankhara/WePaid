@@ -7,7 +7,7 @@ import { Money } from "@/ui/web/components/app/money";
 import { MonthlyChart } from "@/ui/web/components/app/monthly-chart";
 import { SectionCard } from "@/ui/web/components/app/section-card";
 import { StatTile } from "@/ui/web/components/app/stat-tile";
-import { BudgetMeter, paceLabel } from "@/ui/web/components/personal/budget-meter";
+import { BudgetMeter, PaceLabel } from "@/ui/web/components/personal/budget-meter";
 import { PersonalExpenseList } from "@/ui/web/components/personal/personal-expense-list";
 import { Badge } from "@/ui/web/components/ui/badge";
 import { Button } from "@/ui/web/components/ui/button";
@@ -20,7 +20,7 @@ export const metadata: Metadata = { title: "Me" };
 
 export default async function PersonalDashboardPage() {
   const ctx = await requirePersonal();
-  const { household, profile } = ctx;
+  const { profile } = ctx;
   const currency = profile.currency;
 
   // Same read-model as GET /api/v1/me/summary, plus the lists this page renders.
@@ -30,15 +30,15 @@ export default async function PersonalDashboardPage() {
     app.personal.listExpenses(ctx, { limit: 8 }),
     app.personal.labels(ctx),
   ]);
-  const { month: thisMonth, lastMonth, monthTotal, lastMonthTotal, overall, paidForHousehold } = s;
+  const { month: thisMonth, lastMonth, monthTotal, lastMonthTotal, overall, paidForHousehold, householdCurrency } = s;
   const byCategory = s.categories.filter((c) => c.spent > 0 || c.status);
-  const sameCurrency = household.currency === currency;
+  const sameCurrency = householdCurrency === currency;
   const hasAny = s.allTimeCount > 0;
 
   const budgetHint = overall.budget
     ? overall.pace === "over"
       ? `${formatMoney(-overall.remaining, currency)} over · ${overall.daysLeft} day${overall.daysLeft === 1 ? "" : "s"} left`
-      : `${formatMoney(overall.remaining, currency)} left · ${overall.daysLeft > 0 ? `${formatMoney(overall.perDayLeft, currency)} a day for ${overall.daysLeft} day${overall.daysLeft === 1 ? "" : "s"}` : "last day"}`
+      : `${formatMoney(overall.remaining, currency)} left · ${overall.daysLeft > 0 ? `${formatMoney(overall.perDayLeft, currency)} a day for the ${overall.daysLeft + 1} days left, including today` : "last day"}`
     : null;
 
   return (
@@ -52,11 +52,11 @@ export default async function PersonalDashboardPage() {
           </h1>
           {overall.budget ? (
             <div className="mt-3 max-w-md">
-              <BudgetMeter status={overall} />
+              <BudgetMeter status={overall} currency={currency} label="Monthly budget" />
               <div className="mt-1.5 flex flex-col items-start gap-1.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <span className="text-muted-foreground">{budgetHint}</span>
                 <Badge variant={overall.pace === "over" ? "destructive" : "outline"} className="shrink-0">
-                  {paceLabel(overall)} · {Math.round(overall.ratio * 100)}% of {formatMoney(overall.budget, currency)}
+                  <PaceLabel status={overall} className="font-normal text-inherit" /> · {Math.round(overall.ratio * 100)}% of {formatMoney(overall.budget, currency)}
                 </Badge>
               </div>
             </div>
@@ -78,18 +78,23 @@ export default async function PersonalDashboardPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <StatTile label="Last month" value={formatMoney(lastMonthTotal, currency)} hint={formatMonth(lastMonth)} />
-        <StatTile
-          label="Paid for the household"
-          value={formatMoney(paidForHousehold, household.currency)}
-          hint={`${formatMonth(thisMonth)} · shared things`}
-        />
-        <StatTile
-          label="Total out of pocket"
-          value={sameCurrency ? formatMoney(monthTotal + paidForHousehold, currency) : "—"}
-          hint={sameCurrency ? "personal + household this month" : "ledgers use different currencies"}
-          className="col-span-2 sm:col-span-1"
-        />
+        <StatTile label="Last month" value={formatMoney(lastMonthTotal, currency, { round: true })} hint={formatMonth(lastMonth)} />
+        {/* Never in a household: nothing paid for one, so no household tiles. After leaving, the last one counts. */}
+        {householdCurrency !== null ? (
+          <>
+            <StatTile
+              label="Paid for the household"
+              value={formatMoney(paidForHousehold, householdCurrency, { round: true })}
+              hint={`${formatMonth(thisMonth)} · shared things`}
+            />
+            <StatTile
+              label="Total out of pocket"
+              value={sameCurrency ? formatMoney(monthTotal + paidForHousehold, currency, { round: true }) : "—"}
+              hint={sameCurrency ? "personal + household this month" : "ledgers use different currencies"}
+              className="col-span-2 sm:col-span-1"
+            />
+          </>
+        ) : null}
       </div>
 
       {!hasAny ? (
@@ -139,9 +144,9 @@ export default async function PersonalDashboardPage() {
                         </div>
                         {status ? (
                           <>
-                            <BudgetMeter status={status} size="sm" className="mt-1.5" />
+                            <BudgetMeter status={status} currency={currency} label={`${name} budget`} size="sm" className="mt-1.5" decorative />
                             <div className="mt-1 flex justify-between text-xs text-muted-foreground">
-                              <span>{paceLabel(status)}</span>
+                              <PaceLabel status={status} />
                               <span>
                                 {status.remaining >= 0
                                   ? `${formatMoney(status.remaining, currency)} left`
@@ -172,7 +177,7 @@ export default async function PersonalDashboardPage() {
           <section>
             <div className="mb-2 flex items-baseline justify-between px-1">
               <h2 className="text-base font-medium">Recent</h2>
-              <Link href="/me/expenses" className="text-sm text-muted-foreground hover:text-foreground">
+              <Link href="/me/expenses" className="text-sm text-muted-foreground hover:text-foreground touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center">
                 All personal expenses →
               </Link>
             </div>
@@ -181,7 +186,7 @@ export default async function PersonalDashboardPage() {
               categories={categories}
               labelSuggestions={labelSuggestions}
               currency={currency}
-              timeZone={household.timeZone}
+              timeZone={s.timeZone}
             />
           </section>
         </>

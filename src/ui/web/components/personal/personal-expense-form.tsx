@@ -18,6 +18,7 @@ import { useToday } from "@/ui/web/lib/use-today";
 import { todayISO } from "@wepaid/core/domain/dates";
 import { currencySymbol, formatMoney, toInputValue, toMinor } from "@wepaid/core/domain/money";
 import { personalExpenseInput, type PersonalExpenseInput } from "@wepaid/core/application/validation";
+import { runAction } from "@/ui/web/lib/run-action";
 
 export type FormCategory = { id: string; name: string; emoji: string; isArchived: boolean };
 export type ExistingPersonalExpense = {
@@ -35,11 +36,17 @@ type Props = {
   currency: string;
   expense?: ExistingPersonalExpense;
   defaultCategoryId?: string;
+  /** Carried over from the household form by the ledger switch. */
+  defaultAmount?: string;
+  defaultDate?: string;
+  defaultLabel?: string;
   redirectTo?: string;
   onDone?: () => void;
+  /** Told whenever the form gains or loses unsaved changes (edit sheets ask before discarding them). */
+  onDirtyChange?: (dirty: boolean) => void;
 };
 
-export function PersonalExpenseForm({ categories, labelSuggestions, currency, expense, defaultCategoryId, redirectTo, onDone }: Props) {
+export function PersonalExpenseForm({ categories, labelSuggestions, currency, expense, defaultCategoryId, defaultAmount, defaultDate, defaultLabel, redirectTo, onDone, onDirtyChange }: Props) {
   const router = useRouter();
   const ids = useId();
   const isEdit = !!expense;
@@ -51,9 +58,9 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
     resolver: zodResolver(personalExpenseInput),
     defaultValues: {
       categoryId: expense?.categoryId ?? defaultCategoryId ?? "",
-      amount: expense ? toInputValue(expense.amountMinor, currency) : "",
-      date: expense?.date ?? "",
-      label: expense?.label ?? "",
+      amount: expense ? toInputValue(expense.amountMinor, currency) : (defaultAmount ?? ""),
+      date: expense?.date ?? defaultDate ?? "",
+      label: expense?.label ?? defaultLabel ?? "",
       note: expense?.note ?? "",
     },
   });
@@ -75,9 +82,12 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
   const selected = categories.find((c) => c.id === categoryId);
   const previewMinor = toMinor(amount ?? "", currency);
 
+  /** Set once a save succeeded and the page is moving on: keeps the button busy until it has gone. */
+  const [leaving, setLeaving] = useState(false);
+
   async function submit(values: PersonalExpenseInput, stay: boolean) {
     setServerError(null);
-    const res = isEdit ? await updatePersonalExpense(expense.id, values) : await createPersonalExpense(values);
+    const res = isEdit ? await runAction(() => updatePersonalExpense(expense.id, values)) : await runAction(() => createPersonalExpense(values));
     if (!res.ok) {
       setServerError(res.error);
       for (const [field, msgs] of Object.entries(res.fieldErrors ?? {})) {
@@ -95,13 +105,22 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
       form.reset({ ...values, amount: "", label: "", note: "" });
       setShowNote(false);
       // After the reset has rendered: straight after it the field's ref isn't registered yet.
-      requestAnimationFrame(() => form.setFocus("amount"));
+      // Back to the top first, so the next amount isn't left half under the header or a toast.
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: 0 });
+        form.setFocus("amount");
+      });
       return;
     }
+    setLeaving(true);
     router.push(redirectTo ?? "/me");
   }
 
-  const busy = form.formState.isSubmitting;
+  const busy = form.formState.isSubmitting || leaving;
+  const dirty = form.formState.isDirty;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   return (
     <form onSubmit={form.handleSubmit((v) => submit(v, false))} noValidate className="flex flex-col gap-6">
@@ -113,7 +132,7 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
             <FieldLabel htmlFor="p-amount" className="sr-only">
               Amount
             </FieldLabel>
-            <div className="flex items-baseline gap-2 border-b-2 border-border pb-2 transition-colors focus-within:border-foreground">
+            <div className="flex items-baseline gap-2 border-b-2 border-input pb-2 transition-colors focus-within:border-foreground">
               <span className="text-3xl font-medium text-muted-foreground">{currencySymbol(currency)}</span>
               <input
                 id="p-amount"
@@ -128,7 +147,7 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
                 autoFocus={!isEdit}
                 placeholder="0"
                 aria-invalid={!!fieldState.error}
-                className="tnum min-w-0 flex-1 bg-transparent text-5xl font-semibold tracking-tight outline-none placeholder:text-muted-foreground/40"
+                className="tnum min-w-0 flex-1 bg-transparent text-5xl font-semibold tracking-tight placeholder:text-muted-foreground"
               />
             </div>
             {fieldState.error || previewMinor ? (
@@ -196,7 +215,7 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
                     type="button"
                     onClick={() => form.setValue("label", active ? "" : s, { shouldDirty: true })}
                     className={cn(
-                      "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                      "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors touch:min-h-11 touch:px-3.5",
                       active ? "border-foreground bg-foreground text-background" : "border-border hover:bg-muted/60",
                     )}
                   >
@@ -225,7 +244,7 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
           <button
             type="button"
             onClick={() => setShowNote(true)}
-            className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center"
           >
             + Add a note
           </button>

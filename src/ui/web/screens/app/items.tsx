@@ -86,7 +86,7 @@ export default async function ItemsPage() {
         />
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {active.map((row) => (
               <Card key={row.item.id} item={row} />
             ))}
@@ -96,7 +96,7 @@ export default async function ItemsPage() {
               <summary className="cursor-pointer text-sm text-muted-foreground select-none hover:text-foreground">
                 {archived.length} archived item{archived.length === 1 ? "" : "s"}
               </summary>
-              <div className="mt-3 grid gap-3 opacity-80 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-3 grid grid-cols-1 gap-3 opacity-80 sm:grid-cols-2 lg:grid-cols-3">
                 {archived.map((row) => (
                   <Card key={row.item.id} item={row} />
                 ))}

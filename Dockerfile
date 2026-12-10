@@ -14,6 +14,8 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
+# The image runs the self-contained server (.next/standalone/server.js), not `next start`.
+ENV NEXT_OUTPUT=standalone
 # Build-time placeholder only; real values come from the runtime environment.
 ENV DATABASE_URL=file:/tmp/build.db
 ENV SKIP_MIGRATIONS=1
@@ -38,6 +40,8 @@ COPY --from=build --chown=wepaid:wepaid /app/.next/standalone ./
 COPY --from=build --chown=wepaid:wepaid /app/.next/static ./.next/static
 COPY --from=build --chown=wepaid:wepaid /app/public ./public
 COPY --from=build --chown=wepaid:wepaid /app/drizzle ./drizzle
+# `docker compose exec wepaid node scripts/backup.mjs`: a safe snapshot of /data/wepaid.db (see README).
+COPY --from=build --chown=wepaid:wepaid /app/scripts/backup.mjs ./scripts/backup.mjs
 USER wepaid
 VOLUME ["/data"]
 EXPOSE 3000

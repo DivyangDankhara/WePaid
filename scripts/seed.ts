@@ -12,7 +12,7 @@
  */
 import "dotenv/config";
 import { eq, inArray, or } from "drizzle-orm";
-import { db, schema } from "../src/infrastructure/db/client";
+import { databaseUrl, db, schema } from "../src/infrastructure/db/client";
 import { runMigrations } from "../src/infrastructure/db/migrate";
 import { auth } from "../src/infrastructure/auth/better-auth";
 import { DEFAULT_PERSONAL_CATEGORIES, MEMBER_COLORS } from "@wepaid/core/domain/constants";
@@ -162,7 +162,7 @@ async function wipeDemo(demoIds: string[]): Promise<string[]> {
     const groups = await db.select().from(schema.friendGroups).where(inArray(schema.friendGroups.id, groupIds));
     const groupMembers = await db.select().from(schema.friendGroupMembers).where(inArray(schema.friendGroupMembers.groupId, groupIds));
     for (const g of groups) {
-      if (real([g.createdByUserId, ...groupMembers.filter((m) => m.groupId === g.id).map((m) => m.userId)])) {
+      if (real([...(g.createdByUserId ? [g.createdByUserId] : []), ...groupMembers.filter((m) => m.groupId === g.id).map((m) => m.userId)])) {
         problems.push(`group ${g.id} ("${g.name}") has non-demo members`);
       }
     }
@@ -190,6 +190,13 @@ async function wipeDemo(demoIds: string[]): Promise<string[]> {
 
 async function main() {
   const fresh = process.argv.includes("--fresh");
+  // A remote database (Turso) is a real deployment however NODE_ENV is set: docs/deploy.md has you run
+  // scripts against it from a laptop, where NODE_ENV is unset.
+  const remote = !databaseUrl().startsWith("file:") && !databaseUrl().includes(":memory:");
+  if (remote && !process.argv.includes("--force")) {
+    console.error(`Refusing to seed ${databaseUrl()}: it is not a local file, and the demo accounts use a published password. Re-run with --force if you really mean it.`);
+    process.exit(1);
+  }
   if (process.env.NODE_ENV === "production" && !process.argv.includes("--force")) {
     console.error(
       "Refusing to seed with NODE_ENV=production: the demo accounts use a published password" +

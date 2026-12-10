@@ -56,10 +56,10 @@ export function BalanceLabel({
 /** The headline on a person's page: "Sam owes you ₹1,200 · you owe Sam $20". */
 export function BalanceSentence({ balances, name, className }: { balances: CurrencyAmount[]; name: string; className?: string }) {
   if (balances.length === 0) {
-    return <p className={cn("text-lg text-muted-foreground", className)}>You and {name} are all settled.</p>;
+    return <p className={cn("text-lg text-muted-foreground [overflow-wrap:anywhere]", className)}>You and {name} are all settled.</p>;
   }
   return (
-    <p className={cn("text-lg", className)}>
+    <p className={cn("text-lg [overflow-wrap:anywhere]", className)}>
       {balances.map((b, i) => (
         <Fragment key={b.currency}>
           {i > 0 ? <span className="text-muted-foreground"> · </span> : null}

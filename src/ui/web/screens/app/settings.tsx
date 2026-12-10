@@ -52,7 +52,7 @@ export default async function SettingsPage() {
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <SectionCard title="Household" description={isOwner ? "Name, currency and time zone" : "Name, currency and time zone (owner only)"}>
           <HouseholdForm
             name={household.name}

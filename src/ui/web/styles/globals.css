@@ -78,7 +78,7 @@
   --muted-foreground: oklch(0.52 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
-  /* 5.7:1 on white, 4.7:1 on its own /10 tint (destructive buttons) */
+  /* 5.7:1 on white, 4.7:1 on its own /10 tint (destructive buttons, also on hover: hover adds a border, not a darker tint) */
   --destructive: oklch(0.54 0.22 27);
   --border: oklch(0.922 0 0);
   /* Form-control boundary (inputs, selects, unselected chips): 3.4:1 on white, 3.1:1 on --muted.
@@ -168,10 +168,14 @@
   /* Ink for marks on a --brand fill. White is 3.1:1 here: fine for the logo mark and
      large text, not for small text (use text-foreground on bg-brand-soft instead). */
   --brand-foreground: oklch(1 0 0);
+  /* Brand-coloured small text (eyebrows): --brand itself is 3.1:1 on white, this is 4.7:1. */
+  --brand-ink: oklch(0.55 0.17 45);
   /* Money colours are read at 12–14px, so they need 4.5:1:
      positive 5.1:1 on white, 4.7:1 on --muted; negative 5.4:1 / 4.9:1. */
   --positive: oklch(0.52 0.14 155);
   --negative: oklch(0.55 0.2 25);
+  /* Budget "trending over": a fill only (always paired with an icon and the word), never text. */
+  --warning: oklch(0.75 0.16 80);
   --chart-1: oklch(0.72 0.16 55);
   --chart-2: oklch(0.6 0.14 250);
   --chart-3: oklch(0.65 0.14 160);
@@ -188,8 +192,10 @@
   --brand-soft: oklch(0.74 0.16 50 / 22%);
   /* The lightened brand needs dark ink: 7.5:1 (white would be 2.4:1). */
   --brand-foreground: oklch(0.2 0 0);
+  --brand-ink: oklch(0.74 0.16 50);
   --positive: oklch(0.75 0.14 155);
   --negative: oklch(0.72 0.17 25);
+  --warning: oklch(0.8 0.15 85);
   --chart-1: oklch(0.78 0.15 60);
   --chart-2: oklch(0.7 0.13 250);
   --chart-3: oklch(0.74 0.13 160);
@@ -201,13 +207,26 @@
   --color-brand: var(--brand);
   --color-brand-soft: var(--brand-soft);
   --color-brand-foreground: var(--brand-foreground);
+  --color-brand-ink: var(--brand-ink);
   --color-positive: var(--positive);
   --color-negative: var(--negative);
+  --color-warning: var(--warning);
 }
 
 @layer base {
   html {
     color-scheme: light;
+    /* Keep a focused (or scrolled-to) control clear of the fixed chrome, WCAG 2.4.11. On phones and
+       tablets that is the sticky header above, and the tab bar plus a form's sticky submit row below. */
+    scroll-padding-top: calc(3.5rem + var(--safe-top) + 0.5rem);
+    scroll-padding-bottom: calc(3.5rem + var(--safe-bottom) + 4.5rem);
+  }
+  @media (width >= 64rem) {
+    /* Desktop: no header or tab bar, but the floating Add button sits over the bottom-right corner. */
+    html {
+      scroll-padding-top: 1rem;
+      scroll-padding-bottom: 6rem;
+    }
   }
   .dark {
     color-scheme: dark;
@@ -238,16 +257,28 @@
 }
 
 /*
- * Hand-rolled segmented controls (role=tablist of role=tab links/buttons) get the same 44px
- * touch height as the primitives. The Tabs primitive sizes itself, so it is excluded.
+ * Forced colours (Windows contrast themes) flatten every fill, so a selected chip, tile or
+ * segment looked exactly like an unselected one. Selection is drawn in the system Highlight
+ * pair instead, and the current page/tab keeps a visible underline.
  */
-@layer components {
-  @variant touch {
-    [role="tablist"]:not([data-slot="tabs-list"]) > [role="tab"] {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 2.75rem;
-    }
+@media (forced-colors: active) {
+  :is([role="radio"], [role="checkbox"])[aria-checked="true"],
+  [aria-pressed="true"],
+  [role="option"][aria-selected="true"],
+  [role="tab"][aria-selected="true"],
+  [data-slot="tabs-trigger"][data-active] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+  [aria-current="page"] {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  /* Bars and meters are background fills, which forced colours remove: draw them in CanvasText. */
+  [data-slot="bar-fill"] {
+    forced-color-adjust: none;
+    background: CanvasText;
   }
 }

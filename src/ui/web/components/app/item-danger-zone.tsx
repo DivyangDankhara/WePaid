@@ -1,5 +1,6 @@
 "use client";
 
+import { ACTION_FAILED, runAction } from "@/ui/web/lib/run-action";
 import { useTransition } from "react";
 import { ArchiveIcon, ArchiveRestoreIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
@@ -45,8 +46,8 @@ export function ItemDangerZone({
           disabled={pending}
           onClick={() =>
             start(async () => {
-              const res = await setItemArchived(itemId, !isArchived);
-              if (!res.ok) toast.error(res.error);
+              const res = await runAction(() => setItemArchived(itemId, !isArchived), ACTION_FAILED);
+              if (!res.ok) toast.error(res.error, { id: res.error });
               else toast.success(isArchived ? `${name} restored` : `${name} archived`);
             })
           }
@@ -68,12 +69,13 @@ export function ItemDangerZone({
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                 <AlertDialogAction
+                  disabled={pending}
                   variant="destructive"
                   onClick={() =>
                     start(async () => {
                       try {
-                        const res = await deleteItem(itemId);
-                        if (res && !res.ok) toast.error(res.error);
+                        const res = await runAction(() => deleteItem(itemId), ACTION_FAILED);
+                        if (res && !res.ok) toast.error(res.error, { id: res.error });
                       } catch (error) {
                         // Deleting redirects to /items, which is how success arrives.
                         if (!isActionRedirect(error)) throw error;

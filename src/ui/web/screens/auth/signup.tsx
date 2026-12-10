@@ -16,7 +16,12 @@ type Search = { next?: string | string[]; join?: string | string[]; code?: strin
 export default async function SignupPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
   const next = safeNextPath(sp.next);
-  if (await getMembership()) redirect(next ?? "/home");
   const code = typeof sp.code === "string" && sp.code.trim() ? sp.code.trim().slice(0, 32) : null;
+  // Already signed in: an invite link still means "join", so take the code to onboarding instead of
+  // dropping it on the way to Home (which sent a household-less user to an empty Join field).
+  if (await getMembership()) {
+    if (code !== null || sp.join !== undefined) redirect(`/onboarding?join=1${code ? `&code=${encodeURIComponent(code)}` : ""}`);
+    redirect(next ?? "/home");
+  }
   return <SignupForm next={next} join={sp.join !== undefined || code !== null} code={code} />;
 }

@@ -16,6 +16,9 @@ export function safeNextPath(raw: unknown): string | null {
     return null;
   }
   if (url.origin !== base) return null;
+  // Check the path after normalisation too: dot segments can turn "/.//host" into "//host", which a
+  // browser reads as another site.
+  if (url.pathname.startsWith("//") || url.pathname.includes("\\")) return null;
   if (/^\/(?:login|signup|api)(?:\/|$)/.test(url.pathname)) return null;
   return url.pathname + url.search + url.hash;
 }

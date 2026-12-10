@@ -60,7 +60,7 @@ export { ApiClientError, memoryTokenStore } from "./http";
 export type * from "./types";
 
 type ListQuery = { limit?: number; offset?: number };
-export type ExpenseListQuery = ListQuery & { item?: string; member?: string; month?: string; label?: string; q?: string };
+export type ExpenseListQuery = ListQuery & { item?: string; member?: string; month?: string; year?: string; label?: string; q?: string };
 export type PersonalExpenseListQuery = ListQuery & { category?: string; month?: string; q?: string };
 export type SharedExpenseListQuery = ListQuery & { group?: string; with?: string; month?: string; q?: string };
 
@@ -91,10 +91,12 @@ export function createApi(config: HttpConfig) {
 
     /** No-auth reference data: currencies, time zones, categories, emoji, colours. */
     meta: () => http.get<ApiMeta>("/api/v1/meta", undefined, true).then((r) => r.data),
-    health: () => http.get<{ ok: boolean }>("/api/health", undefined, true).then((r) => r.data),
+    health: () => http.get<{ ok: boolean; database?: boolean; schema?: boolean; config?: boolean }>("/api/health", undefined, true).then((r) => r.data),
 
     /** First call after sign-in. `membership === null` ⇒ onboarding. */
     me: () => http.get<ApiMe>("/api/v1/me").then((r) => r.data),
+    /** Delete the signed-in account (typing its email confirms). The token stops working; sign out locally after. */
+    deleteAccount: (confirmEmail: string) => http.request<void>("/api/v1/me", { method: "DELETE", body: { confirmEmail } }).then(() => undefined),
 
     household: {
       get: () =>

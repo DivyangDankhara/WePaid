@@ -1,16 +1,36 @@
 import { parseAmountOrThrow, parseOptionalAmountOrThrow } from "@wepaid/core/application/amount";
 import type { UserContext } from "@wepaid/core/application/context";
 import { badRequest, conflict, notFound, parseOrThrow } from "@wepaid/core/application/errors";
+import type { MemberWithHousehold } from "@wepaid/core/application/ports/household";
 import type { PersonalExpenseFilters, Repositories } from "@wepaid/core/application/ports/repositories";
 import { categoryInput, personalBudgetInput, personalExpenseInput } from "@wepaid/core/application/validation";
 import { booleanArg, idArg } from "@wepaid/core/application/use-cases/args";
 import { CURRENCIES } from "@wepaid/core/domain/constants";
-import { isValidMonthKey } from "@wepaid/core/domain/dates";
+import { DEFAULT_TIME_ZONE, canonicalTimeZone, isValidMonthKey, isValidTimeZone } from "@wepaid/core/domain/dates";
 import type { PersonalCategory, PersonalExpense, PersonalProfile } from "@wepaid/core/domain/entities";
 import { minorUnitsFor } from "@wepaid/core/domain/money";
 
 /** A user plus their personal ledger (created on first use). */
 export type PersonalContext = UserContext & { profile: PersonalProfile };
+
+/**
+ * The household the personal ledger takes its bearings from: the one you are
+ * in, else the most recent one you were in, else none. Its zone decides
+ * "today" in the ledger, and its currency is what "paid for the household" is
+ * counted in. `memberships` oldest first, as `members.listByUser` returns them.
+ */
+export function ledgerHousehold(memberships: MemberWithHousehold[]): MemberWithHousehold | null {
+  return memberships.find((m) => !m.leftAt) ?? memberships.at(-1) ?? null;
+}
+
+/**
+ * The time zone "today" follows in the personal ledger: the household you are in; else your own
+ * (reported by your device); else the last household you were in; else the default.
+ */
+export function ledgerTimeZone(memberships: MemberWithHousehold[], ownZone?: string | null): string {
+  const current = memberships.find((m) => !m.leftAt);
+  return current?.household.timeZone ?? ownZone ?? ledgerHousehold(memberships)?.household.timeZone ?? DEFAULT_TIME_ZONE;
+}
 
 export function createPersonalUseCases(repos: Repositories) {
   /**
@@ -24,6 +44,18 @@ export function createPersonalUseCases(repos: Repositories) {
       repos.personal.listCategories(userId, { includeArchived: true }),
     ]);
     return count > 0 || categories.some((c) => c.monthlyBudgetMinor !== null);
+  }
+
+  /** Two categories with the same name (in any case, archived ones included) look identical everywhere. */
+  async function assertNameFree(ctx: PersonalContext, name: string, exceptId?: string) {
+    const key = name.trim().toLocaleLowerCase();
+    const clash = (await repos.personal.listCategories(ctx.userId, { includeArchived: true })).find(
+      (c) => c.id !== exceptId && c.name.trim().toLocaleLowerCase() === key,
+    );
+    if (clash) {
+      const where = clash.isArchived ? " (archived: unarchive it instead)" : "";
+      throw badRequest(`You already have a category called ${clash.name}${where}`, { name: [`You already have ${clash.name}${where}`] });
+    }
   }
 
   function checkFilters(filters: PersonalExpenseFilters) {
@@ -57,6 +89,18 @@ export function createPersonalUseCases(repos: Repositories) {
       const membership = await repos.members.findActiveByUser(user.userId);
       const profile = await repos.personal.ensureProfile(user.userId, membership?.household.currency ?? "INR");
       return { ...user, profile };
+    },
+
+    /** The zone that decides "today" in your ledger; works with or without a household. */
+    async timeZone(ctx: PersonalContext): Promise<string> {
+      return ledgerTimeZone(await repos.members.listByUser(ctx.userId), ctx.profile.timeZone);
+    },
+
+    /** Your device's zone, for "today" when you are in no household. Unknown zones are ignored. */
+    async rememberTimeZone(ctx: PersonalContext, zone: unknown): Promise<void> {
+      if (typeof zone !== "string" || !isValidTimeZone(zone)) return;
+      const canonical = canonicalTimeZone(zone);
+      if (canonical !== ctx.profile.timeZone) await repos.personal.updateProfile(ctx.userId, { timeZone: canonical });
     },
 
     // --- Expenses ---
@@ -119,19 +163,34 @@ export function createPersonalUseCases(repos: Repositories) {
 
     async createCategory(ctx: PersonalContext, input: unknown): Promise<PersonalCategory> {
       const data = parseOrThrow(categoryInput, input);
+      await assertNameFree(ctx, data.name);
       const sortOrder = await repos.personal.countCategories(ctx.userId);
       return repos.personal.createCategory({ userId: ctx.userId, sortOrder, ...toCategoryRow(data, ctx.profile.currency) });
     },
 
     async updateCategory(ctx: PersonalContext, id: string, input: unknown): Promise<PersonalCategory> {
       if (!(await repos.personal.findCategory(idArg(id, "Category"), ctx.userId))) throw notFound("Category");
-      return repos.personal.updateCategory(id, toCategoryRow(parseOrThrow(categoryInput, input), ctx.profile.currency));
+      const data = parseOrThrow(categoryInput, input);
+      await assertNameFree(ctx, data.name, id);
+      const row = toCategoryRow(data, ctx.profile.currency);
+      // PATCH: a budget left out stays as it is; send null or "" to clear it.
+      if (data.monthlyBudget === undefined) {
+        return repos.personal.updateCategory(id, { name: row.name, emoji: row.emoji });
+      }
+      return repos.personal.updateCategory(id, row);
     },
 
     async setCategoryArchived(ctx: PersonalContext, id: string, archived: boolean): Promise<PersonalCategory> {
       const isArchived = booleanArg(archived, "archived");
       if (!(await repos.personal.findCategory(idArg(id, "Category"), ctx.userId))) throw notFound("Category");
       return repos.personal.updateCategory(id, { isArchived });
+    },
+
+    /** Archived categories with no expenses at all: the only ones Delete can remove (others stay archived for history). */
+    async deletableCategoryIds(ctx: PersonalContext): Promise<string[]> {
+      const archived = (await repos.personal.listCategories(ctx.userId, { includeArchived: true })).filter((c) => c.isArchived);
+      const counts = await Promise.all(archived.map((c) => repos.personal.countCategoryExpenses(c.id)));
+      return archived.filter((_, i) => counts[i] === 0).map((c) => c.id);
     },
 
     /** Hard delete only when unused — otherwise archive. */
@@ -158,10 +217,15 @@ export function createPersonalUseCases(repos: Repositories) {
           `Your currency can't change from ${from} to ${data.currency} once spending or category budgets are recorded: ${from} has ${decimals(from)} and ${data.currency} has ${decimals(data.currency)}, so every amount would change ${factor}×. Amounts are relabelled, not converted.`,
         );
       }
-      return repos.personal.updateProfile(ctx.userId, {
-        monthlyBudgetMinor: parseOptionalAmountOrThrow(data.monthlyBudget, data.currency, "monthlyBudget"),
-        currency: data.currency,
-      });
+      // A budget left out stays as it is (at the same face value if the currency's decimals change:
+      // ₹1,000 stays 1,000); send null or "" to clear it.
+      const monthlyBudgetMinor =
+        data.monthlyBudget === undefined
+          ? ctx.profile.monthlyBudgetMinor === null
+            ? null
+            : Math.round(ctx.profile.monthlyBudgetMinor * 10 ** (minorUnitsFor(data.currency) - minorUnitsFor(from)))
+          : parseOptionalAmountOrThrow(data.monthlyBudget, data.currency, "monthlyBudget");
+      return repos.personal.updateProfile(ctx.userId, { monthlyBudgetMinor, currency: data.currency, ...(data.timeZone ? { timeZone: data.timeZone } : {}) });
     },
 
     /** Currencies the ledger may switch to now: any while nothing is recorded, otherwise the same number of decimals. */

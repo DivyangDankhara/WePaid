@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Expenses" };
 
 const PAGE = 100;
 
-type Search = { item?: string; member?: string; month?: string; label?: string; q?: string; page?: string };
+type Search = { item?: string; member?: string; month?: string; year?: string; label?: string; q?: string; page?: string };
 
 export default async function ExpensesPage({ searchParams }: { searchParams: Promise<Search> }) {
   const ctx = await requireMember();
@@ -28,6 +28,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     itemId: sp.item || undefined,
     memberId: sp.member || undefined,
     month: sp.month && isValidMonthKey(sp.month) ? sp.month : undefined,
+    year: sp.year && /^\d{4}$/.test(sp.year) && !sp.month ? sp.year : undefined,
     label: sp.label || undefined,
     q: sp.q || undefined,
   };
@@ -46,6 +47,8 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const labelSuggestions = labels.byItem;
   const hasMore = expenses.length > PAGE;
   const pageRows = expenses.slice(0, PAGE);
+  // A day can run across two pages: its header shows the whole day's total, not just this page's rows.
+  const dayTotals = await app.expenses.dayTotals(ctx, filters, pageRows.map((e) => e.date));
   const filteredTotal = matching.total;
   const anyFilter = Object.values(filters).some(Boolean);
   // The filter UI only needs names — never ship other members' emails to the browser.
@@ -68,7 +71,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         title="Expenses"
         description={
           everything.count
-            ? `${anyFilter ? "Matching" : "All time"}: ${formatMoney(filteredTotal, household.currency)}`
+            ? `${anyFilter ? (filters.year && Object.values({ ...filters, year: undefined }).every((v) => !v) ? filters.year : "Matching") : "All time"}: ${formatMoney(filteredTotal, household.currency)}`
             : "Everything the household has spent, in one list."
         }
       />
@@ -117,6 +120,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
             currency={household.currency}
             currentMemberId={member.id}
             timeZone={household.timeZone}
+            dayTotals={dayTotals}
           />
           {page > 1 || hasMore ? (
             <div className="flex items-center justify-between text-sm">

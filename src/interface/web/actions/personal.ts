@@ -71,3 +71,9 @@ export async function updatePersonalBudget(input: PersonalBudgetInput): Promise<
   if (res.ok) revalidate();
   return res;
 }
+
+/** The device's time zone, so "today" in your own ledger is yours when you are in no household. */
+export async function rememberTimeZone(zone: string): Promise<void> {
+  const ctx = await requirePersonal();
+  await app.personal.rememberTimeZone(ctx, zone);
+}

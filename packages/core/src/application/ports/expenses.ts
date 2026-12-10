@@ -1,13 +1,15 @@
 /** Port: Household expenses. Implemented in src/infrastructure/repositories. */
 import type { ItemCategory } from "@wepaid/core/domain/constants";
 import type { Expense } from "@wepaid/core/domain/entities";
-import type { ExpenseRow } from "@wepaid/core/domain/stats";
+import type { DateRange, ExpenseRow, ItemTotal } from "@wepaid/core/domain/stats";
 
 export type ExpenseFilters = {
   itemId?: string;
   memberId?: string;
   /** YYYY-MM */
   month?: string;
+  /** YYYY: the calendar year (People's "This year" drills down with it). */
+  year?: string;
   /** Matched case-insensitively. */
   label?: string;
   /** Contained in the label or note, literally (no wildcards), case-insensitively. */
@@ -27,9 +29,16 @@ export interface ExpenseRepository {
   list(householdId: string, filters?: ExpenseFilters): Promise<ExpenseWithRefs[]>;
   findById(id: string, householdId: string): Promise<(Expense & { participantMemberIds: string[] }) | null>;
   /** Slim rows for the pure aggregation functions. */
-  rows(householdId: string): Promise<ExpenseRow[]>;
+  rows(householdId: string, range?: DateRange): Promise<ExpenseRow[]>;
+  /** Total, count and latest date per item, summed in the database (the Items screen, all time or a range). */
+  itemTotals(householdId: string, range?: DateRange): Promise<Map<string, ItemTotal>>;
   /** Total and count of everything matching the same filters `list` uses (ignores limit/offset). */
   aggregate(householdId: string, filters?: ExpenseFilters): Promise<{ total: number; count: number }>;
+  /**
+   * Total and count per date, for the given dates, under the same filters (ignores limit/offset):
+   * a page of the list shows a day's real total even when the day runs past the page.
+   */
+  dayTotals(householdId: string, filters: ExpenseFilters, dates: string[]): Promise<Record<string, { total: number; count: number }>>;
   /** Distinct YYYY-MM keys with data, newest first. */
   months(householdId: string): Promise<string[]>;
   /** `participantMemberIds` empty means "everyone" and stores no rows. Atomic: the row and its participants land together. */

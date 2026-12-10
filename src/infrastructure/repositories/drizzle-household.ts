@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { HouseholdRepository, MemberRepository } from "@wepaid/core/application/ports/repositories";
+import type { MembershipEnd } from "@wepaid/core/application/ports/household";
 import { db, schema } from "@/infrastructure/db/client";
 
 export const drizzleHouseholds: HouseholdRepository = {
@@ -174,6 +175,16 @@ export const drizzleMembers: MemberRepository = {
     }),
 
   end: (memberId, end) =>
+    endMembership(memberId, end).catch((error: unknown) => {
+      if (error instanceof LeaveAborted) return { emptied: false, inviteCode: null, ownerless: true as const };
+      throw error;
+    }),
+};
+
+/** Thrown inside the leave transaction to roll it back; never escapes the repository. */
+class LeaveAborted extends Error {}
+
+const endMembership = (memberId: string, end: MembershipEnd) =>
     db.transaction(async (tx) => {
       const [member] = await tx
         .update(schema.members)
@@ -191,19 +202,21 @@ export const drizzleMembers: MemberRepository = {
           .set({ endDate: p.startDate > end.endDate ? p.startDate : end.endDate })
           .where(eq(schema.memberPeriods.id, p.id));
       }
-      const remaining = await tx.query.members.findFirst({
+      const remaining = await tx.query.members.findMany({
         where: and(eq(schema.members.householdId, member.householdId), isNull(schema.members.leftAt)),
-        columns: { id: true },
+        columns: { id: true, role: true },
       });
-      const emptied = !remaining;
+      // Re-checked here, after the write and inside the transaction: the caller's "is an owner left?"
+      // check ran before it, and a join or an ownership transfer may have landed in between.
+      if (remaining.length > 0 && !remaining.some((m) => m.role === "owner")) throw new LeaveAborted();
+      const emptied = remaining.length === 0;
       const rotate = end.rotateInviteCode;
       if (rotate && (rotate.when === "always" || emptied)) {
         await tx.update(schema.households).set({ inviteCode: rotate.code }).where(eq(schema.households.id, member.householdId));
         return { emptied, inviteCode: rotate.code };
       }
       return { emptied, inviteCode: null };
-    }),
-};
+    });
 
 /** Thrown inside the transfer transaction to roll it back; never escapes the repository. */
 class TransferAborted extends Error {}

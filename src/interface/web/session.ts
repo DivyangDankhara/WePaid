@@ -7,6 +7,7 @@ import type { MemberContext, UserContext } from "@wepaid/core/application/contex
 import type { PersonalContext } from "@wepaid/core/application/use-cases/personal";
 import { app } from "@/interface/app";
 import { memberOf, resolveUser } from "@/interface/context";
+import { REQUEST_PATH_HEADER } from "@/interface/web/request-path";
 
 /**
  * Web-only helpers for React Server Components and server actions: resolve the
@@ -21,6 +22,9 @@ const getMember = cache(async (): Promise<MemberContext | null> => {
   return user ? memberOf(user) : null;
 });
 
+/** The caller's active membership, or null (no redirect): pages that work with or without a household. */
+export const currentMember = getMember;
+
 /** Signed-in user, membership or not (onboarding, landing). */
 export const getMembership = cache(async () => {
   const user = await getUser();
@@ -29,13 +33,6 @@ export const getMembership = cache(async () => {
   return { user, member: m?.member ?? null, household: m?.household ?? null } as const;
 });
 
-/**
- * Request header carrying the path of the page being rendered (`/items/abc?x=1`).
- * Server components can't see their own URL, so a `src/proxy.ts` sets it; the
- * sign-in page then returns the visitor there. Whatever a client sends in it is
- * only ever used as a `?next=` that /login validates as a same-site path.
- */
-export const REQUEST_PATH_HEADER = "x-wepaid-path";
 
 /** "/login", plus `?next=` when we know the page the visitor was trying to open. */
 async function loginUrl(): Promise<string> {
@@ -67,8 +64,19 @@ export async function requireUser(): Promise<UserContext> {
   return user;
 }
 
-/** Membership + the personal ledger (created on first use, in the household's currency). */
-export async function requirePersonal(): Promise<MemberContext & PersonalContext> {
+/**
+ * The personal ledger (created on first use), for pages and actions that belong to the user rather
+ * than a household: they keep working after leaving one. `household`/`member` are the active
+ * membership when there is one, for pages that also show something about it.
+ */
+export async function requirePersonal(): Promise<PersonalContext & { household: MemberContext["household"] | null; member: MemberContext["member"] | null }> {
+  const user = await requireUser();
+  const [personal, membership] = await Promise.all([app.personal.withProfile(user), getMember()]);
+  return { ...personal, household: membership?.household ?? null, member: membership?.member ?? null };
+}
+
+/** Membership + the personal ledger: household pages that also show your own money (Home). */
+export async function requireMemberWithPersonal(): Promise<MemberContext & PersonalContext> {
   const ctx = await requireMember();
   const { profile } = await app.personal.withProfile(ctx);
   return { ...ctx, profile };

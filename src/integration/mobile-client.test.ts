@@ -99,7 +99,7 @@ beforeAll(async () => {
 
 describe("mobile v1 flow through @wepaid/core's client", () => {
   it("serves health and typed reference data without signing in", async () => {
-    expect(await asha.health()).toMatchObject({ ok: true });
+    expect(await asha.health()).toMatchObject({ ok: true, database: true, schema: true, config: true });
     const meta = await asha.meta();
     expect(meta.apiVersion).toBe(1);
     expect(meta.currencies.map((c) => c.code)).toContain("INR");
@@ -224,6 +224,16 @@ describe("mobile v1 flow through @wepaid/core's client", () => {
     expect(second.status).toBe(403);
     expect(await second.json()).toMatchObject({ code: "MISSING_OR_NULL_ORIGIN" });
     cookieJar.clear();
+  });
+
+  it("deletes an account: a wrong confirmation is refused, then the token and the sign-in stop working", async () => {
+    const { api: temp, tokens } = client();
+    await temp.auth.signUp({ name: "Short Stay", email: "short-stay@mobile.test", password: "password-123" });
+    expect(await failure(temp.deleteAccount("someone@else.test"))).toMatchObject({ status: 400 });
+    await temp.deleteAccount("Short-Stay@mobile.test");
+    expect(await failure(temp.me())).toMatchObject({ status: 401 });
+    await tokens.set(null);
+    expect(await failure(temp.auth.signIn({ email: "short-stay@mobile.test", password: "password-123" }))).toMatchObject({ status: 401 });
   });
 
   it("answers unknown API paths with the JSON error shape", async () => {

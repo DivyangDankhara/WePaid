@@ -19,12 +19,13 @@ export default async function CategoriesPage() {
   const thisMonth = s.month;
   const overall = s.overall;
   const spend = s.categories;
+  const deletableIds = await app.personal.deletableCategoryIds(ctx);
   const budgeted = spend.filter((c) => !c.isArchived && c.monthlyBudgetMinor).reduce((sum, c) => sum + (c.monthlyBudgetMinor ?? 0), 0);
 
   return (
     <div className="flex flex-col gap-5 py-4">
       <PageHeader title="Categories & budgets" description="How your personal spending is grouped, and what you allow yourself per month." />
-      <div className="grid gap-4 lg:grid-cols-[1fr_1.6fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_1.6fr]">
         <SectionCard
           title="Monthly budget"
           description={
@@ -51,6 +52,7 @@ export default async function CategoriesPage() {
           <CategoryManager
             currency={profile.currency}
             categories={spend}
+            deletableIds={deletableIds}
           />
         </SectionCard>
       </div>

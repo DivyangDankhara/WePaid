@@ -20,6 +20,7 @@ import { useToday } from "@/ui/web/lib/use-today";
 import { todayISO } from "@wepaid/core/domain/dates";
 import { currencySymbol, formatMoney, toInputValue, toMinor } from "@wepaid/core/domain/money";
 import { expenseInput, type ExpenseInput } from "@wepaid/core/application/validation";
+import { runAction } from "@/ui/web/lib/run-action";
 
 export type FormItem = { id: string; name: string; emoji: string; isArchived: boolean };
 export type FormMember = { id: string; displayName: string; color: string };
@@ -35,6 +36,8 @@ export type ExistingExpense = {
   participantMemberIds?: string[];
   /** Names for the participants, so someone who has since left can still be shown. */
   participants?: { memberId: string; displayName: string; color: string }[];
+  /** The payer's name, so a payer who has since left can still be shown (and kept). */
+  paidBy?: { id: string; displayName: string; color: string };
 };
 
 type Props = {
@@ -45,9 +48,15 @@ type Props = {
   currentMemberId: string;
   expense?: ExistingExpense;
   defaultItemId?: string;
+  /** Carried over from the personal form by the ledger switch. */
+  defaultAmount?: string;
+  defaultDate?: string;
+  defaultLabel?: string;
   /** Where to go after a successful create. Defaults to the item page. */
   redirectTo?: string;
   onDone?: () => void;
+  /** Told whenever the form gains or loses unsaved changes (edit sheets ask before discarding them). */
+  onDirtyChange?: (dirty: boolean) => void;
 };
 
 export function ExpenseForm({
@@ -58,8 +67,12 @@ export function ExpenseForm({
   currentMemberId,
   expense,
   defaultItemId,
+  defaultAmount,
+  defaultDate,
+  defaultLabel,
   redirectTo,
   onDone,
+  onDirtyChange,
 }: Props) {
   const router = useRouter();
   const ids = useId();
@@ -83,6 +96,10 @@ export function ExpenseForm({
   const departed: FormMember[] = (expense?.participants ?? [])
     .filter((p) => !allIds.includes(p.memberId))
     .map((p) => ({ id: p.memberId, displayName: p.displayName, color: p.color }));
+  // A payer who has since left stays a choice on their own expense: without it no chip was
+  // selected, and once another was picked the real payer could not be put back.
+  const formerPayer = expense?.paidBy && !allIds.includes(expense.paidBy.id) ? expense.paidBy : null;
+  const payerChoices: (FormMember & { left?: boolean })[] = formerPayer ? [...members, { ...formerPayer, left: true }] : members;
 
   const today = useToday();
   const form = useForm<ExpenseInput>({
@@ -90,9 +107,9 @@ export function ExpenseForm({
     defaultValues: {
       itemId: expense?.itemId ?? defaultItemId ?? (items.length === 1 ? items[0].id : ""),
       paidByMemberId: expense?.paidByMemberId ?? currentMemberId,
-      amount: expense ? toInputValue(expense.amountMinor, currency) : "",
-      date: expense?.date ?? "",
-      label: expense?.label ?? "",
+      amount: expense ? toInputValue(expense.amountMinor, currency) : (defaultAmount ?? ""),
+      date: expense?.date ?? defaultDate ?? "",
+      label: expense?.label ?? defaultLabel ?? "",
       note: expense?.note ?? "",
     },
   });
@@ -123,6 +140,9 @@ export function ExpenseForm({
   const selectedItem = items.find((i) => i.id === itemId);
   const previewMinor = toMinor(amount ?? "", currency);
 
+  /** Set once a save succeeded and the page is moving on: keeps the button busy until it has gone. */
+  const [leaving, setLeaving] = useState(false);
+
   async function submit(values: ExpenseInput, stay: boolean) {
     setServerError(null);
     // Everyone → send nothing, so the expense stays "the whole household". On an
@@ -130,7 +150,7 @@ export function ExpenseForm({
     // active members, which the server stores as "the whole household" again.
     const participantMemberIds = !everyone ? forWhom : isEdit && !wasEveryone ? allIds : undefined;
     const payload: ExpenseInput = { ...values, participantMemberIds };
-    const res = isEdit ? await updateExpense(expense.id, payload) : await createExpense(payload);
+    const res = isEdit ? await runAction(() => updateExpense(expense.id, payload)) : await runAction(() => createExpense(payload));
     if (!res.ok) {
       setServerError(res.error);
       for (const [field, msgs] of Object.entries(res.fieldErrors ?? {})) {
@@ -148,13 +168,22 @@ export function ExpenseForm({
       form.reset({ ...values, amount: "", label: "", note: "" });
       setShowNote(false);
       // After the reset has rendered: straight after it the field's ref isn't registered yet.
-      requestAnimationFrame(() => form.setFocus("amount"));
+      // Back to the top first, so the next amount isn't left half under the header or a toast.
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: 0 });
+        form.setFocus("amount");
+      });
       return;
     }
+    setLeaving(true);
     router.push(redirectTo ?? `/items/${values.itemId}`);
   }
 
-  const busy = form.formState.isSubmitting;
+  const busy = form.formState.isSubmitting || leaving;
+  const dirty = form.formState.isDirty;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   return (
     <form
@@ -171,7 +200,7 @@ export function ExpenseForm({
             <FieldLabel htmlFor="amount" className="sr-only">
               Amount
             </FieldLabel>
-            <div className="flex items-baseline gap-2 border-b-2 border-border pb-2 transition-colors focus-within:border-foreground">
+            <div className="flex items-baseline gap-2 border-b-2 border-input pb-2 transition-colors focus-within:border-foreground">
               <span className="text-3xl font-medium text-muted-foreground">{currencySymbol(currency)}</span>
               <input
                 id="amount"
@@ -186,7 +215,7 @@ export function ExpenseForm({
                 autoFocus={!isEdit}
                 placeholder="0"
                 aria-invalid={!!fieldState.error}
-                className="tnum min-w-0 flex-1 bg-transparent text-5xl font-semibold tracking-tight outline-none placeholder:text-muted-foreground/40"
+                className="tnum min-w-0 flex-1 bg-transparent text-5xl font-semibold tracking-tight placeholder:text-muted-foreground"
               />
             </div>
             {fieldState.error || previewMinor ? (
@@ -241,7 +270,7 @@ export function ExpenseForm({
                 <Link
                   href="/items/new?next=expense"
                   // `w-fit!`: the Field stretches direct children (`*:w-full`).
-                  className="w-fit! text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                  className="w-fit! text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center"
                 >
                   Not listed? Add an item
                 </Link>
@@ -267,7 +296,7 @@ export function ExpenseForm({
                     type="button"
                     onClick={() => form.setValue("label", active ? "" : s, { shouldDirty: true })}
                     className={cn(
-                      "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                      "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors touch:min-h-11 touch:px-3.5",
                       active ? "border-foreground bg-foreground text-background" : "border-border hover:bg-muted/60",
                     )}
                   >
@@ -293,9 +322,9 @@ export function ExpenseForm({
                   role="radiogroup"
                   aria-labelledby={`${ids}-payer`}
                   className="flex flex-wrap gap-2"
-                  onKeyDown={(e) => handleRadioGroupKeyDown(e, members.map((m) => m.id), field.value || undefined, field.onChange)}
+                  onKeyDown={(e) => handleRadioGroupKeyDown(e, payerChoices.map((m) => m.id), field.value || undefined, field.onChange)}
                 >
-                  {members.map((m, index) => {
+                  {payerChoices.map((m, index) => {
                     const selected = field.value === m.id;
                     return (
                       <button
@@ -303,15 +332,16 @@ export function ExpenseForm({
                         type="button"
                         role="radio"
                         aria-checked={selected}
-                        tabIndex={radioTabIndex(selected, index, members.some((x) => x.id === field.value))}
+                        tabIndex={radioTabIndex(selected, index, payerChoices.some((x) => x.id === field.value))}
                         onClick={() => field.onChange(m.id)}
                         className={cn(
-                          "inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition-all",
+                          "inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition-all touch:min-h-11 touch:pl-1.5",
                           selected ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted/60",
                         )}
                       >
                         <MemberAvatar name={m.displayName} color={m.color} size="sm" />
                         {m.id === currentMemberId ? "Me" : m.displayName}
+                        {m.left ? <span className="font-normal opacity-70"> (left)</span> : null}
                       </button>
                     );
                   })}
@@ -352,7 +382,7 @@ export function ExpenseForm({
                   aria-checked={on}
                   onClick={() => toggleFor(m.id)}
                   className={cn(
-                    "inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition-all",
+                    "inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition-all touch:min-h-11 touch:pl-1.5",
                     on ? "border-foreground bg-foreground text-background" : "border-border bg-card text-muted-foreground hover:bg-muted/60",
                   )}
                 >
@@ -382,7 +412,7 @@ export function ExpenseForm({
           <button
             type="button"
             onClick={() => setShowNote(true)}
-            className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center"
           >
             + Add a note
           </button>

@@ -1,7 +1,7 @@
 import type { MemberContext } from "@wepaid/core/application/context";
 import { badRequest, notFound } from "@wepaid/core/application/errors";
 import type { Repositories } from "@wepaid/core/application/ports/repositories";
-import type { PersonalContext } from "@wepaid/core/application/use-cases/personal";
+import { ledgerHousehold, ledgerTimeZone, type PersonalContext } from "@wepaid/core/application/use-cases/personal";
 import {
   budgetStatus,
   categorySpend,
@@ -12,7 +12,6 @@ import {
   currentMonthKey,
   isValidMonthKey,
   monthRange,
-  DEFAULT_TIME_ZONE,
   shiftMonthKey,
   startOfYearISO,
   todayISO,
@@ -94,7 +93,15 @@ export type DashboardSummary = {
   monthTotal: number;
   lastMonth: string;
   lastMonthTotal: number;
+  /** Frozen for /api/v1: this month (so far, if it is the current one) against the whole of last month. */
   monthDeltaPct: number | null;
+  /**
+   * Last month up to the same day of the month, when `month` is still in progress (clamped to last
+   * month's length); otherwise the whole of last month. A fair base for "so far" comparisons.
+   */
+  lastMonthToDateTotal: number;
+  /** This month against `lastMonthToDateTotal`, so the 8th is compared with the 8th, not with a whole month. */
+  monthToDateDeltaPct: number | null;
   yearTotal: number;
   allTimeTotal: number;
   expenseCount: number;
@@ -257,6 +264,8 @@ export type PersonalSummary = {
    */
   paidForHousehold: number;
   householdCurrency: string | null;
+  /** The zone "today" follows: the current household's, else the last one's, else the default. */
+  timeZone: string;
 };
 
 export function createSummaryUseCases(repos: Repositories) {
@@ -271,16 +280,21 @@ export function createSummaryUseCases(repos: Repositories) {
     const zone = ctx.household.timeZone;
     const month = resolveMonth(monthKey, now, zone);
     const today = todayISO(now, zone);
-    const [allMembers, periods, items, rows] = await Promise.all([
+    // Only the 12 months the chart draws (which include 1 January and last month); all-time figures
+    // are summed in the database. Loading every expense ever made a busy household slower each month.
+    const window = { from: monthRange(shiftMonthKey(month, -11)).from, to: monthRange(month).to };
+    const [allMembers, periods, items, rows, everything] = await Promise.all([
       repos.members.listAll(ctx.householdId),
       repos.members.listPeriods(ctx.householdId),
       repos.items.list(ctx.householdId, { includeArchived: true }),
-      repos.expenses.rows(ctx.householdId),
+      repos.expenses.rows(ctx.householdId, window),
+      repos.expenses.aggregate(ctx.householdId),
     ]);
     const lastMonth = shiftMonthKey(month, -1);
     const range = monthRange(month);
     const monthTotal = sumMinor(filterRange(rows, range));
     const lastMonthTotal = sumMinor(filterRange(rows, monthRange(lastMonth)));
+    const lastMonthToDateTotal = sumMinor(filterRange(rows, sameDaysOf(lastMonth, month, today)));
     const yearTotal = sumMinor(filterRange(rows, yearToMonth(month)));
     const itemById = new Map(items.map((i) => [i.id, i]));
     return {
@@ -294,9 +308,11 @@ export function createSummaryUseCases(repos: Repositories) {
         lastMonthTotal > 0
           ? Math.round(((monthTotal - lastMonthTotal) / lastMonthTotal) * 100)
           : null,
+      lastMonthToDateTotal,
+      monthToDateDeltaPct: lastMonthToDateTotal > 0 ? Math.round(((monthTotal - lastMonthToDateTotal) / lastMonthToDateTotal) * 100) : null,
       yearTotal,
-      allTimeTotal: sumMinor(rows),
-      expenseCount: rows.length,
+      allTimeTotal: everything.total,
+      expenseCount: everything.count,
       itemCount: items.length,
       topItems: rankItems(itemTotals(rows, range))
         .slice(0, 6)
@@ -318,14 +334,14 @@ export function createSummaryUseCases(repos: Repositories) {
 
   /** Every item with this-year / all-time totals, for the Items screen. */
   async function items(ctx: MemberContext): Promise<ItemsOverview> {
-    const [list, rows] = await Promise.all([
-      repos.items.list(ctx.householdId, { includeArchived: true }),
-      repos.expenses.rows(ctx.householdId),
-    ]);
     const now = new Date();
     const zone = ctx.household.timeZone;
-    const year = itemTotals(rows, { from: startOfYearISO(now, zone), to: todayISO(now, zone) });
-    const all = itemTotals(rows);
+    // Summed in the database: the Items screen needs totals, not rows.
+    const [list, year, all] = await Promise.all([
+      repos.items.list(ctx.householdId, { includeArchived: true }),
+      repos.expenses.itemTotals(ctx.householdId, { from: startOfYearISO(now, zone), to: todayISO(now, zone) }),
+      repos.expenses.itemTotals(ctx.householdId),
+    ]);
     const overview = list.map((item) => ({
       item,
       yearTotal: year.get(item.id)?.total ?? 0,
@@ -401,7 +417,7 @@ export function createSummaryUseCases(repos: Repositories) {
       repos.members.listAll(ctx.householdId),
       repos.members.listPeriods(ctx.householdId),
       repos.items.list(ctx.householdId, { includeArchived: true }),
-      repos.expenses.rows(ctx.householdId),
+      repos.expenses.rows(ctx.householdId, range), // only the range shown
     ]);
     const members = allMembers.filter((m) => !m.leftAt);
     const totals = peopleTotals(rows, allMembers, periods, ctx.household.createdAt, range);
@@ -460,9 +476,9 @@ export function createSummaryUseCases(repos: Repositories) {
     // current household's, else the most recent one's. That household's zone
     // also decides "today" (the default zone when you have never had one).
     const memberships = await repos.members.listByUser(ctx.userId);
-    const current = memberships.find((m) => !m.leftAt) ?? memberships.at(-1) ?? null;
+    const current = ledgerHousehold(memberships);
     const now = new Date();
-    const zone = current?.household.timeZone ?? DEFAULT_TIME_ZONE;
+    const zone = ledgerTimeZone(memberships, ctx.profile.timeZone);
     const month = resolveMonth(monthKey, now, zone);
     const today = todayISO(now, zone);
     const range = monthRange(month);
@@ -508,6 +524,19 @@ export function createSummaryUseCases(repos: Repositories) {
       series: monthlySeries(rows, 12, month),
       paidForHousehold: sumMinor(paidInHouseholds.map((a) => ({ amountMinor: a.total }))),
       householdCurrency,
+      timeZone: zone,
     };
   }
+}
+
+/**
+ * `previous` month's days that match the part of `month` already lived: up to today's day of the
+ * month (clamped to `previous`'s length) while `month` is in progress, or all of it once it is over.
+ */
+function sameDaysOf(previous: string, month: string, today: string) {
+  const full = monthRange(previous);
+  if (!today.startsWith(month)) return full;
+  const day = today.slice(8, 10);
+  const to = `${previous}-${day}` < full.to ? `${previous}-${day}` : full.to;
+  return { from: full.from, to };
 }

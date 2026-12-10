@@ -14,6 +14,7 @@
   |---|---|---|
   | 400 | `validation_error` | bad input; `fieldErrors` maps field → messages |
   | 400 | `invalid_json` | body wasn't JSON |
+  | 400 | `invalid_url` | the path's percent-encoding is broken (e.g. `%E0%A4` on its own) |
   | 401 | `unauthenticated` | missing/invalid token or session |
   | 403 | `no_household` | endpoint needs a household; join or create one first |
   | 403 | `forbidden` | owner-only action |
@@ -27,7 +28,7 @@
   - Indian or western comma grouping (`"1,50,000"`, `"150,000.50"`);
   - a decimal comma (`"12,50"` = 12.50). This is unambiguous because grouping commas are always followed by exactly three digits.
 
-  One currency mark before or after the number is fine (`"₹1,500"`). Anything else is a `validation_error` and is never silently reinterpreted: `"1e3"`, `"12abc34"`, `"10/2"`, or more decimals than the currency has. The maximum is **1e11 minor units** (₹100 crore / $1bn / ¥100bn). For optional money (budgets, purchase prices), send blank or `null` for "none"; `"0"` is rejected. Never send floats.
+  One mark of the ledger's own currency before or after the number is fine (`"₹1,500"`; `$` for any dollar currency); another currency's mark is a `validation_error` (`"€12"` on an INR expense is not ₹12). Euros may also be written the way the app shows them (`"1.234,56"`, `"45.000"`). Anything else is a `validation_error` and is never silently reinterpreted: `"1e3"`, `"12abc34"`, `"10/2"`, or more decimals than the currency has. The maximum is **1e11 minor units** (₹100 crore / $1bn / ¥100bn). For optional money (budgets, purchase prices), send blank or `null` for "none"; `"0"` is rejected. Never send floats.
 - **Dates**: `YYYY-MM-DD` strings.
   - Expense, personal-expense, shared-expense and settlement dates must fall between `2000-01-01` and tomorrow on the server's calendar; the extra day absorbs time zones.
   - Item purchase dates can go back to `1950-01-01`.
@@ -79,6 +80,13 @@ GET /api/v1/me
 ```
 If `membership` is `null`, show onboarding (create or join). The personal ledger works regardless.
 
+### Deleting the account
+
+```http
+DELETE /api/v1/me   { confirmEmail }   → 204   (400 if confirmEmail isn't the account's email; 409 for an owner who still has members)
+```
+Typing the account's email is the confirmation. What goes: the personal ledger, friendships and requests, sign-in methods and every session (the bearer token stops working), and the name and email, replaced by "Former member" and a tombstone address. What other people keep, under "Former member": household expenses this person paid, shared expenses, settlements and group membership, so nobody else's totals or balances move. A household nobody else was ever in is deleted with everything in it; otherwise the person leaves it first, by the same rules as `POST /household/leave`.
+
 This is the only call an app needs on launch. It tells you who is signed in (a `401` means the stored token is dead, so show sign-in), whether to show onboarding, and the household's currency and time zone for formatting. Reference data (currencies, time zones, categories, emoji) ships in `@wepaid/core/domain/constants`; `/meta` serves the same for clients that can't import it.
 
 ## Household
@@ -96,7 +104,7 @@ POST   /api/v1/household/leave                    → 204  (owner must transfer 
                                                    last member out → 200 { inviteCode }: the code rotates, and this is the way back in
 GET    /api/v1/household/members?includeFormer=1  → [{ id, displayName, color, role, joinedAt, leftAt, isMe }]
 GET    /api/v1/household/members/me               → your member row
-PATCH  /api/v1/household/members/me               { displayName, color:"#rrggbb" }
+PATCH  /api/v1/household/members/me               { displayName, color:"#rrggbb" }   (color: one of MEMBER_COLORS, or the one you already have)
 DELETE /api/v1/household/members/:id              owner only → 204 (soft; history kept; the invite code rotates)
 POST   /api/v1/household/members/:id/transfer-ownership   owner only → 204 (409 if you are no longer the owner)
 PATCH  /api/v1/household/members/:id/member-since  { memberSince: "YYYY-MM-DD" }  owner only → 204
@@ -109,7 +117,7 @@ PATCH  /api/v1/household/members/:id/member-since  { memberSince: "YYYY-MM-DD" }
 
 **Currency.** Changing it relabels amounts; it does not convert them. That's why switching between currencies with different decimal places is refused once amounts exist: every figure would change 100×.
 
-**Time zone.** `household.timeZone` is an IANA zone (`"Asia/Kolkata"`, the default). It decides the household's "today": which month the summaries call current, where "this year" starts, and the start and end dates when someone joins or leaves. It does not depend on the server's clock, which may be UTC. Send the device's zone when creating a household (`Intl.DateTimeFormat().resolvedOptions().timeZone`). An unknown zone is a `validation_error`. The personal summary uses your household's zone, or the default without one.
+**Time zone.** `household.timeZone` is an IANA zone (`"Asia/Kolkata"`, the default). It decides the household's "today": which month the summaries call current, where "this year" starts, and the start and end dates when someone joins or leaves. It does not depend on the server's clock, which may be UTC. Send the device's zone when creating a household (`Intl.DateTimeFormat().resolvedOptions().timeZone`). An unknown zone is a `validation_error`. The personal summary uses your household's zone; after leaving, the zone of the last household you were in; with none, the default. It returns the zone it used as `timeZone`.
 
 ## Items (the shared things)
 
@@ -130,7 +138,7 @@ GET    /api/v1/items/:id/summary?month=YYYY-MM
 ## Household expenses
 
 ```http
-GET    /api/v1/expenses?item=&member=&month=YYYY-MM&label=&q=&limit=&offset=
+GET    /api/v1/expenses?item=&member=&month=YYYY-MM&year=YYYY&label=&q=&limit=&offset=
        → [{ id, itemId, paidByMemberId, amountMinor, date, label, note, createdByMemberId, createdAt, updatedAt,
             item: { id, name, emoji }, paidBy: { id, displayName, color },
             participants: [{ memberId, displayName, color }] }]   (newest first; X-Has-More)
@@ -162,7 +170,7 @@ Any active member can edit or delete any household expense (trust-based househol
 
 ```http
 GET /api/v1/summary?month=YYYY-MM
-→ { currency, month, today, monthTotal, lastMonth, lastMonthTotal, monthDeltaPct, yearTotal, allTimeTotal, expenseCount, itemCount,
+→ { currency, month, today, monthTotal, lastMonth, lastMonthTotal, monthDeltaPct, lastMonthToDateTotal, monthToDateDeltaPct, yearTotal, allTimeTotal, expenseCount, itemCount,
     topItems: [{ itemId, name, emoji, total, count, share }],
     people: { total, fairShare, prorated,
               members: [{ memberId, displayName, color, role, former, since, leftOn, paid, fairShare, delta, share, presence }] },
@@ -178,6 +186,8 @@ GET /api/v1/people?range=month|year|all
 `members` includes **former members** who paid or owed something in the range (`former: true`, `leftOn`). Members are listed in join order, active members first. A leaver keeps their share of everything from while they were a member, so nobody else's past share moves when someone leaves.
 
 `fairShare` is worked out **per expense, not per period**: every expense is split equally between the people it was for — its `participants` when some were recorded, otherwise everyone who was in the household that day. So someone who joined in December owes nothing toward March's insurance, and nobody owes a share of a meal they were not at. `presence` (the fraction of the period they were a member) is still reported for display. `delta = paid − fairShare`; positive means ahead. The deltas across the listed members always sum to zero. The top-level `fairShare` is the average share of the members involved in the period.
+
+`monthDeltaPct` compares `monthTotal` with the whole of last month, even while `month` is still running (kept as it was for existing clients). For a fair comparison use `monthToDateDeltaPct`, which compares it with `lastMonthToDateTotal`: last month up to the same day of the month while `month` is the current one (clamped to last month's length), otherwise the whole of last month. Both are `null` when their base is 0.
 
 `/items/:id/summary` takes the same `?month`, and `yearTotal` runs from 1 January to the end of that month. `ownership.since` is the earlier of the purchase date and the first expense.
 
@@ -206,6 +216,7 @@ GET    /api/v1/balances                   → { totals: [{ currency, owed, owe, 
 
 **Balances are kept per currency and never netted across currencies.** ₹100 and $100 are two debts, not zero.
 - Each `balances` entry is signed from your side: **positive means they owe you**, negative means you owe them. An empty list means you're square.
+- A group's balances (in `/friends` `groups[]` and `/groups/:id`) are net of anything the same two people settled or spent between them outside any group: if you owe someone ₹800 in a group and pay them ₹300 on their page, the group shows ₹500. The group never asks again for money already paid.
 - `totals` has one row per currency with anything outstanding. The top-level `currency` is only your default for new expenses.
 - `friend.email` is `null` unless they are your accepted friend.
 - The ledger works with **anyone you share history with**: a friend you've since removed, a former housemate, or someone a mutual friend put on the same dinner. `canShare: false` means you can see and settle the balance, but not add a new expense with them.
@@ -231,7 +242,7 @@ POST   /api/v1/shared   { groupId?, paidByUserId, amount, currency, date, label?
                           splitMode: "equal" | "exact",
                           participants: [{ userId, amount? }] }  → 201
 GET    /api/v1/shared/:id
-PATCH  /api/v1/shared/:id    same body — any participant may edit (the same rules as creating apply)
+PATCH  /api/v1/shared/:id    same body — any participant may edit (the same rules as creating apply); only whoever paid or created it may take others off it or change who paid (else 403), and a new payer must be able to share with everyone on it
 DELETE /api/v1/shared/:id    → 204
 ```
 
@@ -257,7 +268,7 @@ A settlement is an edge pointing the opposite way to an expense, so it pays a ba
 
 ```http
 GET    /api/v1/me/profile                 → { userId, currency, monthlyBudgetMinor }
-PATCH  /api/v1/me/profile                 { monthlyBudget?: "25000", currency }
+PATCH  /api/v1/me/profile                 { monthlyBudget?: "25000", currency, timeZone? }   monthlyBudget left out = unchanged; null or "" = no budget. timeZone: the device's IANA zone; "today" in the personal ledger follows it when you are in no household
        (409 when switching to a currency with a different number of decimals once personal expenses or budgets exist —
         amounts are relabelled, not converted)
 GET    /api/v1/me/categories?includeArchived=1
@@ -274,14 +285,14 @@ GET    /api/v1/me/labels                  → { [categoryId]: string[] }
 GET    /api/v1/me/summary?month=YYYY-MM
        → { currency, month, today, monthTotal, lastMonth, lastMonthTotal, allTimeCount,
            overall: BudgetStatus, categories: [{ id, name, emoji, isArchived, monthlyBudgetMinor, spent, count, status: BudgetStatus|null }],
-           series, paidForHousehold, householdCurrency }
+           series, paidForHousehold, householdCurrency, timeZone }
 ```
 
 `BudgetStatus = { budget, spent, remaining, ratio, daysInMonth, daysElapsed, daysLeft, perDayLeft, projected, pace: "under"|"watch"|"over" }`.
 
 ## Health
 
-`GET /api/health` → `{ ok: true }` (503 if the database is unreachable). Use for Docker `HEALTHCHECK` and uptime monitors.
+`GET /api/health` → `{ ok, database, schema, config }`: 200 when the database answers, every migration this build expects is applied and the required settings (`BETTER_AUTH_SECRET`) are present; 503 otherwise, with the failing part `false`. Use for Docker `HEALTHCHECK` and uptime monitors.
 
 ## Versioning
 

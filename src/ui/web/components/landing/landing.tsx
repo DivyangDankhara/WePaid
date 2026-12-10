@@ -116,10 +116,10 @@ export function Landing() {
         style={{ paddingTop: "var(--safe-top)" }}
       >
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:px-8">
-          <Link href="/" aria-label="WePaid home">
+          <Link href="/" aria-label="WePaid home" className="touch:inline-flex touch:min-h-11 touch:items-center">
             <Logo />
           </Link>
-          <nav className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
+          <nav aria-label="Primary" className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
             <a href="#answers" className="hover:text-foreground touch:inline-flex touch:min-h-11 touch:items-center">What it answers</a>
             <a href="#how" className="hover:text-foreground touch:inline-flex touch:min-h-11 touch:items-center">How it works</a>
             <a href="#friends" className="hover:text-foreground touch:inline-flex touch:min-h-11 touch:items-center">Friends</a>
@@ -146,7 +146,7 @@ export function Landing() {
                 "radial-gradient(56rem 26rem at 78% -8%, var(--brand-soft), transparent 70%), radial-gradient(36rem 18rem at 8% 12%, color-mix(in oklch, var(--brand-soft) 55%, transparent), transparent 70%)",
             }}
           />
-          <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 pt-14 pb-20 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:pt-24 lg:pb-28">
+          <div className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-12 px-5 pt-14 pb-20 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:pt-24 lg:pb-28">
             <div className="max-w-xl">
               <span className="inline-flex items-center gap-2 rounded-full border bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground">
                 <span className="size-1.5 rounded-full bg-brand" /> The household ledger where things come first
@@ -183,7 +183,7 @@ export function Landing() {
         <section id="answers" className="border-y bg-muted/30">
           <div className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
             <div className="max-w-2xl">
-              <p className="text-sm font-medium text-brand">What it answers</p>
+              <p className="text-sm font-medium text-brand-ink">What it answers</p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
                 Three questions every household asks. Nobody could answer them — until now.
               </h2>
@@ -192,7 +192,7 @@ export function Landing() {
                 actually think about it.
               </p>
             </div>
-            <ol className="mt-12 grid gap-6 lg:grid-cols-3">
+            <ol className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-3">
               {QUESTIONS.map(({ q, a, preview: Preview }, i) => (
                 <li key={q} className="flex flex-col gap-4">
                   <div>
@@ -210,11 +210,11 @@ export function Landing() {
         {/* How it works */}
         <section id="how" className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
           <div className="max-w-2xl">
-            <p className="text-sm font-medium text-brand">How it works</p>
+            <p className="text-sm font-medium text-brand-ink">How it works</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Three taps at the pump. Real answers at the end of the month.</h2>
             <p className="mt-3 text-muted-foreground">Setting up takes two minutes; recording spend takes less than the UPI payment did.</p>
           </div>
-          <ol className="mt-12 grid gap-10 lg:grid-cols-3 lg:gap-8">
+          <ol className="mt-12 grid grid-cols-1 gap-10 lg:grid-cols-3 lg:gap-8">
             <li className="flex flex-col gap-4">
               <StepBadge n={1} />
               <h3 className="text-lg font-semibold tracking-tight">Add the things you share</h3>
@@ -266,9 +266,9 @@ export function Landing() {
 
         {/* Personal ledger */}
         <section className="border-y bg-muted/30">
-          <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:py-28">
+          <div className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:py-28">
             <div className="max-w-xl">
-              <p className="text-sm font-medium text-brand">And your own money</p>
+              <p className="text-sm font-medium text-brand-ink">And your own money</p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Your own spending, privately. Beside the shared one.</h2>
               <p className="mt-3 text-muted-foreground">
                 Coffee, commute, subscriptions — every member gets a personal ledger nobody else in the house can see. Categories, monthly budgets,
@@ -297,9 +297,9 @@ export function Landing() {
         </section>
 
         {/* Friends ledger */}
-        <section id="friends" className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:py-28">
+        <section id="friends" className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:py-28">
           <div className="max-w-xl lg:order-2">
-            <p className="text-sm font-medium text-brand">And the money between friends</p>
+            <p className="text-sm font-medium text-brand-ink">And the money between friends</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Trips and dinners: split, then settled.</h2>
             <p className="mt-3 text-muted-foreground">
               Outside the house, money works the other way — someone pays, everyone owes, and you square up. So friends get their own
@@ -330,10 +330,10 @@ export function Landing() {
         {/* Details */}
         <section className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
           <div className="max-w-2xl">
-            <p className="text-sm font-medium text-brand">The details</p>
+            <p className="text-sm font-medium text-brand-ink">The details</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Small on purpose. Built for one household at a time.</h2>
           </div>
-          <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {DETAILS.map(({ icon: Icon, title, body }) => (
               <li key={title} className="flex flex-col gap-3 rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
                 <span className="inline-flex size-9 items-center justify-center rounded-lg bg-brand-soft text-brand">
@@ -350,7 +350,7 @@ export function Landing() {
         <section id="compare" className="border-y bg-muted/30">
           <div className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
             <div className="max-w-2xl">
-              <p className="text-sm font-medium text-brand">Why not just split?</p>
+              <p className="text-sm font-medium text-brand-ink">Why not just split?</p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Splitting apps model debts. A home has things.</h2>
               <p className="mt-3 text-muted-foreground">
                 Splitwise-style apps are right for a trip: people owe people, then everyone settles. A household is different — the money goes
@@ -358,11 +358,29 @@ export function Landing() {
                 WePaid has a friends ledger that splits and settles — kept out of the house’s numbers.
               </p>
             </div>
-            <div className="mt-10 overflow-x-auto rounded-2xl bg-background ring-1 ring-foreground/10">
-              <table className="w-full min-w-[40rem] text-sm">
+            {/* Phones: one card per row, WePaid's answer first, so it is never the column pushed off-screen. */}
+            <ul className="mt-10 flex flex-col gap-3 sm:hidden">
+              {COMPARE.map((r) => (
+                <li key={r.row} className="rounded-2xl bg-background p-4 text-sm ring-1 ring-foreground/10">
+                  <div className="font-medium">{r.row}</div>
+                  <div className="mt-2 flex gap-2">
+                    <span className="w-24 shrink-0 font-medium">WePaid</span>
+                    <span>{r.wepaid}</span>
+                  </div>
+                  <div className="mt-1 flex gap-2 text-muted-foreground">
+                    <span className="w-24 shrink-0">Splitting apps</span>
+                    <span>{r.split}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-10 hidden rounded-2xl bg-background ring-1 ring-foreground/10 sm:block">
+              <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-3 font-medium" />
+                    <th className="px-4 py-3 font-medium">
+                      <span className="sr-only">Question</span>
+                    </th>
                     <th className="px-4 py-3 font-medium">Splitting apps</th>
                     <th className="px-4 py-3 font-medium text-foreground">
                       <span className="inline-flex items-center gap-2">
@@ -386,9 +404,9 @@ export function Landing() {
         </section>
 
         {/* FAQ */}
-        <section id="faq" className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_2fr] lg:py-28">
+        <section id="faq" className="mx-auto grid grid-cols-1 w-full max-w-6xl gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_2fr] lg:py-28">
           <div>
-            <p className="text-sm font-medium text-brand">FAQ</p>
+            <p className="text-sm font-medium text-brand-ink">FAQ</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Questions</h2>
           </div>
           <dl className="divide-y">
@@ -437,7 +455,7 @@ export function Landing() {
         <div className="mx-auto flex w-full max-w-6xl flex-col items-start justify-between gap-4 px-5 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:px-8">
           <Logo />
           <p>Every shared thing. Every rupee. Everyone who paid.</p>
-          <nav className="flex gap-5">
+          <nav aria-label="Footer" className="flex gap-5">
             <Link href="/login" className="hover:text-foreground touch:inline-flex touch:min-h-11 touch:items-center">Sign in</Link>
             <Link href="/signup" className="hover:text-foreground touch:inline-flex touch:min-h-11 touch:items-center">Create account</Link>
           </nav>
@@ -448,5 +466,5 @@ export function Landing() {
 }
 
 function StepBadge({ n }: { n: number }) {
-  return <span className="inline-flex size-8 items-center justify-center rounded-full bg-brand text-sm font-semibold text-brand-foreground">{n}</span>;
+  return <span className="inline-flex size-8 items-center justify-center rounded-full bg-brand-soft text-sm font-semibold text-foreground">{n}</span>;
 }

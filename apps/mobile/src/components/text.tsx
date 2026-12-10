@@ -18,7 +18,7 @@ export function AppText({ variant = 'body', tone, numeric, style, ...rest }: App
   const color = {
     default: theme.foreground,
     muted: theme.mutedForeground,
-    brand: theme.brand,
+    brand: theme.brandText,
     positive: theme.positive,
     negative: theme.negative,
     destructive: theme.destructive,

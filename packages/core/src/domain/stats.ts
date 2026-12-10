@@ -212,7 +212,7 @@ function dayNumber(iso: string) {
 const periodsOf = (m: MemberPresence): PresencePeriod[] => m.periods ?? [{ from: m.joined ?? null, to: m.left ?? null }];
 
 /** Was this member in the household on this date? The day they left still counts. */
-function presentOn(m: MemberPresence, date: string): boolean {
+export function presentOn(m: MemberPresence, date: string): boolean {
   return periodsOf(m).some((p) => (!p.from || date >= p.from) && (!p.to || date <= p.to));
 }
 
