@@ -46,10 +46,18 @@ describe("migrations keep existing data", () => {
       "insert into shared_expenses (id, group_id, paid_by_user_id, amount_minor, currency, date, split_mode, created_by_user_id, created_at, updated_at) values ('e1','g1','u1',1000,'INR','2026-09-01','equal','u1',0,0)",
     );
     await run("insert into shared_expense_shares (expense_id, user_id, share_minor) values ('e1','u1',500), ('e1','u2',500)");
-    const tables = ["friend_groups", "friend_group_members", "shared_expenses", "shared_expense_shares"];
+    // A member on the old orange (#eb6834), which 0010 moves to the burnt orange.
+    await run("insert into households (id, name, currency, time_zone, invite_code, created_at) values ('h1','Home','INR','Asia/Kolkata','ABCD2345',0)");
+    await run("insert into members (id, household_id, user_id, role, display_name, color, joined_at) values ('m1','h1','u1','owner','A','#EB6834',0), ('m2','h1','u2','member','B','#2a78d6',0)");
+    const tables = ["friend_groups", "friend_group_members", "shared_expenses", "shared_expense_shares", "members"];
     const before = await Promise.all(tables.map(count));
 
     await migrate(db, { migrationsFolder: FULL });
+
+    expect(await rows("select id, color from members order by id")).toEqual([
+      { id: "m1", color: "#b9480f" },
+      { id: "m2", color: "#2a78d6" },
+    ]);
 
     expect(await Promise.all(tables.map(count))).toEqual(before);
     expect(await rows("PRAGMA foreign_key_check")).toEqual([]);

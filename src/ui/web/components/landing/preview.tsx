@@ -14,7 +14,7 @@ import { Badge } from "@/ui/web/components/ui/badge";
 const CUR = "INR";
 
 const MEMBERS = {
-  sam: { name: "Sam", color: "#eb6834" },
+  sam: { name: "Sam", color: "#b9480f" },
   you: { name: "Alex", label: "You", color: "#2a78d6" },
   priya: { name: "Priya", color: "#1baf7a" },
 } as const;

@@ -516,7 +516,7 @@ function MemberSinceEditor({ member }: { member: SettingsMember }) {
 /** What a screen reader says for each avatar colour (not "hash two a seven eight d six"). */
 const COLOR_NAMES: Record<string, string> = {
   "#2a78d6": "Blue",
-  "#eb6834": "Orange",
+  "#b9480f": "Burnt orange",
   "#1baf7a": "Aqua",
   "#eda100": "Yellow",
   "#e87ba4": "Pink",

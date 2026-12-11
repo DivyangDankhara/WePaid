@@ -45,10 +45,12 @@ export type MemberRole = (typeof MEMBER_ROLES)[number];
 /**
  * Member identity colours. This is a validated categorical palette (adjacent-pair
  * CVD-safe, light surface) — keep the order, do not "improve" individual hues.
+ * The one deliberate change: the orange was #eb6834, almost the brand orange (#ef6c22, ΔE 4), so it
+ * became a burnt orange (ΔE 15 from both the brand and the red). Migration 0010 moved existing members.
  */
 export const MEMBER_COLORS = [
   "#2a78d6", // blue
-  "#eb6834", // orange
+  "#b9480f", // burnt orange
   "#1baf7a", // aqua
   "#eda100", // yellow
   "#e87ba4", // magenta
