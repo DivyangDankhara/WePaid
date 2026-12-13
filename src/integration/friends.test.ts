@@ -158,6 +158,23 @@ describe("friend requests", () => {
     expect(await app.friends.listFriends(alex)).toEqual([]);
   });
 
+  it("a sent request shows the email, not the other person's account name, until they accept", async () => {
+    await app.friends.requestFriend(alex, { email: priya.user.email });
+
+    const { outgoing } = await app.friends.overview(alex);
+    expect(outgoing).toHaveLength(1);
+    expect(outgoing[0].user).toMatchObject({ userId: priya.userId, name: priya.user.email, email: priya.user.email });
+    expect(JSON.stringify(outgoing)).not.toContain("Priya");
+
+    // The person who received it still sees who asked.
+    const { incoming } = await app.friends.overview(priya);
+    expect(incoming[0].user).toMatchObject({ userId: alex.userId, name: "Alex" });
+
+    // Once accepted, the name is theirs to see.
+    await app.friends.respondToRequest(priya, incoming[0].friendshipId, true);
+    expect((await app.friends.listFriends(alex))[0].name).toBe("Priya");
+  });
+
   it("after a decline, the sender can't ask again for 30 days, but the other person can ask them", async () => {
     await app.friends.requestFriend(alex, { email: priya.user.email });
     const [req] = await drizzleRepositories.friends.listIncomingRequests(priya.userId);

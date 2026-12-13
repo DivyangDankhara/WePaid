@@ -422,7 +422,9 @@ async function pendingRequests(userId: string, direction: "incoming" | "outgoing
 
   return rows.map((r) => ({
     friendshipId: r.friendshipId,
-    user: { userId: r.otherId, name: r.name, email: r.email, color: colorFor(r.otherId) },
+    // A request you sent shows the email you typed, not their account name: until they accept, a
+    // request must not tell you who is behind an address. Requests you received keep the sender's name.
+    user: { userId: r.otherId, name: direction === "outgoing" ? r.email : r.name, email: r.email, color: colorFor(r.otherId) },
     createdAt: r.createdAt,
   }));
 }
