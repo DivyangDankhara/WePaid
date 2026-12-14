@@ -306,7 +306,7 @@ export function SharedExpenseForm({
                   disabled={isMe}
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition-colors touch:min-h-11 touch:pl-1.5",
-                    on ? "border-foreground bg-foreground text-background" : "border-border hover:bg-muted",
+                    on ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted",
                     isMe && "cursor-default",
                   )}
                 >

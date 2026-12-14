@@ -215,7 +215,7 @@ export function AddExpensePreview({ className }: { className?: string }) {
             key={c.name}
             className={cn(
               "flex flex-col items-center gap-1 rounded-lg border p-1.5 text-xs font-medium",
-              c.on ? "border-foreground bg-foreground text-background" : "border-border bg-card",
+              c.on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card",
             )}
           >
             <span className="text-lg leading-none">{c.emoji}</span>
@@ -229,7 +229,7 @@ export function AddExpensePreview({ className }: { className?: string }) {
             key={l}
             className={cn(
               "rounded-full border px-2 py-0.5 text-xs font-medium",
-              i === 0 ? "border-foreground bg-foreground text-background" : "border-border",
+              i === 0 ? "border-primary bg-primary text-primary-foreground" : "border-border",
             )}
           >
             {l}
@@ -242,7 +242,7 @@ export function AddExpensePreview({ className }: { className?: string }) {
             key={m.name}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-full border py-0.5 pr-2 pl-0.5 text-xs font-medium",
-              i === 0 && "border-foreground bg-foreground text-background",
+              i === 0 && "border-primary bg-primary text-primary-foreground",
             )}
           >
             <MemberAvatar name={m.name} color={m.color} size="xs" /> {i === 0 ? "Me" : m.name}

@@ -15,8 +15,8 @@ export default function OpenGraphImage() {
           flexDirection: "column",
           justifyContent: "space-between",
           padding: 72,
-          background: "linear-gradient(135deg, #ffffff 0%, #fff3ec 100%)",
-          color: "#111111",
+          background: "#631c50",
+          color: "#ffffff",
           fontFamily: "sans-serif",
         }}
       >
@@ -26,13 +26,13 @@ export default function OpenGraphImage() {
               width: 64,
               height: 64,
               borderRadius: 16,
-              background: "#ef6c22",
+              background: "#ffffff",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <svg width="44" height="44" viewBox="0 0 32 32" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+            <svg width="44" height="44" viewBox="0 0 32 32" fill="none" stroke="#7b2564" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
               <path d="M5 15.5 16 6.5l11 9" />
               <path d="m10.5 20.5 4.5 4.5 8-8" />
             </svg>
@@ -43,7 +43,7 @@ export default function OpenGraphImage() {
           <div style={{ fontSize: 68, fontWeight: 600, letterSpacing: -2, lineHeight: 1.05, maxWidth: 1000 }}>
             Who paid for the car this year?
           </div>
-          <div style={{ fontSize: 28, color: "#52514e" }}>Household spending by the things you share — plus your own budget, and friends.</div>
+          <div style={{ fontSize: 28, color: "#ebcee0" }}>Household spending by the things you share — plus your own budget, and friends.</div>
         </div>
       </div>
     ),

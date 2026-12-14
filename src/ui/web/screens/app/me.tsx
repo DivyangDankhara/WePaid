@@ -6,7 +6,7 @@ import { ItemEmoji } from "@/ui/web/components/app/item-emoji";
 import { Money } from "@/ui/web/components/app/money";
 import { MonthlyChart } from "@/ui/web/components/app/monthly-chart";
 import { SectionCard } from "@/ui/web/components/app/section-card";
-import { StatTile } from "@/ui/web/components/app/stat-tile";
+import { KhataCover } from "@/ui/web/components/app/khata-cover";
 import { BudgetMeter, PaceLabel } from "@/ui/web/components/personal/budget-meter";
 import { PersonalExpenseList } from "@/ui/web/components/personal/personal-expense-list";
 import { Badge } from "@/ui/web/components/ui/badge";
@@ -44,60 +44,57 @@ export default async function PersonalDashboardPage() {
 
   return (
     <div className="flex flex-col gap-6 py-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="text-sm text-muted-foreground">Your spending · {formatMonthLong(thisMonth)}</div>
-          <h1 className="tnum mt-0.5 text-4xl font-semibold tracking-tight sm:text-5xl">
-            <span className="sr-only">Your spending in {formatMonthLong(thisMonth)}: </span>
-            {formatMoney(monthTotal, currency, { round: true })}
-          </h1>
-          {overall.budget ? (
-            <div className="mt-3 max-w-md">
-              <BudgetMeter status={overall} currency={currency} label="Monthly budget" />
-              <div className="mt-1.5 flex flex-col items-start gap-1.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                <span className="text-muted-foreground">{budgetHint}</span>
-                <Badge variant={overall.pace === "over" ? "destructive" : "outline"} className="shrink-0">
-                  <PaceLabel status={overall} className="font-normal text-inherit" /> · {Math.round(overall.ratio * 100)}% of {formatMoney(overall.budget, currency)}
-                </Badge>
-              </div>
-            </div>
+      {/* Never in a household: nothing paid for one, so no household figures. After leaving, only while the
+          month still has something paid for it, and named as the household you left. */}
+      <KhataCover
+        title={`Your spending in ${formatMonthLong(thisMonth)}`}
+        top={<p className="text-sm font-medium">{formatMonthLong(thisMonth)}, just yours</p>}
+        amount={formatMoney(monthTotal, currency, { round: true })}
+        line={
+          overall.budget ? (
+            budgetHint
           ) : (
-            <p className="mt-1 text-sm text-muted-foreground">
+            <>
               No monthly budget yet.{" "}
-              <Link href="/me/categories" className="underline underline-offset-4 hover:text-foreground">
+              <Link href="/me/categories" className="font-medium text-cover-foreground underline underline-offset-4">
                 Set one
               </Link>{" "}
               to see what you can still spend.
-            </p>
-          )}
-        </div>
-      </div>
+            </>
+          )
+        }
+        stats={[
+          { label: "Last month", value: formatMoney(lastMonthTotal, currency, { round: true }), hint: formatMonth(lastMonth) },
+          ...(householdCurrency !== null && !(s.householdLeft && paidForHousehold === 0)
+            ? [
+                {
+                  label: s.householdLeft ? `Paid for ${s.householdName ?? "your old household"}` : "Paid for the household",
+                  value: formatMoney(paidForHousehold, householdCurrency, { round: true }),
+                  hint: s.householdLeft ? "you have left it" : "shared things",
+                },
+                {
+                  label: "Total out of pocket",
+                  value: sameCurrency ? formatMoney(monthTotal + paidForHousehold, currency, { round: true }) : "—",
+                  hint: sameCurrency ? "personal and household" : "ledgers use different currencies",
+                },
+              ]
+            : []),
+        ]}
+      />
 
-      {/* Never in a household: nothing paid for one, so no household tiles. After leaving, only while the
-          month still has something paid for it, and named as the household you left. Without them a lone
-          "Last month" tile in a three-column grid looked broken: it becomes a line instead. */}
-      {householdCurrency !== null && !(s.householdLeft && paidForHousehold === 0) ? (
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <StatTile label="Last month" value={formatMoney(lastMonthTotal, currency, { round: true })} hint={formatMonth(lastMonth)} />
-          <>
-            <StatTile
-              label={s.householdLeft ? `Paid for ${s.householdName ?? "your old household"}` : "Paid for the household"}
-              value={formatMoney(paidForHousehold, householdCurrency, { round: true })}
-              hint={s.householdLeft ? `${formatMonth(thisMonth)} · you have left it` : `${formatMonth(thisMonth)} · shared things`}
-            />
-            <StatTile
-              label="Total out of pocket"
-              value={sameCurrency ? formatMoney(monthTotal + paidForHousehold, currency, { round: true }) : "—"}
-              hint={sameCurrency ? "personal + household this month" : "ledgers use different currencies"}
-              wideOnPhone
-            />
-          </>
-      </div>
-      ) : (
-        <p className="-mt-2 text-sm text-muted-foreground">
-          Last month ({formatMonth(lastMonth)}): <span className="tnum font-medium text-foreground">{formatMoney(lastMonthTotal, currency, { round: true })}</span>
-        </p>
-      )}
+      {overall.budget ? (
+        <section aria-labelledby="budget-title" className="flex flex-col gap-2 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="budget-title" className="text-base font-semibold">
+              Monthly budget
+            </h2>
+            <Badge variant={overall.pace === "over" ? "destructive" : "outline"} className="shrink-0">
+              <PaceLabel status={overall} className="font-normal text-inherit" /> · {Math.round(overall.ratio * 100)}% of {formatMoney(overall.budget, currency)}
+            </Badge>
+          </div>
+          <BudgetMeter status={overall} currency={currency} label="Monthly budget" />
+        </section>
+      ) : null}
 
       {!hasAny ? (
         <EmptyState

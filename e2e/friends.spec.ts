@@ -9,7 +9,7 @@ test("a shared expense is visible to its people and invisible to the household",
   const label = `E2E lunch ${Date.now()}`;
 
   await page.goto("/friends");
-  await expect(page.getByRole("heading", { name: /Shared with people/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Friends", level: 1 })).toBeVisible();
   await expect(page.getByText("You are owed")).toBeVisible();
   await expect(page.getByText("Rahul Nair").first()).toBeVisible();
 

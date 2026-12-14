@@ -4,54 +4,55 @@
  */
 export const Colors = {
   light: {
-    background: '#ffffff',
-    foreground: '#0a0a0a',
+    background: '#faf5f9',
+    foreground: '#21192a',
     card: '#ffffff',
-    muted: '#f5f5f5',
-    mutedForeground: '#696969',
-    border: '#e5e5e5',
-    input: '#8c8c8c',
-    primary: '#171717',
-    primaryForeground: '#fafafa',
-    brand: '#ef6c22',
-    brandSoft: '#ef6c2229',
-    // Ink on a brand fill (buttons): 6.4:1. White was 3.1:1, too faint for 14–17px labels.
-    brandForeground: '#0a0a0a',
-    // Brand-coloured text and tints (links, Show/Hide, tabs, header back): 5.2:1 on white.
-    brandText: '#bd4600',
-    // The logo's mark on its orange tile: large and decorative, so it stays white.
+    muted: '#f3edf2',
+    mutedForeground: '#675b70',
+    border: '#e5dce4',
+    input: '#938397',
+    primary: '#7b2564',
+    primaryForeground: '#ffffff',
+    // Jamun, the brand: buttons, the selected chip's edge, the logo tile.
+    brand: '#9b357f',
+    brandSoft: '#9b357f1c',
+    // Ink on a brand fill (buttons): white is 6.6:1.
+    brandForeground: '#ffffff',
+    // Brand-coloured text and tints (links, Show/Hide, tabs, header back): 8.5:1 on white.
+    brandText: '#84266c',
+    // The logo's mark on its jamun tile.
     brandMark: '#ffffff',
-    positive: '#007f43',
-    negative: '#cc272e',
-    destructive: '#d00016',
+    positive: '#00774b',
+    negative: '#c51d28',
+    destructive: '#c50516',
   },
   dark: {
-    background: '#0a0a0a',
-    foreground: '#fafafa',
-    card: '#171717',
-    muted: '#262626',
-    mutedForeground: '#a1a1a1',
-    border: '#ffffff1a',
-    input: '#ffffff61',
-    primary: '#e5e5e5',
-    primaryForeground: '#171717',
-    brand: '#f98942',
-    brandSoft: '#f9894238',
-    brandForeground: '#161616',
-    brandText: '#f98942',
-    brandMark: '#161616',
-    positive: '#59c886',
-    negative: '#fd736d',
-    destructive: '#ff6467',
+    background: '#130b13',
+    foreground: '#f7f2f6',
+    card: '#1d131d',
+    muted: '#291f29',
+    mutedForeground: '#b2a6b5',
+    border: '#ffffff17',
+    input: '#ffffff66',
+    primary: '#eaa4d2',
+    primaryForeground: '#200f1f',
+    brand: '#d98dc9',
+    brandSoft: '#d98dc929',
+    brandForeground: '#200f1f',
+    brandText: '#eaa4d2',
+    brandMark: '#200f1f',
+    positive: '#5aca94',
+    negative: '#fc7a73',
+    destructive: '#ff6367',
   },
 } as const;
 
 export type Theme = { [K in keyof typeof Colors.light]: string };
 
-/** The warm panel behind the welcome slides and celebrations: the brand, lit from the top. */
+/** The khata cover behind the welcome slides and celebrations: jamun, lit from the top (as on the web). */
 export const HeroGradient = {
-  light: ['#f7934f', '#e5602c'],
-  dark: ['#c2521f', '#7c2d12'],
+  light: ['#7b2564', '#631c50'],
+  dark: ['#631c50', '#3d1031'],
 } as const;
 
 /** One soft shadow for anything that floats (cards on the hero, choice cards). */
