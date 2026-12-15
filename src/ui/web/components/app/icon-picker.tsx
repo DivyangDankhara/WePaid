@@ -47,7 +47,7 @@ export function IconPicker({
             className={cn(
               "inline-flex items-center justify-center rounded-lg leading-none transition-colors touch:size-11",
               size === "sm" ? "size-8 text-lg" : "size-9 text-xl",
-              selected ? "bg-foreground text-background" : "hover:bg-muted",
+              selected ? "bg-primary text-primary-foreground" : "hover:bg-muted",
             )}
           >
             {icon}

@@ -204,12 +204,12 @@ test("a new user joins via invite code; a wrong code is rejected", async ({ brow
   // Out of the household, their own money and friends are still theirs: onboarding leads there.
   await p2.getByRole("link", { name: "Your own money" }).click();
   await p2.waitForURL("**/me");
-  await expect(p2.getByText(/^Your spending · \S+ \d{4}$/)).toBeVisible();
+  await expect(p2.getByText(/^\S+ \d{4}, just yours$/)).toBeVisible();
   // They paid nothing for the household they left, so there is no tile for it (it would read "₹0").
   await expect(p2.getByText(/^Paid for /)).toHaveCount(0);
   await expect(p2.getByText("No household").first()).toBeVisible();
   await p2.goto("/friends");
-  await expect(p2.getByRole("heading", { name: "Shared with people, not the house" })).toBeVisible();
+  await expect(p2.getByRole("heading", { name: "Friends", level: 1 })).toBeVisible();
   await p2.goto("/profile");
   await expect(p2.getByText("You are not in a household right now")).toBeVisible();
   await expect(p2.getByRole("heading", { name: name })).toBeVisible();

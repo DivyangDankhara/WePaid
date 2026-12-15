@@ -175,7 +175,7 @@ export function ItemForm({
                       onClick={() => pickType(c)}
                       className={cn(
                         "flex flex-col items-start rounded-xl border p-3 text-left transition-all",
-                        selected ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted/60",
+                        selected ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted/60",
                       )}
                     >
                       <span className="text-sm font-medium">{meta.label}</span>

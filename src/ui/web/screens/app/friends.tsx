@@ -25,8 +25,8 @@ export default async function FriendsPage() {
       <SyncRequestBadge count={incoming.length} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="text-sm text-muted-foreground">Friends</div>
-          <h1 className="mt-0.5 text-2xl font-semibold tracking-tight">Shared with people, not the house</h1>
+          <h1 className="text-3xl leading-tight font-bold tracking-tight">Friends</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Shared with people, not the house.</p>
         </div>
         <Button variant="outline" render={<Link href="/friends/groups/new" />}>
           Add group
@@ -91,7 +91,7 @@ export default async function FriendsPage() {
 
           {outgoing.length > 0 ? (
             <div className="mt-4 border-t pt-3">
-              <div className="mb-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">Waiting to be accepted</div>
+              <div className="mb-1.5 text-xs font-semibold text-muted-foreground">Waiting to be accepted</div>
               <ul className="divide-y">
                 {outgoing.map((r) => (
                   <li key={r.friendshipId} className="flex items-center gap-3 py-2 first:pt-0 last:pb-0">

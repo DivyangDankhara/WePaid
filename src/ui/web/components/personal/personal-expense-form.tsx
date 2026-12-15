@@ -189,7 +189,7 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
                       onClick={() => field.onChange(c.id)}
                       className={cn(
                         "flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-all",
-                        on ? "border-foreground bg-foreground text-background shadow-sm" : "border-border bg-card hover:bg-muted/60",
+                        on ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card hover:bg-muted/60",
                         // Archived: a dashed edge and the word, not faded text.
                         c.isArchived && "border-dashed",
                       )}
@@ -223,7 +223,7 @@ export function PersonalExpenseForm({ categories, labelSuggestions, currency, ex
                     onClick={() => form.setValue("label", active ? "" : s, { shouldDirty: true })}
                     className={cn(
                       "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors touch:min-h-11 touch:px-3.5",
-                      active ? "border-foreground bg-foreground text-background" : "border-border hover:bg-muted/60",
+                      active ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted/60",
                     )}
                   >
                     {s}

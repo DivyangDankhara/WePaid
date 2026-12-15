@@ -140,45 +140,40 @@ export function Landing() {
 
       <main className="flex-1">
         {/* Hero — the question, and the sentence the product is named after */}
-        <section className="relative overflow-hidden">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[40rem]"
-            style={{
-              background:
-                "radial-gradient(56rem 26rem at 78% -8%, var(--brand-soft), transparent 70%), radial-gradient(36rem 18rem at 8% 12%, color-mix(in oklch, var(--brand-soft) 55%, transparent), transparent 70%)",
-            }}
-          />
+        {/* The khata cover, as in the app: a jamun band ruled like an account book's page. */}
+        <section className="khata-cover relative overflow-hidden [--khata-margin:0.5rem] sm:[--khata-margin:1rem]">
           <div className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-12 pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] pt-14 pb-20 sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))] lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:pt-24 lg:pb-28">
             <div className="max-w-xl">
-              <span className="inline-flex items-center gap-2 rounded-full border bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground">
-                <span className="size-1.5 rounded-full bg-brand" /> The household ledger where things come first
-              </span>
-              <h1 className="mt-5 text-4xl font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">
-                Who <span className="text-brand underline decoration-brand/40 decoration-4 underline-offset-[6px]">paid</span> for the car
-                this year?
+              <h1 className="text-5xl leading-[1.02] font-extrabold tracking-tight text-balance sm:text-6xl lg:text-7xl">
+                Who paid for the car this year?
               </h1>
-              <p className="mt-5 text-lg text-pretty text-muted-foreground">
+              <p className="mt-6 text-lg text-pretty text-cover-muted">
                 WePaid tags every household expense to a shared thing and the person who paid — the car, the kitchen, the geyser. Nothing
                 is split and nobody settles up: everyone just sees who paid for what. Answers the whole house can see.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Button size="lg" render={<Link href="/signup" />}>
+                {/* On the cover the buttons invert: white with jamun ink, and a white outline. */}
+                <Button size="lg" className="bg-cover-foreground text-cover hover:bg-cover-foreground/90" render={<Link href="/signup" />}>
                   Start your household <ArrowRightIcon data-icon="inline-end" />
                 </Button>
-                <Button size="lg" variant="outline" render={<Link href="/login" />}>
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="border-white/45 bg-transparent text-cover-foreground hover:bg-white/10 hover:text-cover-foreground dark:border-white/45 dark:bg-transparent dark:hover:bg-white/10"
+                  render={<Link href="/login" />}
+                >
                   Sign in
                 </Button>
               </div>
-              <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
+              <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-cover-muted">
                 {["Free to run yourself", "One file you control", "Installs on your phone"].map((t) => (
                   <li key={t} className="inline-flex items-center gap-1.5">
-                    <CheckIcon className="size-3.5 text-positive" /> {t}
+                    <CheckIcon className="size-3.5 text-cover-foreground" /> {t}
                   </li>
                 ))}
               </ul>
             </div>
-            <LedgerPreview className="lg:rotate-[-1deg] lg:transition-transform lg:hover:rotate-0" />
+            <LedgerPreview className="text-foreground shadow-2xl shadow-black/25" />
           </div>
         </section>
 
@@ -186,7 +181,6 @@ export function Landing() {
         <section id="answers" className="border-y bg-muted/30">
           <div className="mx-auto w-full max-w-6xl pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] py-20 sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))] lg:py-28">
             <div className="max-w-2xl">
-              <p className="text-sm font-medium text-brand-ink">What it answers</p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
                 Three questions every household asks. Nobody could answer them — until now.
               </h2>
@@ -195,25 +189,23 @@ export function Landing() {
                 actually think about it.
               </p>
             </div>
-            <ol className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-3">
-              {QUESTIONS.map(({ q, a, preview: Preview }, i) => (
+            <ul className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-3">
+              {QUESTIONS.map(({ q, a, preview: Preview }) => (
                 <li key={q} className="flex flex-col gap-4">
                   <div>
-                    <span className="text-xs font-medium text-muted-foreground">0{i + 1}</span>
-                    <h3 className="mt-1 text-xl font-semibold tracking-tight text-balance">{q}</h3>
+                    <h3 className="text-xl font-semibold tracking-tight text-balance">{q}</h3>
                     <p className="mt-2 text-sm text-muted-foreground">{a}</p>
                   </div>
                   <Preview className="mt-auto" />
                 </li>
               ))}
-            </ol>
+            </ul>
           </div>
         </section>
 
         {/* How it works */}
         <section id="how" className="mx-auto w-full max-w-6xl pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] py-20 sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))] lg:py-28">
           <div className="max-w-2xl">
-            <p className="text-sm font-medium text-brand-ink">How it works</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Three taps at the pump. Real answers at the end of the month.</h2>
             <p className="mt-3 text-muted-foreground">Setting up takes two minutes; recording spend takes less than the UPI payment did.</p>
           </div>
@@ -271,7 +263,6 @@ export function Landing() {
         <section className="border-y bg-muted/30">
           <div className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-12 pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] py-20 sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))] lg:grid-cols-2 lg:py-28">
             <div className="max-w-xl">
-              <p className="text-sm font-medium text-brand-ink">And your own money</p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Your own spending, privately. Beside the shared one.</h2>
               <p className="mt-3 text-muted-foreground">
                 Coffee, commute, subscriptions — every member gets a personal ledger nobody else in the house can see. Categories, monthly budgets,
@@ -302,7 +293,6 @@ export function Landing() {
         {/* Friends ledger */}
         <section id="friends" className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-12 pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] py-20 sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))] lg:grid-cols-2 lg:py-28">
           <div className="max-w-xl lg:order-2">
-            <p className="text-sm font-medium text-brand-ink">And the money between friends</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Trips and dinners: split, then settled.</h2>
             <p className="mt-3 text-muted-foreground">
               Outside the house, money works the other way — someone pays, everyone owes, and you square up. So friends get their own
@@ -333,7 +323,6 @@ export function Landing() {
         {/* Details */}
         <section className="mx-auto w-full max-w-6xl pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] py-20 sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))] lg:py-28">
           <div className="max-w-2xl">
-            <p className="text-sm font-medium text-brand-ink">The details</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Small on purpose. Built for one household at a time.</h2>
           </div>
           <ul className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -353,7 +342,6 @@ export function Landing() {
         <section id="compare" className="border-y bg-muted/30">
           <div className="mx-auto w-full max-w-6xl pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] py-20 sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))] lg:py-28">
             <div className="max-w-2xl">
-              <p className="text-sm font-medium text-brand-ink">Why not just split?</p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Splitting apps model debts. A home has things.</h2>
               <p className="mt-3 text-muted-foreground">
                 Splitwise-style apps are right for a trip: people owe people, then everyone settles. A household is different — the money goes
@@ -409,7 +397,6 @@ export function Landing() {
         {/* FAQ */}
         <section id="faq" className="mx-auto grid grid-cols-1 w-full max-w-6xl gap-10 pl-[max(1.25rem,var(--safe-left))] pr-[max(1.25rem,var(--safe-right))] py-20 sm:pl-[max(2rem,var(--safe-left))] sm:pr-[max(2rem,var(--safe-right))] lg:grid-cols-[1fr_2fr] lg:py-28">
           <div>
-            <p className="text-sm font-medium text-brand-ink">FAQ</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Questions</h2>
           </div>
           <dl className="divide-y">

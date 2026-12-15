@@ -116,7 +116,7 @@ function NavGroup({
   return (
     <div role="group" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : label}>
       {title ? (
-        <div id={titleId} className="px-3 pb-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        <div id={titleId} className="px-3 pb-1 text-xs font-semibold text-muted-foreground">
           {title}
         </div>
       ) : null}
@@ -132,7 +132,8 @@ function NavGroup({
                 aria-current={pathname === href ? "page" : active ? "true" : undefined}
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors touch:min-h-11",
-                  active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                  // The page you are on: a jamun-tinted row in jamun ink, with its icon filled in.
+                  active ? "bg-sidebar-accent font-semibold text-brand-ink" : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
                 )}
               >
                 <Icon className="size-4" />
@@ -199,7 +200,7 @@ function TabLink({
       }}
       className={cn(
         "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-2 text-xs leading-4 font-medium whitespace-nowrap",
-        active ? "text-foreground" : "text-muted-foreground",
+        active ? "font-semibold text-brand-ink" : "text-muted-foreground",
       )}
     >
       <span className="relative">
@@ -222,7 +223,7 @@ function MeIcon({ me, active }: { me: Me; active: boolean }) {
       aria-hidden
       className={cn(
         "inline-flex size-5 items-center justify-center rounded-full text-xs leading-none font-semibold",
-        active && "ring-2 ring-foreground ring-offset-2 ring-offset-background",
+        active && "ring-2 ring-primary ring-offset-2 ring-offset-card",
       )}
       style={{ backgroundColor: me.color, color: inkOn(me.color) }}
     >
@@ -264,7 +265,7 @@ export function BottomTabs({ friendRequests = 0, me, hasHousehold = true }: NavC
       // On a short (landscape) phone a form needs the room: the bar steps aside there, as the desktop
       // Add button does on form pages; the form's own Save row stays.
       className={cn(
-        "fixed inset-x-0 bottom-0 z-40 border-t bg-background/90 pr-(--safe-right) pb-(--safe-bottom) pl-(--safe-left) backdrop-blur supports-[backdrop-filter]:bg-background/75 lg:hidden",
+        "fixed inset-x-0 bottom-0 z-40 border-t bg-card/92 pr-(--safe-right) pb-(--safe-bottom) pl-(--safe-left) backdrop-blur supports-[backdrop-filter]:bg-card/80 lg:hidden",
         isFormPage(pathname) && "[@media(max-height:500px)]:hidden",
       )}
     >
@@ -307,7 +308,7 @@ export function SectionTabs() {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex min-h-9 items-center justify-center rounded-lg px-1 text-sm font-medium whitespace-nowrap transition-colors touch:min-h-11",
-                  active ? "bg-background text-foreground shadow-sm ring-1 ring-input" : "text-muted-foreground hover:text-foreground",
+                  active ? "bg-card font-semibold text-brand-ink ring-1 ring-input" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {link.label}

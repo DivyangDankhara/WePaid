@@ -286,7 +286,7 @@ export function ExpenseForm({
                       className={cn(
                         "flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-all",
                         selected
-                          ? "border-foreground bg-foreground text-background shadow-sm"
+                          ? "border-primary bg-primary text-primary-foreground shadow-sm"
                           : "border-border bg-card hover:bg-muted/60",
                       )}
                     >
@@ -340,7 +340,7 @@ export function ExpenseForm({
                     onClick={() => form.setValue("label", active ? "" : s, { shouldDirty: true })}
                     className={cn(
                       "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors touch:min-h-11 touch:px-3.5",
-                      active ? "border-foreground bg-foreground text-background" : "border-border hover:bg-muted/60",
+                      active ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted/60",
                     )}
                   >
                     {s}
@@ -379,7 +379,7 @@ export function ExpenseForm({
                         onClick={() => field.onChange(m.id)}
                         className={cn(
                           "inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition-all touch:min-h-11 touch:pl-1.5",
-                          selected ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted/60",
+                          selected ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted/60",
                         )}
                       >
                         <MemberAvatar name={m.displayName} color={m.color} size="sm" />
@@ -446,7 +446,7 @@ export function ExpenseForm({
                   onClick={() => toggleFor(m.id)}
                   className={cn(
                     "inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-medium transition-all touch:min-h-11 touch:pl-1.5",
-                    on ? "border-foreground bg-foreground text-background" : "border-border bg-card text-muted-foreground hover:bg-muted/60",
+                    on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:bg-muted/60",
                   )}
                 >
                   <MemberAvatar name={m.displayName} color={m.color} size="sm" />

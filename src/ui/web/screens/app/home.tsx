@@ -8,8 +8,8 @@ import { ItemEmoji } from "@/ui/web/components/app/item-emoji";
 import { MemberAvatar } from "@/ui/web/components/app/member-avatar";
 import { Money } from "@/ui/web/components/app/money";
 import { MonthlyChart } from "@/ui/web/components/app/monthly-chart";
+import { KhataCover, coverStepClass } from "@/ui/web/components/app/khata-cover";
 import { SectionCard } from "@/ui/web/components/app/section-card";
-import { StatTile } from "@/ui/web/components/app/stat-tile";
 import { ShareInvite } from "@/ui/web/components/settings/settings-forms";
 import { Button } from "@/ui/web/components/ui/button";
 import { formatMonth, formatMonthLong, isValidMonthKey, shiftMonthKey } from "@wepaid/core/domain/dates";
@@ -153,39 +153,31 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="flex flex-col gap-6 py-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <nav aria-label="Month" className="flex items-center gap-1 text-sm text-muted-foreground">
-            <Link href={`/home?month=${shiftMonthKey(summary.month, -1)}`} aria-label={`Previous month, ${formatMonthLong(shiftMonthKey(summary.month, -1))}`} className="-ml-1 inline-flex size-7 items-center justify-center rounded-md hover:bg-muted touch:size-11">
+      <KhataCover
+        title={`Household spending in ${formatMonthLong(summary.month)}`}
+        top={
+          <nav aria-label="Month" className="-ml-2 flex items-center gap-1 text-sm font-medium text-cover-muted">
+            <Link href={`/home?month=${shiftMonthKey(summary.month, -1)}`} aria-label={`Previous month, ${formatMonthLong(shiftMonthKey(summary.month, -1))}`} className={coverStepClass}>
               <ChevronLeftIcon className="size-4" />
             </Link>
-            <span>{formatMonthLong(summary.month)}</span>
+            <span className="text-cover-foreground">{formatMonthLong(summary.month)}</span>
             {inProgress ? null : (
-              <Link href={shiftMonthKey(summary.month, 1) >= summary.today.slice(0, 7) ? "/home" : `/home?month=${shiftMonthKey(summary.month, 1)}`} aria-label={`Next month, ${formatMonthLong(shiftMonthKey(summary.month, 1))}`} className="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted touch:size-11">
+              <Link href={shiftMonthKey(summary.month, 1) >= summary.today.slice(0, 7) ? "/home" : `/home?month=${shiftMonthKey(summary.month, 1)}`} aria-label={`Next month, ${formatMonthLong(shiftMonthKey(summary.month, 1))}`} className={coverStepClass}>
                 <ChevronRightIcon className="size-4" />
               </Link>
             )}
           </nav>
-          <h1 className="tnum mt-0.5 text-4xl font-semibold tracking-tight sm:text-5xl">
-            <span className="sr-only">Household spending in {formatMonthLong(summary.month)}: </span>
-            {money(summary.monthTotal)}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">{comparison}</p>
-        </div>
-        {/* No add button here: on wide screens it floats at the bottom right (AddFab), on phones it is the tab bar's "+". */}
-      </div>
+        }
+        amount={money(summary.monthTotal)}
+        line={comparison}
+        stats={[
+          { label: "This year", value: money(summary.yearTotal), hint: `since 1 Jan ${summary.month.slice(0, 4)}` },
+          { label: "All time", value: money(summary.allTimeTotal), hint: `${summary.expenseCount} expense${summary.expenseCount === 1 ? "" : "s"}` },
+        ]}
+      />
+      {/* No add button here: on wide screens it floats at the bottom right (AddFab), on phones it is the tab bar's "+". */}
 
       {invite}
-
-      {/* Last month is in the line under the headline; two tiles, one row on a phone. */}
-      <div className="grid grid-cols-2 gap-3">
-        <StatTile label="This year" value={money(summary.yearTotal)} hint={`since 1 Jan ${summary.month.slice(0, 4)}`} />
-        <StatTile
-          label="All time"
-          value={money(summary.allTimeTotal)}
-          hint={`${summary.expenseCount} expense${summary.expenseCount === 1 ? "" : "s"}`}
-        />
-      </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <SectionCard

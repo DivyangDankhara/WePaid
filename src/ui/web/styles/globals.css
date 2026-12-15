@@ -63,71 +63,79 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  /*
+   * WePaid's palette, "khata": a household account book. Ink-violet text on a page faintly tinted
+   * with jamun, white cards, and jamun (a deep red-violet) as the one colour for actions and data.
+   * Red and green stay for money owed / owed to you; member colours only for people.
+   * Every pair below was measured (WCAG 2.1): the ratios are in the comments.
+   */
+  --background: oklch(0.975 0.007 330);
+  --foreground: oklch(0.23 0.035 305); /* 15.8:1 on the page, 17:1 on cards */
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.23 0.035 305);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  /* 5.5:1 on white, 5.0:1 on --muted, 4.6:1 on --brand-soft (was 0.556: 4.3:1 on muted) */
-  --muted-foreground: oklch(0.52 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  /* 5.7:1 on white, 4.7:1 on its own /10 tint (destructive buttons, also on hover: hover adds a border, not a darker tint) */
-  --destructive: oklch(0.54 0.22 27);
-  --border: oklch(0.922 0 0);
-  /* Form-control boundary (inputs, selects, unselected chips): 3.4:1 on white, 3.1:1 on --muted.
+  --popover-foreground: oklch(0.23 0.035 305);
+  /* Buttons and the + are jamun: white on it is 9.2:1. */
+  --primary: oklch(0.42 0.14 340);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.952 0.01 330);
+  --secondary-foreground: oklch(0.23 0.035 305);
+  --muted: oklch(0.952 0.01 330);
+  /* 5.9:1 on the page, 6.4:1 on cards, 5.5:1 on --muted */
+  --muted-foreground: oklch(0.49 0.035 310);
+  --accent: oklch(0.952 0.01 330);
+  --accent-foreground: oklch(0.23 0.035 305);
+  /* 6.2:1 on cards */
+  --destructive: oklch(0.52 0.21 27);
+  --border: oklch(0.905 0.014 330);
+  /* Form-control boundary (inputs, selects, unselected chips): 3.5:1 on cards, 3.3:1 on the page.
      Cards and dividers keep the subtle --border. */
-  --input: oklch(0.64 0 0);
-  /* Focus ring: 7.4:1 on white, 6.8:1 on --muted (was 0.708 at 50% alpha: ~1.5:1) */
-  --ring: oklch(0.45 0 0);
+  --input: oklch(0.63 0.035 320);
+  /* Focus ring: 8.5:1 on the page, 9.2:1 on cards */
+  --ring: oklch(0.42 0.14 340);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.45 0 0);
+  --sidebar: oklch(0.962 0.01 330);
+  --sidebar-foreground: oklch(0.23 0.035 305);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.925 0.025 335);
+  --sidebar-accent-foreground: oklch(0.23 0.035 305);
+  --sidebar-border: oklch(0.905 0.014 330);
+  --sidebar-ring: var(--ring);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
+  --background: oklch(0.165 0.02 325);
+  --foreground: oklch(0.965 0.008 330); /* 17.4:1 on the page, 16.2:1 on cards */
+  --card: oklch(0.205 0.024 325);
+  --card-foreground: oklch(0.965 0.008 330);
   /* One step above --card, so menus, dialogs and sheets stand off the page in dark (shadows don't show). */
-  --popover: oklch(0.25 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  /* 3.5:1 on the background, 3.6:1 on cards and sheets (was 15%: 1.5:1) */
-  --input: oklch(1 0 0 / 38%);
-  /* 10.6:1 on the background, 9.6:1 on cards and sheets */
-  --ring: oklch(0.8 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  /* Follows --primary (the stock value was a vivid blue nothing here uses). */
+  --popover: oklch(0.25 0.026 325);
+  --popover-foreground: oklch(0.965 0.008 330);
+  /* A lighter jamun with dark ink: 9.4:1. */
+  --primary: oklch(0.8 0.1 340);
+  --primary-foreground: oklch(0.2 0.04 330);
+  --secondary: oklch(0.255 0.024 325);
+  --secondary-foreground: oklch(0.965 0.008 330);
+  --muted: oklch(0.255 0.024 325);
+  /* 8.3:1 on the page, 6.8:1 on --muted */
+  --muted-foreground: oklch(0.74 0.025 320);
+  --accent: oklch(0.255 0.024 325);
+  --accent-foreground: oklch(0.965 0.008 330);
+  --destructive: oklch(0.7 0.19 22);
+  --border: oklch(1 0 0 / 9%);
+  /* 3.8:1 on the page and on cards */
+  --input: oklch(1 0 0 / 40%);
+  /* 11.5:1 on the page, 10.7:1 on cards */
+  --ring: oklch(0.84 0.07 340);
+  --sidebar: oklch(0.185 0.022 325);
+  --sidebar-foreground: oklch(0.965 0.008 330);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.8 0 0);
+  --sidebar-accent: oklch(0.27 0.04 335);
+  --sidebar-accent-foreground: oklch(0.965 0.008 330);
+  --sidebar-border: oklch(1 0 0 / 9%);
+  --sidebar-ring: var(--ring);
 }
 
 @layer base {
@@ -154,24 +162,28 @@
 /* --- WePaid additions ------------------------------------------------------ */
 
 :root {
-  /* warm accent for bars/charts; buttons stay neutral */
-  --brand: oklch(0.68 0.18 45);
-  --brand-soft: oklch(0.68 0.18 45 / 16%);
-  /* Ink for marks on a --brand fill. White is 3.1:1 here: fine for the logo mark and
-     large text, not for small text (use text-foreground on bg-brand-soft instead). */
+  /* Jamun for data (bars, meters, the chart) and brand marks: 6.6:1 on cards, 5.7:1 on a --muted track. */
+  --brand: oklch(0.5 0.16 340);
+  --brand-soft: oklch(0.5 0.16 340 / 11%);
+  /* Ink for marks on a --brand fill: white is 6.6:1. */
   --brand-foreground: oklch(1 0 0);
-  /* Brand-coloured small text (eyebrows): --brand itself is 3.1:1 on white, this is 4.7:1. */
-  --brand-ink: oklch(0.55 0.17 45);
+  /* Brand-coloured small text: 8.5:1 on cards. */
+  --brand-ink: oklch(0.44 0.15 340);
+  /* The khata cover: the one bold surface (Home's and Your spending's month). White is 11.6:1 on
+     it, --cover-muted 7.9:1. */
+  --cover: oklch(0.36 0.12 340);
+  --cover-foreground: oklch(1 0 0);
+  --cover-muted: oklch(0.88 0.04 340);
   /* Money colours are read at 12–14px, so they need 4.5:1:
-     positive 5.1:1 on white, 4.7:1 on --muted; negative 5.4:1 / 4.9:1. */
-  --positive: oklch(0.52 0.14 155);
-  --negative: oklch(0.55 0.2 25);
+     positive 5.6:1 on cards, 4.9:1 on --muted; negative 5.9:1 / 5.1:1. */
+  --positive: oklch(0.5 0.12 160);
+  --negative: oklch(0.53 0.2 25);
   /* Budget "trending over": a fill only (always paired with an icon and the word), never text. */
   --warning: oklch(0.75 0.16 80);
-  --chart-1: oklch(0.72 0.16 55);
+  --chart-1: oklch(0.5 0.16 340);
   --chart-2: oklch(0.6 0.14 250);
   --chart-3: oklch(0.65 0.14 160);
-  --chart-4: oklch(0.7 0.16 340);
+  --chart-4: oklch(0.7 0.16 60);
   --chart-5: oklch(0.7 0.13 100);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -180,18 +192,21 @@
 }
 
 .dark {
-  --brand: oklch(0.74 0.16 50);
-  --brand-soft: oklch(0.74 0.16 50 / 22%);
-  /* The lightened brand needs dark ink: 7.5:1 (white would be 2.4:1). */
-  --brand-foreground: oklch(0.2 0 0);
-  --brand-ink: oklch(0.74 0.16 50);
-  --positive: oklch(0.75 0.14 155);
-  --negative: oklch(0.72 0.17 25);
+  /* 7.4:1 on cards, 6.5:1 on a --muted track; dark ink on it (9.4:1). */
+  --brand: oklch(0.74 0.12 335);
+  --brand-soft: oklch(0.74 0.12 335 / 16%);
+  --brand-foreground: oklch(0.2 0.04 330);
+  --brand-ink: oklch(0.8 0.1 340);
+  --cover: oklch(0.32 0.1 340);
+  --cover-foreground: oklch(1 0 0);
+  --cover-muted: oklch(0.86 0.04 340);
+  --positive: oklch(0.76 0.13 160);
+  --negative: oklch(0.73 0.16 25);
   --warning: oklch(0.8 0.15 85);
-  --chart-1: oklch(0.78 0.15 60);
+  --chart-1: oklch(0.74 0.12 335);
   --chart-2: oklch(0.7 0.13 250);
   --chart-3: oklch(0.74 0.13 160);
-  --chart-4: oklch(0.76 0.14 340);
+  --chart-4: oklch(0.78 0.14 60);
   --chart-5: oklch(0.78 0.12 100);
 }
 
@@ -200,6 +215,9 @@
   --color-brand-soft: var(--brand-soft);
   --color-brand-foreground: var(--brand-foreground);
   --color-brand-ink: var(--brand-ink);
+  --color-cover: var(--cover);
+  --color-cover-foreground: var(--cover-foreground);
+  --color-cover-muted: var(--cover-muted);
   --color-positive: var(--positive);
   --color-negative: var(--negative);
   --color-warning: var(--warning);
@@ -288,5 +306,23 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * The khata cover: a jamun panel ruled like a ledger page (hairlines every 28px, and the account
+ * book's double margin rule down the left). Decorative only; text on it uses --cover-foreground.
+ */
+@layer components {
+  .khata-cover {
+    /* Where the account book's double margin rule runs, from the left edge. */
+    --khata-margin: 1.25rem;
+    /* The global focus ring is jamun, invisible on the cover: white here. */
+    --ring: var(--cover-foreground);
+    background-color: var(--cover);
+    color: var(--cover-foreground);
+    background-image:
+      linear-gradient(90deg, transparent var(--khata-margin), oklch(1 0 0 / 14%) var(--khata-margin), oklch(1 0 0 / 14%) calc(var(--khata-margin) + 1px), transparent calc(var(--khata-margin) + 1px), transparent calc(var(--khata-margin) + 4px), oklch(1 0 0 / 14%) calc(var(--khata-margin) + 4px), oklch(1 0 0 / 14%) calc(var(--khata-margin) + 5px), transparent calc(var(--khata-margin) + 5px)),
+      repeating-linear-gradient(180deg, transparent 0 27px, oklch(1 0 0 / 7%) 27px 28px);
   }
 }

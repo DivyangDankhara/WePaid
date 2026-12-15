@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#faf5f9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#130b13" media="(prefers-color-scheme: dark)" />
     <title>Offline · WePaid</title>
     <script>
       // Same origin as the app, so the theme picked there applies here too (before first paint).
@@ -14,7 +14,7 @@
           document.documentElement.classList.add(theme);
           for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
             meta.removeAttribute("media");
-            meta.content = theme === "dark" ? "#0a0a0a" : "#ffffff";
+            meta.content = theme === "dark" ? "#130b13" : "#faf5f9";
           }
         }
       } catch {}
@@ -22,29 +22,29 @@
     <style>
       /* Shown by sw.js when a page can't be reached. Self-contained: no network for fonts or CSS. */
       :root {
-        --background: #ffffff;
-        --foreground: #0a0a0a;
-        --muted: #696969;
-        --primary: #171717;
-        --primary-foreground: #fafafa;
+        --background: #faf5f9;
+        --foreground: #21192a;
+        --muted: #675b70;
+        --primary: #7b2564;
+        --primary-foreground: #ffffff;
         color-scheme: light dark;
       }
       @media (prefers-color-scheme: dark) {
         :root:not(.light) {
-          --background: #0a0a0a;
-          --foreground: #fafafa;
-          --muted: #a1a1a1;
-          --primary: #e5e5e5;
-          --primary-foreground: #171717;
+          --background: #130b13;
+          --foreground: #f7f2f6;
+          --muted: #b2a6b5;
+          --primary: #eaa4d2;
+          --primary-foreground: #200f1f;
         }
       }
       /* The theme chosen in the app (next-themes keeps it in localStorage), when it differs from the system's. */
       :root.dark {
-        --background: #0a0a0a;
-        --foreground: #fafafa;
-        --muted: #a1a1a1;
-        --primary: #e5e5e5;
-        --primary-foreground: #171717;
+        --background: #130b13;
+        --foreground: #f7f2f6;
+        --muted: #b2a6b5;
+        --primary: #eaa4d2;
+        --primary-foreground: #200f1f;
         color-scheme: dark;
       }
       :root.light { color-scheme: light; }
@@ -83,7 +83,7 @@
     <main>
       <!-- The mark inline: nothing on this page may need the network. -->
       <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
-        <rect width="64" height="64" rx="14" fill="#ef6c22" />
+        <rect width="64" height="64" rx="14" fill="#9b357f" />
         <g transform="translate(8 8) scale(1.5)" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
           <path d="M5 15.5 16 6.5l11 9" />
           <path d="m10.5 20.5 4.5 4.5 8-8" />
