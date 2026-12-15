@@ -83,6 +83,7 @@ export interface FriendRepository {
   /** Accepted friends only. */
   listFriends(userId: string): Promise<Friend[]>;
   listIncomingRequests(userId: string): Promise<PendingRequest[]>;
+  /** Requests this user sent and the other person hasn't accepted: `user.name` is their email, never their account name. */
   listOutgoingRequests(userId: string): Promise<PendingRequest[]>;
   /** Accepted friends plus active household co-members, deduped. Email only for the friends. */
   listParticipants(userId: string): Promise<Participant[]>;

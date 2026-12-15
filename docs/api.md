@@ -206,7 +206,8 @@ GET /api/v1/people?range=month|year|all
 GET    /api/v1/friends                    → { currency, totals: [{ currency, owed, owe, net }],
                                               friends: [{ userId, name, email, color, viaHousehold, friendshipId, since,
                                                           balances: [{ currency, amountMinor }] }],
-                                              incoming: [{ friendshipId, user, createdAt }], outgoing: [...],
+                                              incoming: [{ friendshipId, user, createdAt }], outgoing: [...]
+                                              (in outgoing, user.name is the email you asked: the account name shows once they accept),
                                               groups: [{ id, name, emoji, currency, memberCount, balances: [...] }] }
 POST   /api/v1/friends                    { email }  → 201 { status: "sent" | "accepted" }
        (400 if no account with that email; 409 if already friends/requested.
